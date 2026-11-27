@@ -21,6 +21,8 @@ export interface FestivalStage {
   description: string;
   capacity: number;
   hue: number;
+  /** Optional photo (public path); the gradient is used when omitted. */
+  image?: string;
 }
 
 export interface FestivalArtist {
@@ -36,6 +38,8 @@ export interface FestivalArtist {
   headliner?: boolean;
   bio: string;
   hue: number;
+  /** Optional cover photo (public path); generated art is used when omitted. */
+  image?: string;
 }
 
 export interface FestivalTicket {
@@ -88,9 +92,9 @@ export const festivalDays: FestivalDay[] = [
 ];
 
 export const festivalStages: FestivalStage[] = [
-  { id: 'sol', name: 'Escenario Sol', description: 'El principal, junto al lago. Pop, rock y electrónica en directo.', capacity: 24000, hue: 8 },
-  { id: 'luna', name: 'Escenario Luna', description: 'Carpa cubierta con sonido envolvente. Indie, hip hop y R&B.', capacity: 9000, hue: 268 },
-  { id: 'bosque', name: 'Bosque', description: 'Pista de baile entre pinos. Techno, house y sesiones de amanecer.', capacity: 5000, hue: 98 },
+  { id: 'sol', name: 'Escenario Sol', description: 'El principal, junto al lago. Pop, rock y electrónica en directo.', capacity: 24000, hue: 8, image: '/images/festival/stage-sol.webp' },
+  { id: 'luna', name: 'Escenario Luna', description: 'Carpa cubierta con sonido envolvente. Indie, hip hop y R&B.', capacity: 9000, hue: 268, image: '/images/festival/stage-luna.webp' },
+  { id: 'bosque', name: 'Bosque', description: 'Pista de baile entre pinos. Techno, house y sesiones de amanecer.', capacity: 5000, hue: 98, image: '/images/festival/stage-bosque.webp' },
 ];
 
 export const festivalArtists: FestivalArtist[] = [
@@ -146,6 +150,8 @@ export const festivalData = {
     address: 'Parque del Lago · Camino de la Albufera s/n, 46012 Valencia',
     hours: 'Atención L–V 10:00–18:00',
   },
+  /** Hero background photo (public path). */
+  heroImage: '/images/festival/hero.webp',
   /** ISO date-time of the opening, used by the countdown. */
   startsAt: '2027-07-16T16:00:00+02:00',
   venue: 'Parque del Lago, Valencia',
