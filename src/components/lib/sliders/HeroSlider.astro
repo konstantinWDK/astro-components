@@ -1,0 +1,269 @@
+---
+/**
+ * HeroSlider — Full-width crossfading hero slider with captions, arrows,
+ * dots and an optional autoplay that the user can pause (WCAG 2.2.2).
+ *
+ * @param {Slide[]} slides - Slides: { image, title, text?, cta?, href? }.
+ * @param {string} variant - Caption style (glass|solid|minimal).
+ * @param {string} size - Height (sm|md|lg).
+ * @param {number} interval - Autoplay delay in ms (0 disables autoplay).
+ * @param {string} label - Accessible name of the carousel.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: region with aria-roledescription="carousel", slides are
+ * labelled "n of total", inactive slides are `inert`, Left/Right arrows move,
+ * autoplay pauses on hover/focus and stops with prefers-reduced-motion.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Slide { image: string; title: string; text?: string; cta?: string; href?: string }
+interface Props extends HTMLAttributes<'section'> {
+  slides?: Slide[];
+  variant?: 'glass' | 'solid' | 'minimal';
+  size?: 'sm' | 'md' | 'lg';
+  interval?: number;
+  label?: string;
+}
+
+const {
+  slides = [
+    { image: '/images/festival/hero.webp', title: 'Three nights under the stars', text: 'Live stages, forest sessions and sunrise sets.', cta: 'Get tickets', href: '#' },
+    { image: '/images/winery/hero.webp', title: 'Harvest season is here', text: 'Taste the new vintage straight from the barrel.', cta: 'Book a visit', href: '#' },
+    { image: '/images/architecture/hero.webp', title: 'Spaces that breathe', text: 'Residential architecture shaped by light.', cta: 'See projects', href: '#' },
+  ],
+  variant = 'glass',
+  size = 'md',
+  interval = 6000,
+  label = 'Featured stories',
+  class: className,
+  ...rest
+} = Astro.props;
+---
+
+<section
+  class:list={['hero-slider', `hero-slider--${variant}`, `hero-slider--${size}`, className]}
+  aria-roledescription="carousel"
+  aria-label={label}
+  data-hero-slider
+  data-interval={interval}
+  {...rest}
+>
+  <div class="hero-slider__viewport" aria-live="off">
+    {slides.map((s, i) => (
+      <div
+        class:list={['hero-slider__slide', { 'is-active': i === 0 }]}
+        role="group"
+        aria-roledescription="slide"
+        aria-label={`${i + 1} of ${slides.length}`}
+        inert={i !== 0}
+      >
+        <img class="hero-slider__img" src={s.image} alt="" loading={i === 0 ? 'eager' : 'lazy'} decoding="async" width="1600" height="900" />
+        <div class="hero-slider__scrim" aria-hidden="true"></div>
+        <div class="hero-slider__caption">
+          <h3 class="hero-slider__title">{s.title}</h3>
+          {s.text && <p class="hero-slider__text">{s.text}</p>}
+          {s.cta && <a class="hero-slider__cta" href={s.href ?? '#'}>{s.cta}</a>}
+        </div>
+      </div>
+    ))}
+  </div>
+
+  <div class="hero-slider__controls">
+    {interval > 0 && (
+      <button type="button" class="hero-slider__btn hero-slider__pause" aria-label="Pause slideshow" data-pause>
+        <svg class="hero-slider__icon-pause" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+        <svg class="hero-slider__icon-play" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+      </button>
+    )}
+    <button type="button" class="hero-slider__btn" aria-label="Previous slide" data-dir="-1">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+    </button>
+    <div class="hero-slider__dots">
+      {slides.map((_, i) => (
+        <button type="button" class:list={['hero-slider__dot', { 'is-active': i === 0 }]} aria-label={`Go to slide ${i + 1}`} aria-current={i === 0 ? 'true' : undefined} data-go={i}></button>
+      ))}
+    </div>
+    <button type="button" class="hero-slider__btn" aria-label="Next slide" data-dir="1">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+    </button>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-hero-slider]').forEach((root) => {
+    const slides = [...root.querySelectorAll<HTMLElement>('.hero-slider__slide')];
+    const dots = [...root.querySelectorAll<HTMLButtonElement>('.hero-slider__dot')];
+    const pause = root.querySelector<HTMLButtonElement>('[data-pause]');
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const delay = Number(root.dataset.interval) || 0;
+    let index = 0;
+    let timer = 0;
+    let playing = delay > 0 && !reduce;
+
+    const go = (n: number) => {
+      index = (n + slides.length) % slides.length;
+      slides.forEach((s, i) => { s.classList.toggle('is-active', i === index); s.inert = i !== index; });
+      dots.forEach((d, i) => { d.classList.toggle('is-active', i === index); d.toggleAttribute('aria-current', i === index); });
+    };
+    const stop = () => window.clearInterval(timer);
+    const start = () => { stop(); if (playing) timer = window.setInterval(() => go(index + 1), delay); };
+    const setPlaying = (p: boolean) => {
+      playing = p;
+      root.classList.toggle('is-paused', !p);
+      pause?.setAttribute('aria-label', p ? 'Pause slideshow' : 'Play slideshow');
+      start();
+    };
+
+    root.querySelectorAll<HTMLButtonElement>('[data-dir]').forEach((b) => b.addEventListener('click', () => { go(index + Number(b.dataset.dir)); start(); }));
+    dots.forEach((d) => d.addEventListener('click', () => { go(Number(d.dataset.go)); start(); }));
+    pause?.addEventListener('click', () => setPlaying(!playing));
+    root.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') { go(index + 1); start(); }
+      if (e.key === 'ArrowLeft') { go(index - 1); start(); }
+    });
+    root.addEventListener('mouseenter', stop);
+    root.addEventListener('mouseleave', start);
+    root.addEventListener('focusin', stop);
+    root.addEventListener('focusout', (e) => { if (!root.contains(e.relatedTarget as Node)) start(); });
+
+    let x0 = 0;
+    root.addEventListener('pointerdown', (e) => { x0 = e.clientX; });
+    root.addEventListener('pointerup', (e) => {
+      const dx = e.clientX - x0;
+      if (Math.abs(dx) > 50) { go(index + (dx < 0 ? 1 : -1)); start(); }
+    });
+
+    setPlaying(playing);
+  });
+</script>
+
+<style>
+  .hero-slider {
+    --hs-h: clamp(380px, 62vh, 620px);
+    position: relative;
+    isolation: isolate;
+    width: 100%;
+    height: var(--hs-h);
+    border-radius: var(--r-xl, 24px);
+    overflow: hidden;
+    background: var(--c-bg-2, #111);
+    touch-action: pan-y;
+  }
+  .hero-slider--sm { --hs-h: clamp(280px, 44vh, 420px); }
+  .hero-slider--lg { --hs-h: clamp(460px, 80vh, 820px); }
+  .hero-slider__viewport { position: absolute; inset: 0; }
+  .hero-slider__slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: flex-end;
+    opacity: 0;
+    transition: opacity 0.7s ease;
+  }
+  .hero-slider__slide.is-active { opacity: 1; z-index: 1; }
+  .hero-slider__img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scale(1.04);
+    transition: transform 6s ease;
+  }
+  .hero-slider__slide.is-active .hero-slider__img { transform: scale(1); }
+  .hero-slider__scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, color-mix(in srgb, var(--c-bg, #050505) 82%, transparent), color-mix(in srgb, var(--c-bg, #050505) 10%, transparent) 60%);
+  }
+  .hero-slider__caption {
+    position: relative;
+    max-width: 560px;
+    margin: 0 var(--sp-6, 1.5rem) 5.5rem;
+    padding: var(--sp-6, 1.5rem);
+    border-radius: var(--r-lg, 20px);
+    color: var(--c-text-1, #fff);
+    transform: translateY(12px);
+    transition: transform 0.6s ease;
+  }
+  .hero-slider__slide.is-active .hero-slider__caption { transform: none; }
+  .hero-slider--glass .hero-slider__caption {
+    background: color-mix(in srgb, var(--c-bg, #050505) 45%, transparent);
+    border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.12);
+    backdrop-filter: blur(14px);
+  }
+  .hero-slider--solid .hero-slider__caption { background: var(--c-bg-1, #0a0a0a); border: 1px solid var(--c-border, rgb(255 255 255 / 0.08)); }
+  .hero-slider--minimal .hero-slider__caption { padding: 0; }
+  .hero-slider__title { margin: 0 0 0.5rem; font-size: clamp(1.5rem, 4vw, 2.5rem); line-height: 1.1; font-weight: 800; letter-spacing: -0.03em; }
+  .hero-slider__text { margin: 0 0 1.25rem; color: var(--c-text-2, #a3a3a3); font-size: 1rem; line-height: 1.55; }
+  .hero-slider__cta {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 1.25rem;
+    border-radius: var(--r-full, 999px);
+    background: var(--c-primary, #d4a017);
+    color: var(--c-on-primary, #111);
+    font-weight: 650;
+    text-decoration: none;
+    transition: filter 0.2s ease;
+  }
+  .hero-slider__cta:hover { filter: brightness(1.1); }
+  .hero-slider__controls {
+    position: absolute;
+    z-index: 2;
+    right: var(--sp-6, 1.5rem);
+    bottom: var(--sp-6, 1.5rem);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .hero-slider__btn {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.18);
+    background: color-mix(in srgb, var(--c-bg, #050505) 55%, transparent);
+    color: var(--c-text-1, #fff);
+    backdrop-filter: blur(8px);
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease;
+  }
+  .hero-slider__btn:hover { background: color-mix(in srgb, var(--c-bg, #050505) 80%, transparent); border-color: rgb(var(--ink-rgb, 255 255 255) / 0.35); }
+  .hero-slider__icon-play { display: none; }
+  .hero-slider.is-paused .hero-slider__icon-play { display: block; }
+  .hero-slider.is-paused .hero-slider__icon-pause { display: none; }
+  .hero-slider__dots { display: flex; gap: 0; }
+  .hero-slider__dot {
+    width: 28px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    position: relative;
+  }
+  .hero-slider__dot::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 8px;
+    height: 8px;
+    border-radius: 99px;
+    background: rgb(var(--ink-rgb, 255 255 255) / 0.4);
+    transform: translate(-50%, -50%);
+    transition: width 0.3s ease, background 0.3s ease;
+  }
+  .hero-slider__dot.is-active::before { width: 22px; background: var(--c-primary-light, #d4a017); }
+  .hero-slider :is(button, a):focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  @media (max-width: 640px) {
+    .hero-slider__caption { margin: 0 1rem 5rem; padding: 1rem; }
+    .hero-slider__controls { left: 1rem; right: 1rem; justify-content: space-between; bottom: 1rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hero-slider__slide, .hero-slider__img, .hero-slider__caption { transition: none; }
+  }
+</style>

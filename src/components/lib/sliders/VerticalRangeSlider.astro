@@ -1,0 +1,130 @@
+---
+/**
+ * VerticalRangeSlider — Vertical slider(s) for volume, equalizer bands or
+ * levels. Pass several `channels` to get a mixer-style bank.
+ *
+ * @param {Channel[]} channels - Channels: { label, value, name? }.
+ * @param {number} min - Minimum value.
+ * @param {number} max - Maximum value.
+ * @param {number} step - Step.
+ * @param {string} suffix - Unit shown under the value (e.g. 'dB').
+ * @param {string} variant - Style (fader|pill|meter).
+ * @param {string} size - Height (sm|md|lg).
+ * @param {boolean} disabled - Disable all channels.
+ * @param {string} label - Group label.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: native range inputs with aria-orientation="vertical";
+ * Up/Right increase, Down/Left decrease; each channel labelled.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Channel { label: string; value: number; name?: string }
+interface OwnProps {
+  channels?: Channel[];
+  min?: number;
+  max?: number;
+  step?: number;
+  suffix?: string;
+  variant?: 'fader' | 'pill' | 'meter';
+  size?: 'sm' | 'md' | 'lg';
+  disabled?: boolean;
+  label?: string;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'fieldset'>, keyof OwnProps | 'class'> & { class?: string };
+
+const {
+  channels = [
+    { label: '60Hz', value: 4, name: 'eq_60' },
+    { label: '250Hz', value: -2, name: 'eq_250' },
+    { label: '1kHz', value: 1, name: 'eq_1k' },
+    { label: '4kHz', value: 6, name: 'eq_4k' },
+    { label: '12kHz', value: 3, name: 'eq_12k' },
+  ],
+  min = -12,
+  max = 12,
+  step = 1,
+  suffix = 'dB',
+  variant = 'fader',
+  size = 'md',
+  disabled = false,
+  label = 'Equalizer',
+  class: className,
+  ...rest
+} = Astro.props;
+const pct = (v: number) => ((v - min) / (max - min)) * 100;
+const uid = `vr-${Math.random().toString(36).slice(2, 8)}`;
+---
+
+<fieldset class:list={['v-range', `v-range--${variant}`, `v-range--${size}`, className]} data-v-range data-suffix={suffix} disabled={disabled} {...rest}>
+  <legend class="v-range__legend">{label}</legend>
+  <div class="v-range__bank">
+    {channels.map((c, i) => (
+      <div class="v-range__channel" style={`--fill:${pct(c.value)}%`}>
+        <output class="v-range__value" for={`${uid}-${i}`}>{c.value > 0 && min < 0 ? '+' : ''}{c.value}<small>{suffix}</small></output>
+        <div class="v-range__slot">
+          <span class="v-range__track" aria-hidden="true"><span class="v-range__fill"></span></span>
+          <input id={`${uid}-${i}`} class="v-range__input" type="range" name={c.name} min={min} max={max} step={step} value={c.value} aria-orientation="vertical" aria-valuetext={`${c.value} ${suffix}`} />
+        </div>
+        <label class="v-range__label" for={`${uid}-${i}`}>{c.label}</label>
+      </div>
+    ))}
+  </div>
+</fieldset>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-v-range]').forEach((root) => {
+    const suffix = root.dataset.suffix ?? '';
+    root.querySelectorAll<HTMLElement>('.v-range__channel').forEach((ch) => {
+      const input = ch.querySelector<HTMLInputElement>('input');
+      const out = ch.querySelector<HTMLElement>('output');
+      if (!input || !out) return;
+      const min = Number(input.min);
+      const max = Number(input.max);
+      const sync = () => {
+        const v = Number(input.value);
+        ch.style.setProperty('--fill', `${((v - min) / (max - min)) * 100}%`);
+        out.innerHTML = `${v > 0 && min < 0 ? '+' : ''}${v}<small>${suffix}</small>`;
+        input.setAttribute('aria-valuetext', `${v} ${suffix}`);
+      };
+      input.addEventListener('input', sync);
+    });
+  });
+</script>
+
+<style>
+  .v-range { --vr-h: 200px; --vr-w: 8px; --vr-thumb: 22px; --vr-accent: var(--c-primary-light, #d4a017); margin: 0; padding: 1.25rem; border: 1px solid var(--c-border, rgb(255 255 255 / 0.08)); border-radius: var(--r-lg, 20px); background: var(--c-bg-1, #0a0a0a); min-width: 0; width: fit-content; max-width: 100%; }
+  .v-range--sm { --vr-h: 140px; --vr-w: 6px; --vr-thumb: 18px; }
+  .v-range--lg { --vr-h: 280px; --vr-w: 10px; --vr-thumb: 26px; }
+  .v-range__legend { padding: 0 0.25rem; font-size: 0.875rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--c-text-2, #a3a3a3); }
+  .v-range__bank { display: flex; gap: 0.75rem; overflow-x: auto; }
+  .v-range__channel { --fill: 50%; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; min-width: 52px; }
+  .v-range__value { font: 700 0.875rem var(--font-mono, monospace); color: var(--c-text-1, #fff); }
+  .v-range__value small { margin-left: 2px; font-size: 0.625rem; color: var(--c-text-3, #737373); }
+  .v-range__slot { position: relative; width: 44px; height: var(--vr-h); }
+  .v-range__track { position: absolute; left: 50%; top: calc(var(--vr-thumb) / 2); bottom: calc(var(--vr-thumb) / 2); width: var(--vr-w); transform: translateX(-50%); border-radius: 99px; background: rgb(var(--ink-rgb, 255 255 255) / 0.1); overflow: hidden; }
+  .v-range__fill { position: absolute; left: 0; right: 0; bottom: 0; height: var(--fill); background: var(--vr-accent); border-radius: inherit; }
+  .v-range--meter .v-range__track { width: calc(var(--vr-w) * 2.2); border-radius: 4px; }
+  .v-range--meter .v-range__fill { border-radius: 0; background: linear-gradient(to top, var(--c-success, #22c55e) 0, var(--c-success, #22c55e) 55%, var(--c-warning, #f59e0b) 75%, var(--c-danger, #ef4444) 95%); background-size: 100% var(--vr-h); background-position: bottom; mask-image: repeating-linear-gradient(to top, #000 0 5px, transparent 5px 7px); }
+  .v-range--pill .v-range__track { width: 36px; border-radius: 14px; }
+  .v-range--pill .v-range__fill { border-radius: 0; }
+  .v-range__input {
+    -webkit-appearance: none; appearance: none; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: none; cursor: pointer;
+    writing-mode: vertical-lr; direction: rtl;
+  }
+  .v-range__input::-webkit-slider-runnable-track { background: none; width: var(--vr-w); }
+  .v-range__input::-moz-range-track { background: none; }
+  .v-range__input::-webkit-slider-thumb {
+    -webkit-appearance: none; width: calc(var(--vr-thumb) * 1.6); height: var(--vr-thumb); border-radius: 6px; margin-left: calc((var(--vr-w) - var(--vr-thumb) * 1.6) / 2);
+    background: var(--c-text-1, #fff); box-shadow: 0 2px 8px rgb(0 0 0 / 0.4), inset 0 -2px 0 rgb(0 0 0 / 0.15);
+  }
+  .v-range__input::-moz-range-thumb { width: calc(var(--vr-thumb) * 1.6); height: var(--vr-thumb); border-radius: 6px; border: 0; background: var(--c-text-1, #fff); }
+  .v-range--pill .v-range__input::-webkit-slider-thumb { opacity: 0; }
+  .v-range--pill .v-range__input::-moz-range-thumb { opacity: 0; }
+  .v-range--meter .v-range__input::-webkit-slider-thumb { height: 6px; width: calc(var(--vr-w) * 3.4); margin-left: calc((var(--vr-w) - var(--vr-w) * 3.4) / 2); border-radius: 2px; }
+  .v-range__input:focus-visible { outline: 2px solid var(--vr-accent); outline-offset: 2px; border-radius: 10px; }
+  .v-range__label { font-size: 0.75rem; font-weight: 600; color: var(--c-text-2, #a3a3a3); }
+  .v-range:disabled { opacity: 0.45; }
+  .v-range:disabled .v-range__input { cursor: not-allowed; }
+</style>

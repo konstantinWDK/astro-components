@@ -1,0 +1,138 @@
+---
+/**
+ * StackedCardsSlider — A deck of photo cards stacked on top of each other;
+ * "Next" sends the top card to the back of the pile, Tinder-style.
+ *
+ * @param {Card[]} cards - Cards: { image, title, text? }.
+ * @param {string} variant - Stack direction (fan|stack|tilt).
+ * @param {string} size - Card size (sm|md|lg).
+ * @param {string} label - Accessible name of the deck.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: only the top card is exposed (others inert), Previous/Next
+ * buttons and Left/Right keys, swipe on touch, live "n of total" status.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Card { image: string; title: string; text?: string }
+interface Props extends HTMLAttributes<'section'> {
+  cards?: Card[];
+  variant?: 'fan' | 'stack' | 'tilt';
+  size?: 'sm' | 'md' | 'lg';
+  label?: string;
+}
+
+const {
+  cards = [
+    { image: '/images/winery/hero.webp', title: 'Solera Reserva', text: 'Oak-aged red, 18 months in barrel.' },
+    { image: '/images/perfumery/hero.webp', title: 'Umbra Nº 3', text: 'Smoked vetiver and black tea.' },
+    { image: '/images/restaurant/hero.webp', title: 'Tasting menu', text: 'Nine courses cooked over embers.' },
+    { image: '/images/academy/hero.webp', title: 'Design course', text: 'Twelve weeks, live mentoring.' },
+  ],
+  variant = 'fan',
+  size = 'md',
+  label = 'Card deck',
+  class: className,
+  ...rest
+} = Astro.props;
+---
+
+<section class:list={['stack-slider', `stack-slider--${variant}`, `stack-slider--${size}`, className]} aria-roledescription="carousel" aria-label={label} data-stack-slider {...rest}>
+  <div class="stack-slider__deck">
+    {cards.map((c, i) => (
+      <article class="stack-slider__card" role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${cards.length}`} style={`--pos:${i}`} inert={i !== 0}>
+        <img src={c.image} alt="" loading="lazy" decoding="async" width="600" height="760" />
+        <div class="stack-slider__body">
+          <h3 class="stack-slider__title">{c.title}</h3>
+          {c.text && <p class="stack-slider__text">{c.text}</p>}
+        </div>
+      </article>
+    ))}
+  </div>
+  <div class="stack-slider__nav">
+    <button type="button" class="stack-slider__btn" data-dir="-1" aria-label="Previous card">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+    </button>
+    <p class="stack-slider__status" aria-live="polite"><span data-current>1</span> / {cards.length}</p>
+    <button type="button" class="stack-slider__btn" data-dir="1" aria-label="Next card">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+    </button>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-stack-slider]').forEach((root) => {
+    const cards = [...root.querySelectorAll<HTMLElement>('.stack-slider__card')];
+    const current = root.querySelector<HTMLElement>('[data-current]');
+    const n = cards.length;
+    let top = 0;
+    const layout = (leaving?: HTMLElement) => {
+      cards.forEach((c, i) => {
+        const pos = (i - top + n) % n;
+        c.style.setProperty('--pos', String(pos));
+        c.style.zIndex = String(n - pos);
+        c.inert = pos !== 0;
+      });
+      if (leaving) {
+        leaving.classList.add('is-leaving');
+        window.setTimeout(() => leaving.classList.remove('is-leaving'), 350);
+      }
+      if (current) current.textContent = String(top + 1);
+    };
+    const go = (dir: number) => {
+      const leaving = dir > 0 ? cards[top] : undefined;
+      top = (top + dir + n) % n;
+      layout(leaving);
+    };
+    root.querySelectorAll<HTMLButtonElement>('[data-dir]').forEach((b) => b.addEventListener('click', () => go(Number(b.dataset.dir))));
+    root.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') go(1);
+      if (e.key === 'ArrowLeft') go(-1);
+    });
+    let x0 = 0;
+    root.addEventListener('pointerdown', (e) => { x0 = e.clientX; });
+    root.addEventListener('pointerup', (e) => { const dx = e.clientX - x0; if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1); });
+    layout();
+  });
+</script>
+
+<style>
+  .stack-slider { --ss-w: 300px; display: grid; justify-items: center; gap: 1.25rem; padding-block: 1.5rem; touch-action: pan-y; }
+  .stack-slider--sm { --ss-w: 230px; }
+  .stack-slider--lg { --ss-w: 360px; }
+  .stack-slider__deck { position: relative; width: var(--ss-w); aspect-ratio: 4 / 5; }
+  .stack-slider__card {
+    --pos: 0;
+    position: absolute; inset: 0; margin: 0; border-radius: var(--r-xl, 24px); overflow: hidden;
+    background: var(--c-bg-2, #111); border: 1px solid var(--c-border, rgb(255 255 255 / 0.08));
+    box-shadow: 0 20px 50px rgb(0 0 0 / 0.35);
+    transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.45s ease;
+  }
+  .stack-slider--fan .stack-slider__card { transform: translateX(calc(var(--pos) * 18px)) rotate(calc(var(--pos) * 4deg)) scale(calc(1 - var(--pos) * 0.04)); }
+  .stack-slider--stack .stack-slider__card { transform: translateY(calc(var(--pos) * -14px)) scale(calc(1 - var(--pos) * 0.06)); }
+  .stack-slider--tilt .stack-slider__card { transform: rotate(calc(var(--pos) * -5deg + (var(--pos) - 1) * 2deg)); }
+  .stack-slider--tilt .stack-slider__card[style*='--pos:0'], .stack-slider--tilt .stack-slider__card:not([inert]) { transform: none; }
+  .stack-slider__card[inert] { filter: brightness(0.7); }
+  .stack-slider__card.is-leaving { animation: stack-slider-out 0.35s ease; }
+  @keyframes stack-slider-out { 50% { transform: translateX(-70%) rotate(-12deg); } }
+  .stack-slider__card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .stack-slider__body {
+    position: absolute; inset: auto 0 0; padding: 3rem 1.25rem 1.25rem; color: var(--c-text-1, #fff);
+    background: linear-gradient(to top, color-mix(in srgb, var(--c-bg, #050505) 90%, transparent), transparent);
+  }
+  .stack-slider__title { margin: 0 0 0.25rem; font-size: 1.25rem; font-weight: 750; letter-spacing: -0.02em; }
+  .stack-slider__text { margin: 0; font-size: 0.875rem; line-height: 1.5; color: var(--c-text-2, #a3a3a3); }
+  .stack-slider__nav { display: flex; align-items: center; gap: 1rem; margin-top: 1rem; }
+  .stack-slider__status { margin: 0; min-width: 3.5rem; text-align: center; font: 600 0.875rem var(--font-mono, monospace); color: var(--c-text-2, #a3a3a3); }
+  .stack-slider__btn {
+    display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
+    border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.14); background: rgb(var(--ink-rgb, 255 255 255) / 0.03); color: var(--c-text-1, #fff);
+    transition: background 0.2s ease;
+  }
+  .stack-slider__btn:hover { background: rgb(var(--ink-rgb, 255 255 255) / 0.08); }
+  .stack-slider__btn:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    .stack-slider__card { transition: none; }
+    .stack-slider__card.is-leaving { animation: none; }
+  }
+</style>

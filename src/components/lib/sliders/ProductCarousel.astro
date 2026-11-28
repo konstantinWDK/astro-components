@@ -1,0 +1,166 @@
+---
+/**
+ * ProductCarousel — Product rail with photo, badge, rating, price (with
+ * optional old price) and an add-to-cart button that emits an event.
+ *
+ * @param {Product[]} products - Products: { image, name, price, oldPrice?, rating?, badge?, href }.
+ * @param {string} title - Section heading.
+ * @param {string} currency - Currency symbol.
+ * @param {string} variant - Card style (card|plain|tile).
+ * @param {string} size - Card width (sm|md|lg).
+ * @param {string} class - Extra CSS class.
+ *
+ * Events: dispatches `product-carousel:add` with { name, price } on the
+ * section when "Add" is pressed.
+ * Accessibility: real links for product names, rating as text, add buttons
+ * with product-specific labels and a polite confirmation.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Product { image: string; name: string; price: number; oldPrice?: number; rating?: number; badge?: string; href: string }
+interface Props extends HTMLAttributes<'section'> {
+  products?: Product[];
+  title?: string;
+  currency?: string;
+  variant?: 'card' | 'plain' | 'tile';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  products = [
+    { image: '/images/perfumery/hero.webp', name: 'Umbra Nº 3 Eau de Parfum', price: 128, rating: 4.8, badge: 'Bestseller', href: '#' },
+    { image: '/images/winery/hero.webp', name: 'Solera Reserva 2019', price: 34, oldPrice: 42, rating: 4.6, badge: '-20%', href: '#' },
+    { image: '/images/bike-workshop/hero.webp', name: 'Biela Steel Gravel Frame', price: 1490, rating: 5, href: '#' },
+    { image: '/images/fishing/hero.webp', name: 'Corcho Fly Rod 9ft #5', price: 219, rating: 4.4, badge: 'New', href: '#' },
+    { image: '/images/motocross/hero.webp', name: 'Barro MX Helmet', price: 349, oldPrice: 399, rating: 4.7, href: '#' },
+  ],
+  title = 'You might also like',
+  currency = '€',
+  variant = 'card',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+const uid = `prc-${Math.random().toString(36).slice(2, 8)}`;
+const fmt = (n: number) => `${currency}${n.toLocaleString('en-US')}`;
+---
+
+<section class:list={['product-carousel', `product-carousel--${variant}`, `product-carousel--${size}`, className]} aria-labelledby={uid} data-product-carousel {...rest}>
+  <header class="product-carousel__head">
+    <h2 id={uid} class="product-carousel__heading">{title}</h2>
+    <div class="product-carousel__nav">
+      <button type="button" class="product-carousel__btn" data-dir="-1" aria-label="Previous products">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+      </button>
+      <button type="button" class="product-carousel__btn" data-dir="1" aria-label="Next products">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+      </button>
+    </div>
+  </header>
+  <ul class="product-carousel__track" tabindex="0" aria-label="Products, scroll horizontally">
+    {products.map((p) => (
+      <li class="product-carousel__item">
+        <article class="product-carousel__card">
+          <div class="product-carousel__media">
+            <img src={p.image} alt="" loading="lazy" decoding="async" width="500" height="600" />
+            {p.badge && <span class="product-carousel__badge">{p.badge}</span>}
+          </div>
+          <div class="product-carousel__body">
+            <h3 class="product-carousel__name"><a href={p.href}>{p.name}</a></h3>
+            {p.rating && (
+              <p class="product-carousel__rating">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z" /></svg>
+                <span>{p.rating.toFixed(1)}<span class="product-carousel__sr"> out of 5</span></span>
+              </p>
+            )}
+            <div class="product-carousel__row">
+              <p class="product-carousel__price">
+                <span class="product-carousel__sr">Price: </span>{fmt(p.price)}
+                {p.oldPrice && <s><span class="product-carousel__sr">was </span>{fmt(p.oldPrice)}</s>}
+              </p>
+              <button type="button" class="product-carousel__add" data-add={p.name} data-price={p.price} aria-label={`Add ${p.name} to cart`}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+              </button>
+            </div>
+          </div>
+        </article>
+      </li>
+    ))}
+  </ul>
+  <p class="product-carousel__sr" aria-live="polite" data-status></p>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-product-carousel]').forEach((root) => {
+    const track = root.querySelector<HTMLElement>('.product-carousel__track');
+    const btns = root.querySelectorAll<HTMLButtonElement>('[data-dir]');
+    const status = root.querySelector<HTMLElement>('[data-status]');
+    if (!track) return;
+    const update = () => {
+      btns[0].disabled = track.scrollLeft <= 2;
+      btns[1].disabled = track.scrollLeft >= track.scrollWidth - track.clientWidth - 2;
+    };
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const step = () => (track.querySelector<HTMLElement>('.product-carousel__item')?.offsetWidth ?? 260) + 16;
+    btns.forEach((b) => b.addEventListener('click', () => track.scrollBy({ left: Number(b.dataset.dir) * step(), behavior: reduce ? 'auto' : 'smooth' })));
+    track.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    update();
+    root.querySelectorAll<HTMLButtonElement>('[data-add]').forEach((b) => b.addEventListener('click', () => {
+      root.dispatchEvent(new CustomEvent('product-carousel:add', { bubbles: true, detail: { name: b.dataset.add, price: Number(b.dataset.price) } }));
+      b.classList.add('is-added');
+      window.setTimeout(() => b.classList.remove('is-added'), 1200);
+      if (status) status.textContent = `${b.dataset.add} added to cart`;
+    }));
+  });
+</script>
+
+<style>
+  .product-carousel { --prc-w: 260px; width: 100%; }
+  .product-carousel--sm { --prc-w: 210px; }
+  .product-carousel--lg { --prc-w: 320px; }
+  .product-carousel__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+  .product-carousel__heading { margin: 0; font-size: clamp(1.375rem, 3vw, 2rem); font-weight: 800; letter-spacing: -0.03em; color: var(--c-text-1, #fff); }
+  .product-carousel__nav { display: flex; gap: 0.5rem; }
+  .product-carousel__btn {
+    display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
+    border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.14); background: rgb(var(--ink-rgb, 255 255 255) / 0.03); color: var(--c-text-1, #fff);
+    transition: background 0.2s ease, opacity 0.2s ease;
+  }
+  .product-carousel__btn:hover:not(:disabled) { background: rgb(var(--ink-rgb, 255 255 255) / 0.08); }
+  .product-carousel__btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .product-carousel__track { list-style: none; margin: 0; padding: 0 0 0.5rem; display: grid; grid-auto-flow: column; grid-auto-columns: min(var(--prc-w), 75%); gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .product-carousel__track::-webkit-scrollbar { display: none; }
+  .product-carousel__item { scroll-snap-align: start; }
+  .product-carousel__card { position: relative; height: 100%; display: flex; flex-direction: column; border-radius: var(--r-lg, 20px); overflow: hidden; }
+  .product-carousel--card .product-carousel__card { background: var(--c-bg-1, #0a0a0a); border: 1px solid var(--c-border, rgb(255 255 255 / 0.08)); }
+  .product-carousel__media { position: relative; aspect-ratio: 5 / 6; overflow: hidden; background: var(--c-bg-2, #111); }
+  .product-carousel--plain .product-carousel__media { border-radius: var(--r-lg, 20px); }
+  .product-carousel--tile .product-carousel__card { aspect-ratio: 5 / 7; }
+  .product-carousel--tile .product-carousel__media { position: absolute; inset: 0; aspect-ratio: auto; }
+  .product-carousel--tile .product-carousel__body { margin-top: auto; position: relative; background: linear-gradient(to top, color-mix(in srgb, var(--c-bg, #050505) 92%, transparent) 30%, transparent); padding-top: 3rem; }
+  .product-carousel__media img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.5s ease; }
+  .product-carousel__card:hover .product-carousel__media img { transform: scale(1.05); }
+  .product-carousel__badge { position: absolute; top: 0.75rem; left: 0.75rem; padding: 0.25rem 0.625rem; border-radius: var(--r-full, 999px); background: var(--c-primary, #d4a017); color: var(--c-on-primary, #111); font-size: 0.75rem; font-weight: 700; }
+  .product-carousel__body { display: flex; flex-direction: column; gap: 0.375rem; flex: 1; padding: 1rem; }
+  .product-carousel--plain .product-carousel__body { padding: 0.875rem 0.125rem 0; }
+  .product-carousel__name { margin: 0; font-size: 0.9375rem; line-height: 1.35; font-weight: 650; }
+  .product-carousel__name a { color: var(--c-text-1, #fff); text-decoration: none; }
+  .product-carousel__name a::after { content: ''; position: absolute; inset: 0; }
+  .product-carousel__rating { display: flex; align-items: center; gap: 0.25rem; margin: 0; font-size: 0.8125rem; color: var(--c-text-2, #a3a3a3); }
+  .product-carousel__rating svg { color: var(--c-warning, #f59e0b); }
+  .product-carousel__row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: auto; padding-top: 0.25rem; }
+  .product-carousel__price { margin: 0; display: flex; align-items: baseline; gap: 0.5rem; font-size: 1.0625rem; font-weight: 750; color: var(--c-text-1, #fff); }
+  .product-carousel__price s { font-size: 0.8125rem; font-weight: 500; color: var(--c-text-3, #737373); }
+  .product-carousel__add {
+    position: relative; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; cursor: pointer;
+    border: 0; background: var(--c-text-1, #fff); color: var(--c-bg, #050505); transition: transform 0.2s ease, background 0.2s ease;
+  }
+  .product-carousel__add:hover { transform: scale(1.06); }
+  .product-carousel__add.is-added { background: var(--c-success, #22c55e); color: #fff; }
+  .product-carousel__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .product-carousel :is(button):focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  .product-carousel__card:has(.product-carousel__name a:focus-visible) { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 3px; }
+  .product-carousel__name a:focus-visible { outline: none; }
+  @media (prefers-reduced-motion: reduce) { .product-carousel__media img, .product-carousel__add { transition: none; } }
+</style>

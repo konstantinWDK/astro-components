@@ -1,0 +1,133 @@
+---
+/**
+ * TimelineCarousel — Horizontal timeline: a line with year markers you can
+ * click or step through; the selected milestone shows its photo and story.
+ *
+ * @param {Milestone[]} milestones - Milestones: { year, title, text, image? }.
+ * @param {string} variant - Marker style (dots|years|cards).
+ * @param {string} size - Panel height (sm|md|lg).
+ * @param {string} label - Accessible name.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: markers form a tablist (arrow keys, Home/End), the detail
+ * area is the tabpanel; the progress line is decorative.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Milestone { year: string; title: string; text: string; image?: string }
+interface Props extends HTMLAttributes<'section'> {
+  milestones?: Milestone[];
+  variant?: 'dots' | 'years' | 'cards';
+  size?: 'sm' | 'md' | 'lg';
+  label?: string;
+}
+
+const {
+  milestones = [
+    { year: '1998', title: 'A garage and two lathes', text: 'Biela starts repairing neighbourhood bikes in a rented garage.', image: '/images/bike-workshop/hero.webp' },
+    { year: '2006', title: 'First custom frame', text: 'A steel touring frame for a customer riding to Lisbon.', image: '/images/motocross/hero.webp' },
+    { year: '2014', title: 'New workshop', text: 'We move to a 600 m² space with a paint booth.', image: '/images/construction/hero.webp' },
+    { year: '2021', title: 'Fitting studio', text: 'A dedicated room for measuring riders and testing positions.', image: '/images/gym/hero.webp' },
+    { year: '2026', title: '1,000 frames', text: 'The thousandth hand-built frame leaves the workshop.', image: '/images/architecture/hero.webp' },
+  ],
+  variant = 'dots',
+  size = 'md',
+  label = 'Our history',
+  class: className,
+  ...rest
+} = Astro.props;
+const uid = `tl-${Math.random().toString(36).slice(2, 8)}`;
+---
+
+<section class:list={['timeline-carousel', `timeline-carousel--${variant}`, `timeline-carousel--${size}`, className]} aria-label={label} data-timeline-carousel style={`--count:${milestones.length}`} {...rest}>
+  <div class="timeline-carousel__panels">
+    {milestones.map((m, i) => (
+      <div id={`${uid}-p-${i}`} class="timeline-carousel__panel" role="tabpanel" aria-labelledby={`${uid}-t-${i}`} hidden={i !== 0}>
+        {m.image && <img src={m.image} alt="" loading="lazy" decoding="async" width="900" height="600" />}
+        <div class="timeline-carousel__copy">
+          <p class="timeline-carousel__year" aria-hidden="true">{m.year}</p>
+          <h3>{m.title}</h3>
+          <p>{m.text}</p>
+        </div>
+      </div>
+    ))}
+  </div>
+  <div class="timeline-carousel__axis">
+    <span class="timeline-carousel__line" aria-hidden="true"><span data-fill></span></span>
+    <div class="timeline-carousel__marks" role="tablist" aria-label={label}>
+      {milestones.map((m, i) => (
+        <button type="button" id={`${uid}-t-${i}`} class="timeline-carousel__mark" role="tab" aria-selected={i === 0 ? 'true' : 'false'} aria-controls={`${uid}-p-${i}`} tabindex={i === 0 ? 0 : -1}>
+          <span class="timeline-carousel__dot" aria-hidden="true"></span>
+          <span class="timeline-carousel__label">{m.year}{variant === 'cards' && <small>{m.title}</small>}</span>
+        </button>
+      ))}
+    </div>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-timeline-carousel]').forEach((root) => {
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const panels = [...root.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+    const fill = root.querySelector<HTMLElement>('[data-fill]');
+    let index = 0;
+    const select = (n: number, focus = false) => {
+      index = Math.max(0, Math.min(tabs.length - 1, n));
+      tabs.forEach((t, i) => {
+        t.setAttribute('aria-selected', String(i === index));
+        t.tabIndex = i === index ? 0 : -1;
+        t.classList.toggle('is-past', i < index);
+      });
+      panels.forEach((p, i) => { p.hidden = i !== index; });
+      if (fill) fill.style.width = tabs.length > 1 ? `${(index / (tabs.length - 1)) * 100}%` : '100%';
+      if (focus) tabs[index].focus();
+      tabs[index].scrollIntoView({ block: 'nearest', inline: 'center' });
+    };
+    tabs.forEach((t, i) => t.addEventListener('click', () => select(i)));
+    root.querySelector('[role="tablist"]')?.addEventListener('keydown', (e) => {
+      const k = (e as KeyboardEvent).key;
+      if (k === 'ArrowRight') { e.preventDefault(); select(index + 1, true); }
+      if (k === 'ArrowLeft') { e.preventDefault(); select(index - 1, true); }
+      if (k === 'Home') { e.preventDefault(); select(0, true); }
+      if (k === 'End') { e.preventDefault(); select(tabs.length - 1, true); }
+    });
+    select(0);
+  });
+</script>
+
+<style>
+  /* Component display rules must not override the hidden attribute. */
+  .timeline-carousel [hidden] { display: none !important; }
+  .timeline-carousel { --tl-h: 340px; width: 100%; }
+  .timeline-carousel--sm { --tl-h: 260px; }
+  .timeline-carousel--lg { --tl-h: 440px; }
+  .timeline-carousel__panels { display: grid; }
+  .timeline-carousel__panel { grid-area: 1 / 1; display: grid; grid-template-columns: 1.2fr 1fr; min-height: var(--tl-h); border-radius: var(--r-xl, 24px); overflow: hidden; background: var(--c-bg-1, #0a0a0a); border: 1px solid var(--c-border, rgb(255 255 255 / 0.08)); animation: timeline-carousel-in 0.45s ease; }
+  .timeline-carousel__panel:not(:has(img)) { grid-template-columns: 1fr; }
+  @keyframes timeline-carousel-in { from { opacity: 0; transform: translateY(10px); } }
+  .timeline-carousel__panel img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .timeline-carousel__copy { display: flex; flex-direction: column; justify-content: center; gap: 0.75rem; padding: clamp(1.5rem, 4vw, 2.5rem); }
+  .timeline-carousel__year { margin: 0; font-size: clamp(2.5rem, 6vw, 4rem); font-weight: 850; line-height: 1; letter-spacing: -0.04em; color: var(--c-primary-light, #d4a017); }
+  .timeline-carousel__copy h3 { margin: 0; font-size: 1.375rem; font-weight: 750; color: var(--c-text-1, #fff); }
+  .timeline-carousel__copy p:last-child { margin: 0; line-height: 1.6; color: var(--c-text-2, #a3a3a3); }
+  .timeline-carousel__axis { position: relative; margin-top: 1.5rem; overflow-x: auto; scrollbar-width: none; }
+  .timeline-carousel__axis::-webkit-scrollbar { display: none; }
+  .timeline-carousel__line { position: absolute; left: calc(50% / var(--count)); right: calc(50% / var(--count)); top: 22px; height: 2px; background: rgb(var(--ink-rgb, 255 255 255) / 0.12); }
+  .timeline-carousel__line span { display: block; height: 100%; width: 0; background: var(--c-primary-light, #d4a017); transition: width 0.45s ease; }
+  .timeline-carousel__marks { position: relative; display: grid; grid-template-columns: repeat(var(--count), minmax(88px, 1fr)); }
+  .timeline-carousel__mark { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; min-height: 44px; padding: 14px 0.25rem 0.25rem; border: 0; background: none; cursor: pointer; color: var(--c-text-3, #737373); }
+  .timeline-carousel__dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgb(var(--ink-rgb, 255 255 255) / 0.25); background: var(--c-bg, #050505); transition: all 0.25s ease; }
+  .timeline-carousel__mark.is-past .timeline-carousel__dot { border-color: var(--c-primary-light, #d4a017); background: var(--c-primary-light, #d4a017); }
+  .timeline-carousel__mark[aria-selected='true'] .timeline-carousel__dot { border-color: var(--c-primary-light, #d4a017); box-shadow: 0 0 0 5px color-mix(in srgb, var(--c-primary-light, #d4a017) 25%, transparent); }
+  .timeline-carousel__label { font: 700 0.875rem var(--font-mono, monospace); }
+  .timeline-carousel__label small { display: block; margin-top: 0.25rem; font: 500 0.75rem var(--font-sans, system-ui); }
+  .timeline-carousel__mark[aria-selected='true'] { color: var(--c-text-1, #fff); }
+  .timeline-carousel--dots .timeline-carousel__label { font-size: 0.8125rem; }
+  .timeline-carousel--years .timeline-carousel__dot { width: 10px; height: 10px; }
+  .timeline-carousel--years .timeline-carousel__mark[aria-selected='true'] .timeline-carousel__label { font-size: 1.25rem; }
+  .timeline-carousel--cards .timeline-carousel__label { padding: 0.5rem 0.625rem; border-radius: var(--r-sm, 10px); border: 1px solid transparent; }
+  .timeline-carousel--cards .timeline-carousel__mark[aria-selected='true'] .timeline-carousel__label { background: var(--c-bg-1, #0a0a0a); border-color: var(--c-border, rgb(255 255 255 / 0.08)); }
+  .timeline-carousel__mark:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; border-radius: 10px; }
+  @media (max-width: 720px) { .timeline-carousel__panel { grid-template-columns: 1fr; grid-template-rows: 200px auto; } }
+  @media (prefers-reduced-motion: reduce) { .timeline-carousel__panel { animation: none; } .timeline-carousel__line span, .timeline-carousel__dot { transition: none; } }
+</style>

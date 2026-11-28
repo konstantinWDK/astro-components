@@ -1,0 +1,142 @@
+---
+/**
+ * DualRangeSlider — Min/max range selector (price filter style): two native
+ * range inputs share one track, with the selected span highlighted and
+ * editable number fields below. Handles can't cross.
+ *
+ * @param {string} label - Visible group label.
+ * @param {number} min - Lowest possible value.
+ * @param {number} max - Highest possible value.
+ * @param {number} step - Step.
+ * @param {number} from - Initial lower value.
+ * @param {number} to - Initial upper value.
+ * @param {string} prefix - Currency/unit prefix (e.g. '€').
+ * @param {string} nameFrom - Form name of the lower value.
+ * @param {string} nameTo - Form name of the upper value.
+ * @param {string} variant - Style (solid|glass|minimal).
+ * @param {string} size - Track/thumb size (sm|md|lg).
+ * @param {boolean} disabled - Disable the control.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: fieldset/legend, two labelled sliders ("Minimum price",
+ * "Maximum price") with valuetext, synced number inputs for typing.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  label?: string;
+  min?: number;
+  max?: number;
+  step?: number;
+  from?: number;
+  to?: number;
+  prefix?: string;
+  nameFrom?: string;
+  nameTo?: string;
+  variant?: 'solid' | 'glass' | 'minimal';
+  size?: 'sm' | 'md' | 'lg';
+  disabled?: boolean;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'fieldset'>, keyof OwnProps | 'class'> & { class?: string };
+
+const {
+  label = 'Price',
+  min = 0,
+  max = 1000,
+  step = 10,
+  from = 150,
+  to = 650,
+  prefix = '€',
+  nameFrom = 'price_min',
+  nameTo = 'price_max',
+  variant = 'solid',
+  size = 'md',
+  disabled = false,
+  class: className,
+  ...rest
+} = Astro.props;
+const uid = `drs-${Math.random().toString(36).slice(2, 8)}`;
+const pct = (v: number) => ((v - min) / (max - min)) * 100;
+---
+
+<fieldset class:list={['dual-range', `dual-range--${variant}`, `dual-range--${size}`, className]} data-dual-range data-prefix={prefix} data-step={step} style={`--a:${pct(from)}%;--b:${pct(to)}%`} disabled={disabled} {...rest}>
+  <legend class="dual-range__legend">{label}</legend>
+  <div class="dual-range__control">
+    <span class="dual-range__track" aria-hidden="true"><span class="dual-range__fill"></span></span>
+    <input class="dual-range__input" type="range" min={min} max={max} step={step} value={from} aria-label={`Minimum ${label.toLowerCase()}`} aria-valuetext={`${prefix}${from}`} data-lo />
+    <input class="dual-range__input" type="range" min={min} max={max} step={step} value={to} aria-label={`Maximum ${label.toLowerCase()}`} aria-valuetext={`${prefix}${to}`} data-hi />
+  </div>
+  <div class="dual-range__fields">
+    <label class="dual-range__field">
+      <span>Min</span>
+      <span class="dual-range__box">{prefix && <span aria-hidden="true">{prefix}</span>}<input type="number" id={`${uid}-min`} name={nameFrom} min={min} max={max} step={step} value={from} inputmode="numeric" data-lo-num /></span>
+    </label>
+    <span class="dual-range__dash" aria-hidden="true">—</span>
+    <label class="dual-range__field">
+      <span>Max</span>
+      <span class="dual-range__box">{prefix && <span aria-hidden="true">{prefix}</span>}<input type="number" id={`${uid}-max`} name={nameTo} min={min} max={max} step={step} value={to} inputmode="numeric" data-hi-num /></span>
+    </label>
+  </div>
+</fieldset>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-dual-range]').forEach((root) => {
+    const lo = root.querySelector<HTMLInputElement>('[data-lo]');
+    const hi = root.querySelector<HTMLInputElement>('[data-hi]');
+    const loNum = root.querySelector<HTMLInputElement>('[data-lo-num]');
+    const hiNum = root.querySelector<HTMLInputElement>('[data-hi-num]');
+    if (!lo || !hi || !loNum || !hiNum) return;
+    const pre = root.dataset.prefix ?? '';
+    const gap = Number(root.dataset.step) || 1;
+    const min = Number(lo.min);
+    const max = Number(lo.max);
+    const pct = (v: number) => ((v - min) / (max - min)) * 100;
+    const paint = () => {
+      root.style.setProperty('--a', `${pct(Number(lo.value))}%`);
+      root.style.setProperty('--b', `${pct(Number(hi.value))}%`);
+      lo.setAttribute('aria-valuetext', `${pre}${lo.value}`);
+      hi.setAttribute('aria-valuetext', `${pre}${hi.value}`);
+      loNum.value = lo.value;
+      hiNum.value = hi.value;
+      // Keep the lower thumb on top when both sit at the far right.
+      lo.style.zIndex = Number(lo.value) >= max - gap ? '3' : '';
+    };
+    lo.addEventListener('input', () => { if (Number(lo.value) > Number(hi.value) - gap) lo.value = String(Number(hi.value) - gap); paint(); });
+    hi.addEventListener('input', () => { if (Number(hi.value) < Number(lo.value) + gap) hi.value = String(Number(lo.value) + gap); paint(); });
+    loNum.addEventListener('change', () => { lo.value = String(Math.min(Math.max(Number(loNum.value), min), Number(hi.value) - gap)); paint(); });
+    hiNum.addEventListener('change', () => { hi.value = String(Math.max(Math.min(Number(hiNum.value), max), Number(lo.value) + gap)); paint(); });
+    paint();
+  });
+</script>
+
+<style>
+  .dual-range { --dr-track: 6px; --dr-thumb: 22px; --a: 20%; --b: 70%; --dr-accent: var(--c-primary-light, #d4a017); width: 100%; max-width: 460px; margin: 0; padding: 0; border: 0; min-width: 0; }
+  .dual-range--sm { --dr-track: 4px; --dr-thumb: 16px; }
+  .dual-range--lg { --dr-track: 10px; --dr-thumb: 28px; }
+  .dual-range__legend { padding: 0; margin-bottom: 0.5rem; font-size: 0.9375rem; font-weight: 600; color: var(--c-text-1, #fff); }
+  .dual-range__control { position: relative; height: 44px; }
+  .dual-range__track { position: absolute; left: calc(var(--dr-thumb) / 2); right: calc(var(--dr-thumb) / 2); top: 50%; height: var(--dr-track); transform: translateY(-50%); border-radius: 99px; background: rgb(var(--ink-rgb, 255 255 255) / 0.12); }
+  .dual-range--glass .dual-range__track { background: rgb(var(--ink-rgb, 255 255 255) / 0.06); box-shadow: inset 0 0 0 1px rgb(var(--ink-rgb, 255 255 255) / 0.12); }
+  .dual-range__fill { position: absolute; left: var(--a); right: calc(100% - var(--b)); top: 0; bottom: 0; border-radius: inherit; background: var(--dr-accent); }
+  .dual-range__input { -webkit-appearance: none; appearance: none; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: none; pointer-events: none; }
+  .dual-range__input::-webkit-slider-runnable-track { background: none; height: var(--dr-track); }
+  .dual-range__input::-moz-range-track { background: none; }
+  .dual-range__input::-webkit-slider-thumb {
+    -webkit-appearance: none; pointer-events: auto; cursor: grab; width: var(--dr-thumb); height: var(--dr-thumb); margin-top: calc((var(--dr-track) - var(--dr-thumb)) / 2);
+    border-radius: 50%; background: var(--c-text-1, #fff); border: 3px solid var(--dr-accent); box-shadow: 0 2px 10px rgb(0 0 0 / 0.35);
+  }
+  .dual-range__input::-moz-range-thumb { pointer-events: auto; cursor: grab; width: var(--dr-thumb); height: var(--dr-thumb); border-radius: 50%; background: var(--c-text-1, #fff); border: 3px solid var(--dr-accent); box-sizing: border-box; }
+  .dual-range--minimal .dual-range__input::-webkit-slider-thumb { border: 0; background: var(--dr-accent); }
+  .dual-range__input:focus-visible { outline: none; }
+  .dual-range__input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--dr-accent); outline-offset: 3px; }
+  .dual-range__input:focus-visible::-moz-range-thumb { outline: 2px solid var(--dr-accent); outline-offset: 3px; }
+  .dual-range__fields { display: flex; align-items: flex-end; gap: 0.75rem; margin-top: 0.5rem; }
+  .dual-range__field { flex: 1; display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.75rem; font-weight: 600; color: var(--c-text-2, #a3a3a3); }
+  .dual-range__box { display: flex; align-items: center; gap: 0.25rem; min-height: 44px; padding: 0 0.75rem; border-radius: var(--r-sm, 10px); border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.14); background: var(--c-bg-1, #0a0a0a); color: var(--c-text-2, #a3a3a3); }
+  .dual-range__box:focus-within { border-color: var(--dr-accent); }
+  .dual-range__box input { width: 100%; min-width: 0; border: 0; background: none; color: var(--c-text-1, #fff); font: 600 1rem var(--font-mono, monospace); outline: none; }
+  .dual-range__dash { padding-bottom: 0.75rem; color: var(--c-text-3, #737373); }
+  .dual-range:disabled { opacity: 0.45; }
+  .dual-range:disabled .dual-range__input::-webkit-slider-thumb { cursor: not-allowed; }
+</style>

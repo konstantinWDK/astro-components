@@ -1,0 +1,154 @@
+---
+/**
+ * NewsTicker — Breaking-news bar: a label plus headlines that either scroll
+ * continuously (marquee) or flip one by one. Pause button included.
+ *
+ * @param {Item[]} items - Headlines: { text, href?, tag? }.
+ * @param {string} label - Badge text (e.g. "Breaking").
+ * @param {string} variant - Motion (marquee|flip|static).
+ * @param {string} size - Bar height (sm|md|lg).
+ * @param {number} speed - Marquee loop seconds / flip interval seconds.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: region with a name, duplicated marquee copy aria-hidden,
+ * pause button (WCAG 2.2.2), no motion with prefers-reduced-motion.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Item { text: string; href?: string; tag?: string }
+interface Props extends HTMLAttributes<'section'> {
+  items?: Item[];
+  label?: string;
+  variant?: 'marquee' | 'flip' | 'static';
+  size?: 'sm' | 'md' | 'lg';
+  speed?: number;
+}
+
+const {
+  items = [
+    { tag: 'Live', text: 'Sonora festival sells out the Friday pass in 14 minutes', href: '#' },
+    { tag: 'Markets', text: 'Cobre bank cuts transfer fees to zero across Europe', href: '#' },
+    { tag: 'Sport', text: 'Barro team takes double podium at the regional motocross finals', href: '#' },
+    { tag: 'Tech', text: 'Pulse Summit adds a fourth track on accessible AI', href: '#' },
+  ],
+  label = 'Breaking',
+  variant = 'marquee',
+  size = 'md',
+  speed = 30,
+  class: className,
+  ...rest
+} = Astro.props;
+const list = (hidden = false) => items.map((it) => (
+  { ...it, hidden }
+));
+---
+
+<section class:list={['news-ticker', `news-ticker--${variant}`, `news-ticker--${size}`, className]} aria-label={`${label} news`} data-news-ticker data-speed={speed} style={`--nt-speed:${speed}s`} {...rest}>
+  <span class="news-ticker__label"><span class="news-ticker__dot" aria-hidden="true"></span>{label}</span>
+  <div class="news-ticker__window">
+    {variant === 'marquee' ? (
+      <div class="news-ticker__marquee">
+        {[false, true].map((hidden) => (
+          <ul class="news-ticker__list" aria-hidden={hidden ? 'true' : undefined}>
+            {list(hidden).map((it) => (
+              <li class="news-ticker__item">
+                {it.tag && <span class="news-ticker__tag">{it.tag}</span>}
+                {it.href ? <a href={it.href} tabindex={hidden ? -1 : undefined}>{it.text}</a> : <span>{it.text}</span>}
+              </li>
+            ))}
+          </ul>
+        ))}
+      </div>
+    ) : (
+      <ul class="news-ticker__stack" aria-live={variant === 'flip' ? 'off' : undefined}>
+        {items.map((it, i) => (
+          <li class:list={['news-ticker__item', { 'is-active': i === 0 }]} inert={variant === 'flip' && i !== 0}>
+            {it.tag && <span class="news-ticker__tag">{it.tag}</span>}
+            {it.href ? <a href={it.href}>{it.text}</a> : <span>{it.text}</span>}
+          </li>
+        ))}
+      </ul>
+    )}
+  </div>
+  {variant !== 'static' && (
+    <button type="button" class="news-ticker__pause" aria-label="Pause headlines" aria-pressed="false" data-pause>
+      <svg class="news-ticker__i-pause" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+      <svg class="news-ticker__i-play" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+    </button>
+  )}
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-news-ticker]').forEach((root) => {
+    const btn = root.querySelector<HTMLButtonElement>('[data-pause]');
+    const items = [...root.querySelectorAll<HTMLElement>('.news-ticker__stack .news-ticker__item')];
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const delay = (Number(root.dataset.speed) || 5) * 1000 / Math.max(items.length, 1);
+    let paused = reduce;
+    let hover = false;
+    let index = 0;
+    const setPaused = (p: boolean) => {
+      paused = p;
+      root.classList.toggle('is-paused', p);
+      btn?.setAttribute('aria-pressed', String(p));
+      btn?.setAttribute('aria-label', p ? 'Play headlines' : 'Pause headlines');
+    };
+    btn?.addEventListener('click', () => setPaused(!paused));
+    root.addEventListener('mouseenter', () => { hover = true; });
+    root.addEventListener('mouseleave', () => { hover = false; });
+    root.addEventListener('focusin', () => { hover = true; });
+    root.addEventListener('focusout', () => { hover = false; });
+    if (root.classList.contains('news-ticker--flip') && items.length > 1) {
+      window.setInterval(() => {
+        if (paused || hover) return;
+        items[index].classList.remove('is-active');
+        items[index].inert = true;
+        index = (index + 1) % items.length;
+        items[index].classList.add('is-active');
+        items[index].inert = false;
+      }, Math.max(delay, 3500));
+    }
+    setPaused(paused);
+  });
+</script>
+
+<style>
+  .news-ticker { --nt-h: 48px; display: flex; align-items: center; gap: 0.75rem; height: var(--nt-h); padding-left: 0.375rem; border-radius: var(--r-full, 999px); background: var(--c-bg-1, #0a0a0a); border: 1px solid var(--c-border, rgb(255 255 255 / 0.08)); overflow: hidden; font-size: 0.9375rem; }
+  .news-ticker--sm { --nt-h: 40px; font-size: 0.8125rem; }
+  .news-ticker--lg { --nt-h: 60px; font-size: 1.0625rem; }
+  .news-ticker__label {
+    display: inline-flex; align-items: center; gap: 0.5rem; height: calc(var(--nt-h) - 12px); padding: 0 0.875rem; flex-shrink: 0; border-radius: var(--r-full, 999px);
+    background: var(--c-danger, #ef4444); color: #fff; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase;
+  }
+  .news-ticker__dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: news-ticker-blink 1.2s ease-in-out infinite; }
+  @keyframes news-ticker-blink { 50% { opacity: 0.25; } }
+  .news-ticker__window { position: relative; flex: 1; min-width: 0; height: 100%; overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 2rem, #000 calc(100% - 2rem), transparent); }
+  .news-ticker__marquee { display: flex; width: max-content; height: 100%; }
+  .news-ticker__list { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; animation: news-ticker-scroll var(--nt-speed) linear infinite; }
+  .news-ticker:hover .news-ticker__list, .news-ticker:focus-within .news-ticker__list, .news-ticker.is-paused .news-ticker__list { animation-play-state: paused; }
+  @keyframes news-ticker-scroll { to { transform: translateX(-100%); } }
+  .news-ticker__item { display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; padding-right: 2.5rem; color: var(--c-text-1, #fff); }
+  .news-ticker__list .news-ticker__item::after { content: ''; width: 5px; height: 5px; margin-left: 2.5rem; border-radius: 50%; background: var(--c-text-3, #737373); }
+  .news-ticker__item a { color: inherit; text-decoration: none; }
+  .news-ticker__item a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .news-ticker__tag { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--c-primary-light, #d4a017); }
+  .news-ticker__stack { list-style: none; margin: 0; padding: 0 0 0 1rem; position: relative; height: 100%; }
+  .news-ticker--flip .news-ticker__stack .news-ticker__item { position: absolute; inset: 0 0 0 1rem; opacity: 0; transform: translateY(100%); transition: transform 0.45s ease, opacity 0.45s ease; }
+  .news-ticker--flip .news-ticker__stack .news-ticker__item.is-active { opacity: 1; transform: none; }
+  .news-ticker--static .news-ticker__window { mask-image: none; }
+  .news-ticker--static .news-ticker__stack { display: flex; overflow-x: auto; scrollbar-width: none; }
+  .news-ticker--static .news-ticker__item { height: 100%; }
+  .news-ticker__pause {
+    display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; margin-right: 0.125rem; padding: 0; border: 0; border-radius: 50%;
+    background: none; color: var(--c-text-2, #a3a3a3); cursor: pointer;
+  }
+  .news-ticker--sm .news-ticker__pause { width: 38px; height: 38px; }
+  .news-ticker__pause:hover { color: var(--c-text-1, #fff); background: rgb(var(--ink-rgb, 255 255 255) / 0.06); }
+  .news-ticker__i-play, .news-ticker.is-paused .news-ticker__i-pause { display: none; }
+  .news-ticker.is-paused .news-ticker__i-play { display: block; }
+  .news-ticker :is(button, a):focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    .news-ticker__list, .news-ticker__dot { animation: none; }
+    .news-ticker--flip .news-ticker__stack .news-ticker__item { transition: none; }
+  }
+</style>

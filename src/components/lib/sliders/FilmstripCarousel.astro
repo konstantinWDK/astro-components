@@ -1,0 +1,131 @@
+---
+/**
+ * FilmstripCarousel — Horizontal strip of photo frames styled like 35mm film
+ * (sprocket holes and frame numbers), scrolled with snap and arrow buttons.
+ *
+ * @param {Frame[]} frames - Frames: { image, alt, label? }.
+ * @param {string} variant - Strip style (film|clean|contact).
+ * @param {string} size - Frame height (sm|md|lg).
+ * @param {string} label - Accessible name of the strip.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: native scroll container (keyboard-focusable, arrow keys
+ * scroll), buttons disable at the ends, sprockets are aria-hidden.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Frame { image: string; alt: string; label?: string }
+interface Props extends HTMLAttributes<'section'> {
+  frames?: Frame[];
+  variant?: 'film' | 'clean' | 'contact';
+  size?: 'sm' | 'md' | 'lg';
+  label?: string;
+}
+
+const {
+  frames = [
+    { image: '/images/fishing/hero.webp', alt: 'Angler at dawn', label: 'Lake' },
+    { image: '/images/motocross/hero.webp', alt: 'Rider mid-jump', label: 'Track' },
+    { image: '/images/theater/hero.webp', alt: 'Theatre curtain', label: 'Stage' },
+    { image: '/images/university/hero.webp', alt: 'Campus library', label: 'Campus' },
+    { image: '/images/construction/hero.webp', alt: 'Building site at sunset', label: 'Site' },
+    { image: '/images/saas-clinic/hero.webp', alt: 'Doctor on a video call', label: 'Clinic' },
+  ],
+  variant = 'film',
+  size = 'md',
+  label = 'Film strip',
+  class: className,
+  ...rest
+} = Astro.props;
+---
+
+<section class:list={['filmstrip', `filmstrip--${variant}`, `filmstrip--${size}`, className]} aria-label={label} data-filmstrip {...rest}>
+  <div class="filmstrip__strip">
+    <span class="filmstrip__holes" aria-hidden="true"></span>
+    <ul class="filmstrip__track" tabindex="0" aria-label={`${label}, scroll horizontally`}>
+      {frames.map((f, i) => (
+        <li class="filmstrip__frame">
+          <figure>
+            <img src={f.image} alt={f.alt} loading="lazy" decoding="async" width="480" height="320" />
+            <figcaption><span aria-hidden="true">{String(i + 1).padStart(2, '0')}A</span>{f.label && <span>{f.label}</span>}</figcaption>
+          </figure>
+        </li>
+      ))}
+    </ul>
+    <span class="filmstrip__holes" aria-hidden="true"></span>
+  </div>
+  <div class="filmstrip__nav">
+    <button type="button" class="filmstrip__btn" data-dir="-1" aria-label="Scroll back">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+    </button>
+    <button type="button" class="filmstrip__btn" data-dir="1" aria-label="Scroll forward">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+    </button>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-filmstrip]').forEach((root) => {
+    const track = root.querySelector<HTMLElement>('.filmstrip__track');
+    const btns = root.querySelectorAll<HTMLButtonElement>('[data-dir]');
+    if (!track) return;
+    const update = () => {
+      btns[0].disabled = track.scrollLeft <= 2;
+      btns[1].disabled = track.scrollLeft >= track.scrollWidth - track.clientWidth - 2;
+    };
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    btns.forEach((b) => b.addEventListener('click', () => {
+      track.scrollBy({ left: Number(b.dataset.dir) * track.clientWidth * 0.8, behavior: reduce ? 'auto' : 'smooth' });
+    }));
+    track.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    update();
+  });
+</script>
+
+<style>
+  .filmstrip { --fs-h: 200px; width: 100%; }
+  .filmstrip--sm { --fs-h: 140px; }
+  .filmstrip--lg { --fs-h: 280px; }
+  .filmstrip__strip { border-radius: var(--r-sm, 10px); overflow: hidden; }
+  .filmstrip--film .filmstrip__strip { background: var(--c-bg-1, #0b0b0b); padding-inline: 4px; }
+  .filmstrip--contact .filmstrip__strip { background: var(--c-bg-1, #0a0a0a); border: 1px solid var(--c-border, rgb(255 255 255 / 0.08)); padding: 10px; }
+  .filmstrip__holes { display: none; height: 22px; }
+  .filmstrip--film .filmstrip__holes {
+    display: block;
+    background-image: linear-gradient(90deg, transparent 6px, rgb(var(--ink-rgb, 255 255 255) / 0.85) 6px, rgb(var(--ink-rgb, 255 255 255) / 0.85) 18px, transparent 18px);
+    background-size: 26px 10px;
+    background-repeat: repeat-x;
+    background-position: 0 center;
+    opacity: 0.18;
+  }
+  .filmstrip__track {
+    list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+  }
+  .filmstrip--clean .filmstrip__track { gap: 12px; }
+  .filmstrip__track::-webkit-scrollbar { display: none; }
+  .filmstrip__track:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  .filmstrip__frame { flex: 0 0 auto; scroll-snap-align: start; }
+  .filmstrip__frame figure { margin: 0; position: relative; height: var(--fs-h); aspect-ratio: 3 / 2; overflow: hidden; }
+  .filmstrip--clean .filmstrip__frame figure { border-radius: var(--r-md, 14px); }
+  .filmstrip--contact .filmstrip__frame figure { border-radius: 4px; }
+  .filmstrip__frame img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.4s ease, filter 0.4s ease; }
+  .filmstrip--film .filmstrip__frame img { filter: sepia(0.15) contrast(1.05); }
+  .filmstrip__frame:hover img { transform: scale(1.04); filter: none; }
+  .filmstrip__frame figcaption {
+    position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; padding: 0.375rem 0.625rem;
+    font: 600 0.6875rem var(--font-mono, monospace); letter-spacing: 0.08em; text-transform: uppercase; color: var(--c-warning, #fbbf24);
+    background: linear-gradient(to top, rgb(0 0 0 / 0.7), transparent);
+  }
+  .filmstrip--clean .filmstrip__frame figcaption, .filmstrip--contact .filmstrip__frame figcaption { color: #fff; }
+  .filmstrip__nav { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.75rem; }
+  .filmstrip__btn {
+    display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
+    border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.14); background: rgb(var(--ink-rgb, 255 255 255) / 0.03); color: var(--c-text-1, #fff);
+    transition: background 0.2s ease, opacity 0.2s ease;
+  }
+  .filmstrip__btn:hover:not(:disabled) { background: rgb(var(--ink-rgb, 255 255 255) / 0.08); }
+  .filmstrip__btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .filmstrip__btn:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .filmstrip__frame img { transition: none; } }
+</style>

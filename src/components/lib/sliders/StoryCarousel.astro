@@ -1,0 +1,194 @@
+---
+/**
+ * StoryCarousel — Instagram-style stories: a row of avatar rings that opens
+ * a full-screen story viewer with segmented progress bars, tap zones and
+ * auto-advance. Seen stories lose their coloured ring.
+ *
+ * @param {Story[]} stories - Stories: { name, avatar, image, caption? }.
+ * @param {string} variant - Ring style (gradient|solid|square).
+ * @param {string} size - Avatar size (sm|md|lg).
+ * @param {number} duration - Ms per story.
+ * @param {string} label - Accessible name.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: avatars are buttons, viewer is a native modal dialog
+ * (Escape closes, focus returns), Left/Right keys, pause button, autoplay
+ * off with prefers-reduced-motion.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Story { name: string; avatar: string; image: string; caption?: string }
+interface Props extends HTMLAttributes<'section'> {
+  stories?: Story[];
+  variant?: 'gradient' | 'solid' | 'square';
+  size?: 'sm' | 'md' | 'lg';
+  duration?: number;
+  label?: string;
+}
+
+const {
+  stories = [
+    { name: 'Sonora', avatar: '/images/festival/stage-sol.webp', image: '/images/festival/hero.webp', caption: 'Doors open at 18:00' },
+    { name: 'Solera', avatar: '/images/winery/hero.webp', image: '/images/winery/story.webp', caption: 'Barrel tasting tonight' },
+    { name: 'Lumbre', avatar: '/images/restaurant/hero.webp', image: '/images/restaurant/hero.webp', caption: 'New winter menu' },
+    { name: 'Forja', avatar: '/images/gym/hero.webp', image: '/images/gym/hero.webp', caption: '6am HIIT is back' },
+    { name: 'Corcho', avatar: '/images/fishing/hero.webp', image: '/images/fishing/hero.webp', caption: 'Trout season opens' },
+    { name: 'Telón', avatar: '/images/theater/hero.webp', image: '/images/theater/hero.webp', caption: 'Last 20 seats' },
+  ],
+  variant = 'gradient',
+  size = 'md',
+  duration = 5000,
+  label = 'Stories',
+  class: className,
+  ...rest
+} = Astro.props;
+const uid = `story-${Math.random().toString(36).slice(2, 8)}`;
+---
+
+<section class:list={['story-carousel', `story-carousel--${variant}`, `story-carousel--${size}`, className]} aria-label={label} data-story-carousel data-duration={duration} style={`--st-dur:${duration}ms`} {...rest}>
+  <ul class="story-carousel__rings">
+    {stories.map((s, i) => (
+      <li>
+        <button type="button" class="story-carousel__ring" data-open={i} aria-haspopup="dialog" aria-controls={uid}>
+          <span class="story-carousel__avatar"><img src={s.avatar} alt="" loading="lazy" decoding="async" width="120" height="120" /></span>
+          <span class="story-carousel__name">{s.name}<span class="story-carousel__sr" data-seen-label></span></span>
+        </button>
+      </li>
+    ))}
+  </ul>
+
+  <dialog id={uid} class="story-carousel__dialog" aria-label={`${label} viewer`}>
+    <div class="story-carousel__viewer">
+      <div class="story-carousel__bars" aria-hidden="true">
+        {stories.map(() => <span class="story-carousel__bar"><span></span></span>)}
+      </div>
+      <div class="story-carousel__top">
+        <p class="story-carousel__who" aria-live="polite" data-who></p>
+        <button type="button" class="story-carousel__icon" aria-label="Pause story" data-pause>
+          <svg class="story-carousel__i-pause" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+          <svg class="story-carousel__i-play" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+        </button>
+        <button type="button" class="story-carousel__icon" aria-label="Close stories" data-close>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
+        </button>
+      </div>
+      {stories.map((s, i) => (
+        <figure class="story-carousel__story" data-story={i} data-name={s.name} hidden>
+          <img src={s.image} alt={s.caption ?? s.name} loading="lazy" decoding="async" width="720" height="1280" />
+          {s.caption && <figcaption>{s.caption}</figcaption>}
+        </figure>
+      ))}
+      <button type="button" class="story-carousel__zone story-carousel__zone--prev" aria-label="Previous story" data-dir="-1"></button>
+      <button type="button" class="story-carousel__zone story-carousel__zone--next" aria-label="Next story" data-dir="1"></button>
+    </div>
+  </dialog>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-story-carousel]').forEach((root) => {
+    const dialog = root.querySelector<HTMLDialogElement>('dialog');
+    const rings = [...root.querySelectorAll<HTMLButtonElement>('[data-open]')];
+    const stories = [...root.querySelectorAll<HTMLElement>('[data-story]')];
+    const bars = [...root.querySelectorAll<HTMLElement>('.story-carousel__bar')];
+    const who = root.querySelector<HTMLElement>('[data-who]');
+    const pauseBtn = root.querySelector<HTMLButtonElement>('[data-pause]');
+    const duration = Number(root.dataset.duration) || 5000;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let index = 0;
+    let timer = 0;
+    let started = 0;
+    let remaining = duration;
+    let paused = reduce;
+    let opener: HTMLElement | null = null;
+
+    const markSeen = (i: number) => {
+      rings[i]?.classList.add('is-seen');
+      const sr = rings[i]?.querySelector('[data-seen-label]');
+      if (sr) sr.textContent = ', seen';
+    };
+    const run = () => {
+      window.clearTimeout(timer);
+      root.classList.toggle('is-paused', paused);
+      if (paused) return;
+      started = performance.now();
+      timer = window.setTimeout(() => show(index + 1), remaining);
+    };
+    const show = (n: number) => {
+      if (n >= stories.length) { dialog?.close(); return; }
+      index = Math.max(0, n);
+      stories.forEach((s, i) => { s.hidden = i !== index; });
+      bars.forEach((b, i) => {
+        b.classList.toggle('is-done', i < index);
+        b.classList.remove('is-active');
+        if (i === index) { void b.offsetWidth; b.classList.add('is-active'); }
+      });
+      if (who) who.textContent = `${stories[index].dataset.name} (${index + 1} of ${stories.length})`;
+      markSeen(index);
+      remaining = duration;
+      run();
+    };
+    const setPaused = (p: boolean) => {
+      if (p && !paused) remaining -= performance.now() - started;
+      paused = p;
+      pauseBtn?.setAttribute('aria-label', p ? 'Play story' : 'Pause story');
+      run();
+    };
+    rings.forEach((r) => r.addEventListener('click', () => { opener = r; dialog?.showModal(); show(Number(r.dataset.open)); }));
+    root.querySelectorAll<HTMLButtonElement>('[data-dir]').forEach((b) => b.addEventListener('click', () => show(index + Number(b.dataset.dir))));
+    pauseBtn?.addEventListener('click', () => setPaused(!paused));
+    root.querySelector('[data-close]')?.addEventListener('click', () => dialog?.close());
+    dialog?.addEventListener('close', () => { window.clearTimeout(timer); opener?.focus(); });
+    dialog?.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') show(index + 1);
+      if (e.key === 'ArrowLeft') show(index - 1);
+    });
+  });
+</script>
+
+<style>
+  /* Component display rules must not override the hidden attribute. */
+  .story-carousel [hidden] { display: none !important; }
+  .story-carousel { --st-size: 72px; width: 100%; }
+  .story-carousel--sm { --st-size: 56px; }
+  .story-carousel--lg { --st-size: 92px; }
+  .story-carousel__rings { list-style: none; margin: 0; padding: 0.25rem; display: flex; gap: 1rem; overflow-x: auto; scrollbar-width: none; }
+  .story-carousel__rings::-webkit-scrollbar { display: none; }
+  .story-carousel__ring { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; width: calc(var(--st-size) + 12px); padding: 0; border: 0; background: none; cursor: pointer; color: var(--c-text-2, #a3a3a3); font-size: 0.75rem; }
+  .story-carousel__avatar {
+    display: block; width: var(--st-size); height: var(--st-size); padding: 3px; border-radius: 50%;
+    background: conic-gradient(from 200deg, var(--c-warning, #f59e0b), var(--c-danger, #ef4444), var(--chart-5, #d55181), var(--chart-7, #9085e9), var(--c-warning, #f59e0b));
+    transition: transform 0.2s ease;
+  }
+  .story-carousel--solid .story-carousel__avatar { background: var(--c-primary-light, #d4a017); }
+  .story-carousel--square .story-carousel__avatar { border-radius: 30%; }
+  .story-carousel__ring.is-seen .story-carousel__avatar { background: rgb(var(--ink-rgb, 255 255 255) / 0.2); }
+  .story-carousel__ring:hover .story-carousel__avatar { transform: scale(1.05); }
+  .story-carousel__avatar img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; border: 3px solid var(--c-bg, #050505); box-sizing: border-box; }
+  .story-carousel__name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .story-carousel__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .story-carousel__ring:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 3px; border-radius: 12px; }
+  .story-carousel__dialog { position: fixed; inset: 0; margin: auto; width: min(420px, 100vw); height: min(760px, 100dvh); max-width: none; max-height: none; padding: 0; border: 0; border-radius: var(--r-xl, 24px); overflow: hidden; background: #000; color: #fff; }
+  .story-carousel__dialog::backdrop { background: color-mix(in srgb, var(--c-bg, #050505) 92%, transparent); }
+  .story-carousel__viewer { position: relative; width: 100%; height: 100%; }
+  .story-carousel__story { position: absolute; inset: 0; margin: 0; }
+  .story-carousel__story img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .story-carousel__story figcaption { position: absolute; left: 1.25rem; right: 1.25rem; bottom: 2rem; padding: 0.75rem 1rem; border-radius: var(--r-md, 14px); background: rgb(0 0 0 / 0.55); backdrop-filter: blur(8px); font-weight: 650; text-align: center; }
+  .story-carousel__bars { position: absolute; z-index: 3; top: 0.75rem; left: 0.75rem; right: 0.75rem; display: flex; gap: 4px; }
+  .story-carousel__bar { flex: 1; height: 3px; border-radius: 3px; background: rgb(255 255 255 / 0.3); overflow: hidden; }
+  .story-carousel__bar span { display: block; height: 100%; width: 0; background: #fff; }
+  .story-carousel__bar.is-done span { width: 100%; }
+  .story-carousel__bar.is-active span { animation: story-carousel-fill var(--st-dur) linear forwards; }
+  .story-carousel.is-paused .story-carousel__bar.is-active span { animation-play-state: paused; }
+  @keyframes story-carousel-fill { to { width: 100%; } }
+  .story-carousel__top { position: absolute; z-index: 3; top: 1.25rem; left: 0.75rem; right: 0.5rem; display: flex; align-items: center; gap: 0.25rem; }
+  .story-carousel__who { flex: 1; margin: 0; font-size: 0.875rem; font-weight: 700; text-shadow: 0 1px 4px rgb(0 0 0 / 0.6); }
+  .story-carousel__icon { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgb(0 0 0 / 0.3); color: #fff; cursor: pointer; }
+  .story-carousel__i-play, .story-carousel.is-paused .story-carousel__i-pause { display: none; }
+  .story-carousel.is-paused .story-carousel__i-play { display: block; }
+  .story-carousel__zone { position: absolute; z-index: 2; top: 4.5rem; bottom: 0; width: 35%; padding: 0; border: 0; background: none; cursor: pointer; }
+  .story-carousel__zone--prev { left: 0; }
+  .story-carousel__zone--next { right: 0; width: 65%; }
+  .story-carousel__dialog :is(button):focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: -4px; }
+  @media (max-width: 480px) { .story-carousel__dialog { border-radius: 0; } }
+  @media (prefers-reduced-motion: reduce) { .story-carousel__avatar { transition: none; } }
+</style>

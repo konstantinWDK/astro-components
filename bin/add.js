@@ -6,6 +6,7 @@ import path from 'node:path';
 
 const IMPORT_RE = /(?:import|export)\s[^'"`]*?from\s*['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)|import\s+['"]([^'"]+)['"]/g;
 const PEERS = ['three', 'apexcharts'];
+const IMAGE_RE = /['"`]\/images\/([\w./-]+\.(?:webp|avif|jpe?g|png))['"`]/g;
 
 const norm = (s) => s.toLowerCase().replace(/3d/g, 'threed').replace(/[^a-z0-9]/g, '');
 
@@ -130,9 +131,34 @@ List everything:  npx astro-component-kit list [category]
     written.push(rel);
   }
 
+  // Default photos referenced by the copied components (e.g. '/images/law-firm/hero.webp'):
+  // copy them into the project's public/images so the defaults don't 404.
+  const imagesSrc = path.join(rootDir, 'public/images');
+  const publicDir = path.resolve(process.cwd(), 'public/images');
+  const images = new Set();
+  for (const file of files) {
+    for (const m of fs.readFileSync(file, 'utf8').matchAll(IMAGE_RE)) images.add(m[1]);
+  }
+  const imagesWritten = [];
+  for (const img of images) {
+    const src = path.join(imagesSrc, img);
+    const dest = path.join(publicDir, img);
+    if (!src.startsWith(imagesSrc) || !fs.existsSync(src)) continue;
+    if (fs.existsSync(dest) && !opts.force) continue;
+    if (!opts.dryRun) {
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.copyFileSync(src, dest);
+    }
+    imagesWritten.push(img);
+  }
+
   const shown = path.relative(process.cwd(), destRoot) || '.';
   console.log(`\n${opts.dryRun ? 'Would add' : '✔ Added'} ${written.length} file(s) to ${shown}/`);
   for (const w of written) console.log(`  + ${w.split(path.sep).join('/')}`);
+  if (imagesWritten.length) {
+    console.log(`\n${opts.dryRun ? 'Would copy' : '✔ Copied'} ${imagesWritten.length} image(s) to public/images/ (replace them with your own, or pass image="" to disable)`);
+    for (const i of imagesWritten) console.log(`  + ${i}`);
+  }
   if (skipped.length) {
     console.log(`\nSkipped ${skipped.length} existing file(s) (use --force to overwrite):`);
     for (const s of skipped) console.log(`  = ${s.split(path.sep).join('/')}`);

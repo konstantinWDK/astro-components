@@ -26,14 +26,14 @@ export function createMcpServer(): McpServer {
   // 1. search_components
   server.tool(
     'search_components',
-    'Search for Astro UI components by keyword, category, or tag (e.g. "button", "pricing", "kpi chart", "cart", "modal"). Returns matching components with description and import paths.',
+    'Search for Astro UI components by keyword, category, or tag (e.g. "button", "pricing", "kpi chart", "cart", "modal", "carousel", "range slider"). Returns matching components with description and import paths.',
     {
       query: z.string().optional().describe('Keyword to search in name, description, slug, or tags'),
       category: z
         .string()
         .optional()
         .describe(
-          'Filter by category: buttons, cards, forms, feedback, navigation, layout, overlays, data, typography, charts, ecommerce, app, sections'
+          'Filter by category: buttons, cards, forms, feedback, navigation, layout, overlays, data, typography, charts, ecommerce, app, sliders, sections'
         ),
       tag: z.string().optional().describe('Filter by specific tag, e.g. "glass", "chart", "hero", "table"'),
       limit: z.number().int().min(1).max(50).optional().describe('Max results to return (default: 20)'),
@@ -229,12 +229,14 @@ export function createMcpServer(): McpServer {
                     'Buttons, forms, cards and dialogs accept `class` (not className) plus native HTML attributes (aria-*, data-*, target, autocomplete…), forwarded to the root element or native control.',
                     'Buttons render <a> when `href` is set; a disabled link drops href and gets aria-disabled.',
                     'OverlayModal, SideDrawerRight and BottomSheetMobile are native <dialog>s: give them an `id`, open with any element carrying data-dialog-open="<id>", close with data-dialog-close, Escape or the backdrop.',
+                    'Sliders & carousels (astro-component-kit/sliders) take a `slides`/`items`/`posts` array prop with demo defaults, support Left/Right arrow keys, touch swipe and prefers-reduced-motion; any autoplay has a visible pause button. Range sliders wrap native <input type="range"> and forward `name` so they submit with forms.',
                   ],
                   recommendedCategoryImports: [
                     "import { StoreProductCard, CartDrawer } from 'astro-component-kit/ecommerce';",
                     "import { DataTable, AppSidebar } from 'astro-component-kit/app';",
                     "import { LineChart, KpiStatTile } from 'astro-component-kit/charts';",
                     "import { GlassButton } from 'astro-component-kit/buttons';",
+                    "import { HeroSlider, PostCarousel, RangeSlider } from 'astro-component-kit/sliders';",
                     "import { FeatureBentoGrid } from 'astro-component-kit/sections';",
                   ],
                 },

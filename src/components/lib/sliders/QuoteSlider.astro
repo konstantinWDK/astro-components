@@ -1,0 +1,108 @@
+---
+/**
+ * QuoteSlider — One large testimonial at a time, crossfading, with a row of
+ * avatar buttons to jump between people. Complements TestimonialCarousel
+ * (which shows several cards at once).
+ *
+ * @param {Quote[]} quotes - Quotes: { quote, name, role, avatar? }.
+ * @param {string} variant - Style (centered|left|card).
+ * @param {string} size - Quote size (sm|md|lg).
+ * @param {string} label - Accessible name.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: avatar buttons form a tablist; each quote is a
+ * <blockquote> in a tabpanel; Left/Right keys move.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Quote { quote: string; name: string; role: string; avatar?: string }
+interface Props extends HTMLAttributes<'section'> {
+  quotes?: Quote[];
+  variant?: 'centered' | 'left' | 'card';
+  size?: 'sm' | 'md' | 'lg';
+  label?: string;
+}
+
+const {
+  quotes = [
+    { quote: 'They rebuilt our booking flow in a week and cancellations dropped by a third.', name: 'Elena Prieto', role: 'Owner, Lumbre', avatar: '/images/restaurant/hero.webp' },
+    { quote: 'The most patient team we have worked with. Every detail was considered.', name: 'Hugo Ferrer', role: 'Director, Cota Studio', avatar: '/images/architecture/hero.webp' },
+    { quote: 'Our ticket sales page finally works on phones. Sold out two days early.', name: 'Nuria Vela', role: 'Producer, Sonora', avatar: '/images/festival/stage-sol.webp' },
+  ],
+  variant = 'centered',
+  size = 'md',
+  label = 'Testimonials',
+  class: className,
+  ...rest
+} = Astro.props;
+const uid = `qs-${Math.random().toString(36).slice(2, 8)}`;
+const initials = (n: string) => n.split(' ').map((p) => p[0]).slice(0, 2).join('');
+---
+
+<section class:list={['quote-slider', `quote-slider--${variant}`, `quote-slider--${size}`, className]} aria-label={label} data-quote-slider {...rest}>
+  <svg class="quote-slider__mark" width="56" height="56" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.5 6C6.5 6 4 8.6 4 12v6h6v-6H7c0-1.7 1.1-3 2.5-3V6zm10 0c-3 0-5.5 2.6-5.5 6v6h6v-6h-3c0-1.7 1.1-3 2.5-3V6z" /></svg>
+  <div class="quote-slider__panels">
+    {quotes.map((q, i) => (
+      <figure id={`${uid}-p-${i}`} class="quote-slider__panel" role="tabpanel" aria-labelledby={`${uid}-t-${i}`} hidden={i !== 0}>
+        <blockquote><p>{q.quote}</p></blockquote>
+        <figcaption><strong>{q.name}</strong><span>{q.role}</span></figcaption>
+      </figure>
+    ))}
+  </div>
+  <div class="quote-slider__people" role="tablist" aria-label="Choose testimonial">
+    {quotes.map((q, i) => (
+      <button type="button" id={`${uid}-t-${i}`} class="quote-slider__person" role="tab" aria-selected={i === 0 ? 'true' : 'false'} aria-controls={`${uid}-p-${i}`} aria-label={q.name} tabindex={i === 0 ? 0 : -1}>
+        {q.avatar ? <img src={q.avatar} alt="" loading="lazy" decoding="async" width="96" height="96" /> : <span aria-hidden="true">{initials(q.name)}</span>}
+      </button>
+    ))}
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-quote-slider]').forEach((root) => {
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const panels = [...root.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+    let index = 0;
+    const select = (n: number, focus = false) => {
+      index = (n + tabs.length) % tabs.length;
+      tabs.forEach((t, i) => { t.setAttribute('aria-selected', String(i === index)); t.tabIndex = i === index ? 0 : -1; });
+      panels.forEach((p, i) => { p.hidden = i !== index; });
+      if (focus) tabs[index].focus();
+    };
+    tabs.forEach((t, i) => t.addEventListener('click', () => select(i)));
+    root.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') { e.preventDefault(); select(index + 1, true); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); select(index - 1, true); }
+    });
+  });
+</script>
+
+<style>
+  /* Component display rules must not override the hidden attribute. */
+  .quote-slider [hidden] { display: none !important; }
+  .quote-slider { --qs-font: clamp(1.375rem, 3vw, 2rem); max-width: 860px; margin-inline: auto; padding: clamp(1.5rem, 4vw, 3rem); text-align: center; color: var(--c-text-1, #fff); }
+  .quote-slider--sm { --qs-font: clamp(1.125rem, 2.4vw, 1.5rem); max-width: 640px; }
+  .quote-slider--lg { --qs-font: clamp(1.75rem, 4vw, 2.75rem); max-width: 1040px; }
+  .quote-slider--left { text-align: left; }
+  .quote-slider--card { border-radius: var(--r-xl, 24px); background: var(--c-bg-1, #0a0a0a); border: 1px solid var(--c-border, rgb(255 255 255 / 0.08)); }
+  .quote-slider__mark { color: var(--c-primary-light, #d4a017); opacity: 0.85; }
+  .quote-slider__panels { display: grid; }
+  .quote-slider__panel { grid-area: 1 / 1; margin: 0; animation: quote-slider-in 0.5s ease; }
+  @keyframes quote-slider-in { from { opacity: 0; transform: translateY(10px); } }
+  .quote-slider__panel blockquote { margin: 1rem 0 1.5rem; }
+  .quote-slider__panel blockquote p { margin: 0; font-size: var(--qs-font); line-height: 1.35; font-weight: 600; letter-spacing: -0.02em; }
+  .quote-slider__panel figcaption { display: flex; flex-direction: column; gap: 0.125rem; font-size: 0.9375rem; }
+  .quote-slider__panel figcaption span { color: var(--c-text-2, #a3a3a3); font-size: 0.875rem; }
+  .quote-slider__people { display: flex; justify-content: center; gap: 0.75rem; margin-top: 2rem; }
+  .quote-slider--left .quote-slider__people { justify-content: flex-start; }
+  .quote-slider__person {
+    display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border-radius: 50%; cursor: pointer; overflow: hidden;
+    border: 2px solid transparent; background: var(--c-bg-2, #111); color: var(--c-text-1, #fff); font-weight: 700; font-size: 0.8125rem;
+    opacity: 0.5; filter: grayscale(1); transition: opacity 0.25s ease, filter 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
+  }
+  .quote-slider__person img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .quote-slider__person:hover { opacity: 0.85; }
+  .quote-slider__person[aria-selected='true'] { opacity: 1; filter: none; border-color: var(--c-primary-light, #d4a017); transform: scale(1.1); }
+  .quote-slider__person:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) { .quote-slider__panel { animation: none; } .quote-slider__person { transition: none; } }
+</style>

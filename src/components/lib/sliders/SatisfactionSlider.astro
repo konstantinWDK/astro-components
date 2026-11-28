@@ -1,0 +1,139 @@
+---
+/**
+ * SatisfactionSlider — 0–10 feedback slider (NPS / "how was it?") with an
+ * SVG face that morphs from sad to happy and a word for each zone.
+ *
+ * @param {string} question - Visible question / label.
+ * @param {number} value - Initial value (0–10).
+ * @param {string} lowLabel - Caption at the low end.
+ * @param {string} highLabel - Caption at the high end.
+ * @param {string} variant - Style (face|scale|minimal).
+ * @param {string} size - Size (sm|md|lg).
+ * @param {boolean} disabled - Disable the control.
+ * @param {string} class - Extra classes on the root.
+ * Any other attribute (name, id, aria-*, form…) is forwarded to the <input>.
+ *
+ * Accessibility: native range with aria-valuetext ("8, Happy"), the face
+ * is decorative, number scale buttons are aria-hidden mirrors of the input.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  question?: string;
+  value?: number;
+  lowLabel?: string;
+  highLabel?: string;
+  variant?: 'face' | 'scale' | 'minimal';
+  size?: 'sm' | 'md' | 'lg';
+  disabled?: boolean;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'input'>, keyof OwnProps | 'class' | 'type'> & { class?: string };
+
+const {
+  question = 'How likely are you to recommend us to a friend?',
+  value = 7,
+  lowLabel = 'Not likely',
+  highLabel = 'Very likely',
+  variant = 'face',
+  size = 'md',
+  disabled = false,
+  class: className,
+  id = `sat-${Math.random().toString(36).slice(2, 8)}`,
+  ...rest
+} = Astro.props;
+const words = ['Very unhappy', 'Very unhappy', 'Unhappy', 'Unhappy', 'Meh', 'Neutral', 'Okay', 'Good', 'Happy', 'Very happy', 'Delighted'];
+---
+
+<div class:list={['satisfaction', `satisfaction--${variant}`, `satisfaction--${size}`, { 'is-disabled': disabled }, className]} data-satisfaction data-words={JSON.stringify(words)} style={`--v:${value}`}>
+  <label class="satisfaction__question" for={id}>{question}</label>
+  {variant === 'face' && (
+    <div class="satisfaction__face" aria-hidden="true">
+      <svg viewBox="0 0 64 64" width="72" height="72">
+        <circle cx="32" cy="32" r="29" class="satisfaction__head" />
+        <circle cx="22" cy="26" r="3.5" class="satisfaction__eye" />
+        <circle cx="42" cy="26" r="3.5" class="satisfaction__eye" />
+        <path class="satisfaction__mouth" d="M18 44 Q32 44 46 44" data-mouth />
+      </svg>
+      <p class="satisfaction__word" data-word>{words[value]}</p>
+    </div>
+  )}
+  <div class="satisfaction__control">
+    <input {...rest} id={id} class="satisfaction__input" type="range" min="0" max="10" step="1" value={value} disabled={disabled} aria-valuetext={`${value}, ${words[value]}`} />
+  </div>
+  {variant !== 'minimal' && (
+    <div class="satisfaction__scale" aria-hidden="true">
+      {Array.from({ length: 11 }, (_, i) => <button type="button" tabindex="-1" class:list={['satisfaction__num', { 'is-current': i === value }]} data-go={i} disabled={disabled}>{i}</button>)}
+    </div>
+  )}
+  <div class="satisfaction__ends" aria-hidden="true"><span>{lowLabel}</span><span>{highLabel}</span></div>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-satisfaction]').forEach((root) => {
+    const input = root.querySelector<HTMLInputElement>('input');
+    const mouth = root.querySelector<SVGPathElement>('[data-mouth]');
+    const word = root.querySelector<HTMLElement>('[data-word]');
+    const nums = [...root.querySelectorAll<HTMLButtonElement>('[data-go]')];
+    if (!input) return;
+    const words: string[] = JSON.parse(root.dataset.words ?? '[]');
+    const sync = () => {
+      const v = Number(input.value);
+      root.style.setProperty('--v', String(v));
+      // Mouth curve: control point goes from 34 (frown) to 56 (smile).
+      mouth?.setAttribute('d', `M18 44 Q32 ${34 + v * 2.2} 46 44`);
+      if (word) word.textContent = words[v] ?? '';
+      nums.forEach((n, i) => n.classList.toggle('is-current', i === v));
+      input.setAttribute('aria-valuetext', `${v}, ${words[v] ?? ''}`);
+    };
+    input.addEventListener('input', sync);
+    nums.forEach((n) => n.addEventListener('click', () => {
+      input.value = n.dataset.go ?? '0';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      input.focus();
+    }));
+    sync();
+  });
+</script>
+
+<style>
+  .satisfaction {
+    --v: 7; --sat-track: 8px; --sat-thumb: 26px;
+    --sat-hue: calc(var(--v) * 12);
+    --sat-color: hsl(var(--sat-hue) 75% 52%);
+    width: 100%; max-width: 520px; padding: 1.5rem; border-radius: var(--r-lg, 20px); background: var(--c-bg-1, #0a0a0a); border: 1px solid var(--c-border, rgb(255 255 255 / 0.08)); box-sizing: border-box;
+  }
+  .satisfaction--sm { --sat-track: 6px; --sat-thumb: 20px; padding: 1rem; }
+  .satisfaction--lg { --sat-track: 12px; --sat-thumb: 32px; padding: 2rem; }
+  .satisfaction--minimal { background: none; border: 0; padding: 0; }
+  .satisfaction__question { display: block; margin-bottom: 1rem; font-size: 1.0625rem; font-weight: 700; line-height: 1.35; color: var(--c-text-1, #fff); }
+  .satisfaction__face { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem; }
+  .satisfaction__head { fill: color-mix(in srgb, var(--sat-color) 22%, transparent); stroke: var(--sat-color); stroke-width: 2.5; transition: fill 0.3s ease, stroke 0.3s ease; }
+  .satisfaction__eye { fill: var(--sat-color); transition: fill 0.3s ease; }
+  .satisfaction__mouth { fill: none; stroke: var(--sat-color); stroke-width: 3.5; stroke-linecap: round; transition: d 0.25s ease, stroke 0.3s ease; }
+  .satisfaction__word { margin: 0; font-size: 1.25rem; font-weight: 800; color: var(--c-text-1, #fff); }
+  .satisfaction__control { height: 44px; }
+  .satisfaction__input { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 100%; margin: 0; background: none; cursor: pointer; }
+  .satisfaction__input::-webkit-slider-runnable-track { height: var(--sat-track); border-radius: 99px; background: linear-gradient(90deg, hsl(0 75% 52%), hsl(40 85% 52%), hsl(120 60% 45%)); }
+  .satisfaction__input::-moz-range-track { height: var(--sat-track); border-radius: 99px; background: linear-gradient(90deg, hsl(0 75% 52%), hsl(40 85% 52%), hsl(120 60% 45%)); }
+  .satisfaction__input::-webkit-slider-thumb {
+    -webkit-appearance: none; width: var(--sat-thumb); height: var(--sat-thumb); margin-top: calc((var(--sat-track) - var(--sat-thumb)) / 2); border-radius: 50%;
+    background: var(--c-text-1, #fff); border: 4px solid var(--sat-color); box-shadow: 0 2px 10px rgb(0 0 0 / 0.35);
+  }
+  .satisfaction__input::-moz-range-thumb { width: var(--sat-thumb); height: var(--sat-thumb); border-radius: 50%; background: var(--c-text-1, #fff); border: 4px solid var(--sat-color); box-sizing: border-box; }
+  .satisfaction__input:focus-visible { outline: none; }
+  .satisfaction__input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--c-text-1, #fff); outline-offset: 3px; }
+  .satisfaction__input:focus-visible::-moz-range-thumb { outline: 2px solid var(--c-text-1, #fff); outline-offset: 3px; }
+  .satisfaction__scale { display: grid; grid-template-columns: repeat(11, 1fr); gap: 2px; }
+  .satisfaction__num { min-height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--c-text-3, #737373); font: 600 0.8125rem var(--font-mono, monospace); cursor: pointer; }
+  .satisfaction__num:hover { color: var(--c-text-1, #fff); background: rgb(var(--ink-rgb, 255 255 255) / 0.05); }
+  .satisfaction__num.is-current { color: var(--c-text-1, #fff); background: color-mix(in srgb, var(--sat-color) 28%, transparent); }
+  /* Scale variant: the range stays in the DOM (keyboard + forms) but is visually hidden; the number row mirrors it. */
+  .satisfaction--scale .satisfaction__control { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .satisfaction--scale:has(.satisfaction__input:focus-visible) .satisfaction__num.is-current { outline: 2px solid var(--c-text-1, #fff); outline-offset: 2px; }
+  .satisfaction--scale { position: relative; }
+  .satisfaction__ends { display: flex; justify-content: space-between; margin-top: 0.25rem; font-size: 0.75rem; color: var(--c-text-3, #737373); }
+  .satisfaction.is-disabled { opacity: 0.45; }
+  @media (prefers-reduced-motion: reduce) { .satisfaction__head, .satisfaction__eye, .satisfaction__mouth { transition: none; } }
+</style>

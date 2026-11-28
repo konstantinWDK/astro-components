@@ -1,0 +1,118 @@
+---
+/**
+ * FullscreenSlider — Edge-to-edge slider that fills the viewport height,
+ * with a big slide number, title and a horizontal progress bar.
+ *
+ * @param {Slide[]} slides - Slides: { image, title, text? }.
+ * @param {string} variant - Transition (slide|fade|zoom).
+ * @param {string} size - Height (sm = 60vh, md = 80vh, lg = 100vh).
+ * @param {string} label - Accessible name.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: carousel region, inactive slides inert, Left/Right keys,
+ * swipe, 44px controls, reduced-motion friendly.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Slide { image: string; title: string; text?: string }
+interface Props extends HTMLAttributes<'section'> {
+  slides?: Slide[];
+  variant?: 'slide' | 'fade' | 'zoom';
+  size?: 'sm' | 'md' | 'lg';
+  label?: string;
+}
+
+const {
+  slides = [
+    { image: '/images/tech-event/hero.webp', title: 'Pulse Summit 2027', text: 'Four tracks, sixty speakers, one city.' },
+    { image: '/images/festival/stage-luna.webp', title: 'After dark', text: 'The Luna stage opens at midnight.' },
+    { image: '/images/university/hero.webp', title: 'Open campus day', text: 'Walk the halls before you apply.' },
+  ],
+  variant = 'slide',
+  size = 'md',
+  label = 'Fullscreen slider',
+  class: className,
+  ...rest
+} = Astro.props;
+---
+
+<section class:list={['fs-slider', `fs-slider--${variant}`, `fs-slider--${size}`, className]} aria-roledescription="carousel" aria-label={label} data-fs-slider style={`--count:${slides.length}`} {...rest}>
+  <div class="fs-slider__track">
+    {slides.map((s, i) => (
+      <div class:list={['fs-slider__slide', { 'is-active': i === 0 }]} role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${slides.length}`} inert={i !== 0}>
+        <img src={s.image} alt="" loading={i === 0 ? 'eager' : 'lazy'} decoding="async" width="1920" height="1080" />
+        <div class="fs-slider__text">
+          <span class="fs-slider__num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+          <h3>{s.title}</h3>
+          {s.text && <p>{s.text}</p>}
+        </div>
+      </div>
+    ))}
+  </div>
+  <div class="fs-slider__bottom">
+    <div class="fs-slider__progress" aria-hidden="true"><span data-bar></span></div>
+    <button type="button" class="fs-slider__btn" data-dir="-1" aria-label="Previous slide">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+    </button>
+    <button type="button" class="fs-slider__btn" data-dir="1" aria-label="Next slide">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+    </button>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-fs-slider]').forEach((root) => {
+    const slides = [...root.querySelectorAll<HTMLElement>('.fs-slider__slide')];
+    const track = root.querySelector<HTMLElement>('.fs-slider__track');
+    const bar = root.querySelector<HTMLElement>('[data-bar]');
+    let index = 0;
+    const go = (n: number) => {
+      index = (n + slides.length) % slides.length;
+      slides.forEach((s, i) => { s.classList.toggle('is-active', i === index); s.inert = i !== index; });
+      track?.style.setProperty('--i', String(index));
+      if (bar) bar.style.width = `${((index + 1) / slides.length) * 100}%`;
+    };
+    root.querySelectorAll<HTMLButtonElement>('[data-dir]').forEach((b) => b.addEventListener('click', () => go(index + Number(b.dataset.dir))));
+    root.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') go(index + 1);
+      if (e.key === 'ArrowLeft') go(index - 1);
+    });
+    let x0 = 0;
+    root.addEventListener('pointerdown', (e) => { x0 = e.clientX; });
+    root.addEventListener('pointerup', (e) => { const dx = e.clientX - x0; if (Math.abs(dx) > 50) go(index + (dx < 0 ? 1 : -1)); });
+    go(0);
+  });
+</script>
+
+<style>
+  .fs-slider { --fsl-h: 80vh; position: relative; height: max(var(--fsl-h), 360px); overflow: hidden; background: var(--c-bg, #050505); touch-action: pan-y; }
+  .fs-slider--sm { --fsl-h: 60vh; }
+  .fs-slider--lg { --fsl-h: 100vh; --fsl-h: 100svh; }
+  .fs-slider__track { --i: 0; position: absolute; inset: 0; }
+  .fs-slider--slide .fs-slider__track { display: flex; transform: translateX(calc(var(--i) * -100%)); transition: transform 0.8s cubic-bezier(0.7, 0, 0.2, 1); }
+  .fs-slider__slide { position: relative; flex: 0 0 100%; height: 100%; display: flex; align-items: flex-end; }
+  .fs-slider--fade .fs-slider__slide, .fs-slider--zoom .fs-slider__slide { position: absolute; inset: 0; opacity: 0; transition: opacity 0.8s ease; }
+  .fs-slider--fade .fs-slider__slide.is-active, .fs-slider--zoom .fs-slider__slide.is-active { opacity: 1; z-index: 1; }
+  .fs-slider__slide img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .fs-slider--zoom .fs-slider__slide img { transform: scale(1.2); transition: transform 1.4s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .fs-slider--zoom .fs-slider__slide.is-active img { transform: scale(1); }
+  .fs-slider__slide::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, color-mix(in srgb, var(--c-bg, #050505) 85%, transparent), transparent 60%); }
+  .fs-slider__text { position: relative; z-index: 1; padding: 0 clamp(1.25rem, 5vw, 4rem) 7rem; color: var(--c-text-1, #fff); max-width: 900px; }
+  .fs-slider__num { display: block; font: 700 0.875rem var(--font-mono, monospace); color: var(--c-primary-light, #d4a017); margin-bottom: 0.75rem; }
+  .fs-slider__text h3 { margin: 0 0 0.75rem; font-size: clamp(2.25rem, 7vw, 5.5rem); line-height: 0.95; font-weight: 850; letter-spacing: -0.045em; }
+  .fs-slider__text p { margin: 0; font-size: clamp(1rem, 1.6vw, 1.25rem); color: var(--c-text-2, #a3a3a3); }
+  .fs-slider__slide:not(.is-active) .fs-slider__text { opacity: 0; transform: translateY(20px); }
+  .fs-slider__slide .fs-slider__text { transition: opacity 0.5s ease 0.3s, transform 0.5s ease 0.3s; }
+  .fs-slider__bottom { position: absolute; z-index: 2; left: clamp(1.25rem, 5vw, 4rem); right: clamp(1.25rem, 5vw, 4rem); bottom: 2rem; display: flex; align-items: center; gap: 0.75rem; }
+  .fs-slider__progress { flex: 1; height: 2px; background: rgb(var(--ink-rgb, 255 255 255) / 0.2); }
+  .fs-slider__progress span { display: block; height: 100%; width: 0; background: var(--c-text-1, #fff); transition: width 0.6s ease; }
+  .fs-slider__btn {
+    display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; cursor: pointer;
+    border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.3); background: transparent; color: var(--c-text-1, #fff); transition: background 0.2s ease, color 0.2s ease;
+  }
+  .fs-slider__btn:hover { background: var(--c-text-1, #fff); color: var(--c-bg, #050505); }
+  .fs-slider__btn:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    .fs-slider__track, .fs-slider__slide, .fs-slider__slide img, .fs-slider__text, .fs-slider__progress span { transition: none !important; }
+  }
+</style>

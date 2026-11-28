@@ -1,0 +1,119 @@
+---
+/**
+ * FadeCarousel — Compact photo carousel that crossfades between images, with
+ * a caption, a "01 / 04" counter and previous/next buttons. No autoplay.
+ *
+ * @param {Photo[]} photos - Photos: { image, alt, caption? }.
+ * @param {string} variant - Frame style (rounded|square|framed).
+ * @param {string} size - Aspect / width (sm|md|lg).
+ * @param {string} label - Accessible name of the carousel.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: carousel region, polite live counter, inactive slides inert,
+ * Left/Right arrow keys, 44px buttons, visible focus rings.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Photo { image: string; alt: string; caption?: string }
+interface Props extends HTMLAttributes<'section'> {
+  photos?: Photo[];
+  variant?: 'rounded' | 'square' | 'framed';
+  size?: 'sm' | 'md' | 'lg';
+  label?: string;
+}
+
+const {
+  photos = [
+    { image: '/images/restaurant/hero.webp', alt: 'Chef plating over an open fire', caption: 'Fire kitchen, Lumbre' },
+    { image: '/images/perfumery/hero.webp', alt: 'Perfume bottles on dark stone', caption: 'Night collection, Umbra' },
+    { image: '/images/theater/hero.webp', alt: 'Red theatre curtain under spotlights', caption: 'Opening night, Telón' },
+    { image: '/images/fishing/hero.webp', alt: 'Angler casting at dawn on a lake', caption: 'First light, Corcho' },
+  ],
+  variant = 'rounded',
+  size = 'md',
+  label = 'Photo carousel',
+  class: className,
+  ...rest
+} = Astro.props;
+const pad = (n: number) => String(n).padStart(2, '0');
+---
+
+<section class:list={['fade-carousel', `fade-carousel--${variant}`, `fade-carousel--${size}`, className]} aria-roledescription="carousel" aria-label={label} data-fade-carousel {...rest}>
+  <div class="fade-carousel__stage">
+    {photos.map((p, i) => (
+      <figure class:list={['fade-carousel__slide', { 'is-active': i === 0 }]} role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${photos.length}`} inert={i !== 0}>
+        <img src={p.image} alt={p.alt} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" width="1200" height="800" />
+        {p.caption && <figcaption class="fade-carousel__caption">{p.caption}</figcaption>}
+      </figure>
+    ))}
+  </div>
+  <div class="fade-carousel__bar">
+    <p class="fade-carousel__count" aria-live="polite"><span data-current>{pad(1)}</span> / {pad(photos.length)}</p>
+    <div class="fade-carousel__nav">
+      <button type="button" class="fade-carousel__btn" data-dir="-1" aria-label="Previous photo">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+      </button>
+      <button type="button" class="fade-carousel__btn" data-dir="1" aria-label="Next photo">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+      </button>
+    </div>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-fade-carousel]').forEach((root) => {
+    const slides = [...root.querySelectorAll<HTMLElement>('.fade-carousel__slide')];
+    const current = root.querySelector<HTMLElement>('[data-current]');
+    let index = 0;
+    const go = (n: number) => {
+      index = (n + slides.length) % slides.length;
+      slides.forEach((s, i) => { s.classList.toggle('is-active', i === index); s.inert = i !== index; });
+      if (current) current.textContent = String(index + 1).padStart(2, '0');
+    };
+    root.querySelectorAll<HTMLButtonElement>('[data-dir]').forEach((b) => b.addEventListener('click', () => go(index + Number(b.dataset.dir))));
+    root.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') go(index + 1);
+      if (e.key === 'ArrowLeft') go(index - 1);
+    });
+    let x0 = 0;
+    root.addEventListener('pointerdown', (e) => { x0 = e.clientX; });
+    root.addEventListener('pointerup', (e) => { const dx = e.clientX - x0; if (Math.abs(dx) > 40) go(index + (dx < 0 ? 1 : -1)); });
+  });
+</script>
+
+<style>
+  .fade-carousel { --fc-w: 640px; --fc-ratio: 3 / 2; width: 100%; max-width: var(--fc-w); margin-inline: auto; touch-action: pan-y; }
+  .fade-carousel--sm { --fc-w: 420px; --fc-ratio: 4 / 3; }
+  .fade-carousel--lg { --fc-w: 960px; --fc-ratio: 16 / 9; }
+  .fade-carousel__stage { position: relative; aspect-ratio: var(--fc-ratio); overflow: hidden; background: var(--c-bg-2, #111); }
+  .fade-carousel--rounded .fade-carousel__stage { border-radius: var(--r-lg, 20px); }
+  .fade-carousel--framed .fade-carousel__stage { padding: 10px; border-radius: var(--r-md, 14px); border: 1px solid var(--c-border, rgb(255 255 255 / 0.08)); background: var(--c-bg-1, #0a0a0a); }
+  .fade-carousel__slide { position: absolute; inset: 0; margin: 0; opacity: 0; transition: opacity 0.6s ease; }
+  .fade-carousel--framed .fade-carousel__slide { inset: 10px; }
+  .fade-carousel__slide.is-active { opacity: 1; z-index: 1; }
+  .fade-carousel__slide img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
+  .fade-carousel--framed .fade-carousel__slide img { border-radius: calc(var(--r-md, 14px) - 6px); }
+  .fade-carousel__caption {
+    position: absolute;
+    left: 1rem;
+    bottom: 1rem;
+    padding: 0.375rem 0.75rem;
+    border-radius: var(--r-full, 999px);
+    background: color-mix(in srgb, var(--c-bg, #050505) 70%, transparent);
+    color: var(--c-text-1, #fff);
+    font-size: 0.8125rem;
+    backdrop-filter: blur(8px);
+  }
+  .fade-carousel__bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 0.75rem; }
+  .fade-carousel__count { margin: 0; font-family: var(--font-mono, monospace); font-size: 0.875rem; color: var(--c-text-2, #a3a3a3); }
+  .fade-carousel__count span { color: var(--c-text-1, #fff); font-weight: 700; }
+  .fade-carousel__nav { display: flex; gap: 0.5rem; }
+  .fade-carousel__btn {
+    display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+    border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.14); background: rgb(var(--ink-rgb, 255 255 255) / 0.03);
+    color: var(--c-text-1, #fff); cursor: pointer; transition: background 0.2s ease, border-color 0.2s ease;
+  }
+  .fade-carousel__btn:hover { background: rgb(var(--ink-rgb, 255 255 255) / 0.08); border-color: rgb(var(--ink-rgb, 255 255 255) / 0.3); }
+  .fade-carousel__btn:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .fade-carousel__slide { transition: none; } }
+</style>

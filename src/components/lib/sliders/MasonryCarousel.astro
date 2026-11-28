@@ -1,0 +1,122 @@
+---
+/**
+ * MasonryCarousel — Horizontally scrolling masonry: columns of photos with
+ * alternating heights, like a Pinterest board laid on its side.
+ *
+ * @param {Photo[]} photos - Photos: { image, alt, title? }.
+ * @param {string} variant - Hover reveal (caption|zoom|none).
+ * @param {string} size - Board height (sm|md|lg).
+ * @param {string} label - Accessible name.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: native scroll container (keyboard/touch), real alt text,
+ * end-aware arrow buttons.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Photo { image: string; alt: string; title?: string }
+interface Props extends HTMLAttributes<'section'> {
+  photos?: Photo[];
+  variant?: 'caption' | 'zoom' | 'none';
+  size?: 'sm' | 'md' | 'lg';
+  label?: string;
+}
+
+const {
+  photos = [
+    { image: '/images/perfumery/hero.webp', alt: 'Perfume bottles', title: 'Umbra' },
+    { image: '/images/winery/hero.webp', alt: 'Vineyard rows', title: 'Solera' },
+    { image: '/images/restaurant/hero.webp', alt: 'Open fire kitchen', title: 'Lumbre' },
+    { image: '/images/bike-workshop/hero.webp', alt: 'Bike workshop', title: 'Biela' },
+    { image: '/images/law-firm/hero.webp', alt: 'Law office', title: 'Fuero' },
+    { image: '/images/academy/hero.webp', alt: 'Online class', title: 'Lumen' },
+    { image: '/images/gym/hero.webp', alt: 'Gym floor', title: 'Forja' },
+    { image: '/images/fishing/hero.webp', alt: 'Lake fishing', title: 'Corcho' },
+  ],
+  variant = 'caption',
+  size = 'md',
+  label = 'Mood board',
+  class: className,
+  ...rest
+} = Astro.props;
+// Group photos into columns of 2, 1, 2, 1… photos for the masonry rhythm.
+const columns: Photo[][] = [];
+let cursor = 0;
+while (cursor < photos.length) {
+  const take = columns.length % 2 === 0 ? 2 : 1;
+  columns.push(photos.slice(cursor, cursor + take));
+  cursor += take;
+}
+---
+
+<section class:list={['masonry-carousel', `masonry-carousel--${variant}`, `masonry-carousel--${size}`, className]} aria-label={label} data-masonry-carousel {...rest}>
+  <div class="masonry-carousel__track" tabindex="0" role="list" aria-label={`${label}, scroll horizontally`}>
+    {columns.map((col) => (
+      <div class:list={['masonry-carousel__col', { 'masonry-carousel__col--single': col.length === 1 }]}>
+        {col.map((p) => (
+          <figure class="masonry-carousel__tile" role="listitem">
+            <img src={p.image} alt={p.alt} loading="lazy" decoding="async" width="600" height="600" />
+            {p.title && variant === 'caption' && <figcaption>{p.title}</figcaption>}
+          </figure>
+        ))}
+      </div>
+    ))}
+  </div>
+  <div class="masonry-carousel__nav">
+    <button type="button" class="masonry-carousel__btn" data-dir="-1" aria-label="Scroll back">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+    </button>
+    <button type="button" class="masonry-carousel__btn" data-dir="1" aria-label="Scroll forward">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+    </button>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-masonry-carousel]').forEach((root) => {
+    const track = root.querySelector<HTMLElement>('.masonry-carousel__track');
+    const btns = root.querySelectorAll<HTMLButtonElement>('[data-dir]');
+    if (!track) return;
+    const update = () => {
+      btns[0].disabled = track.scrollLeft <= 2;
+      btns[1].disabled = track.scrollLeft >= track.scrollWidth - track.clientWidth - 2;
+    };
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    btns.forEach((b) => b.addEventListener('click', () => track.scrollBy({ left: Number(b.dataset.dir) * track.clientWidth * 0.7, behavior: reduce ? 'auto' : 'smooth' })));
+    track.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    update();
+  });
+</script>
+
+<style>
+  .masonry-carousel { --mc-h: 440px; --mc-gap: 12px; width: 100%; }
+  .masonry-carousel--sm { --mc-h: 320px; }
+  .masonry-carousel--lg { --mc-h: 560px; }
+  .masonry-carousel__track { display: flex; gap: var(--mc-gap); height: var(--mc-h); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
+  .masonry-carousel__track::-webkit-scrollbar { display: none; }
+  .masonry-carousel__track:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 4px; border-radius: 12px; }
+  .masonry-carousel__col { flex: 0 0 calc(var(--mc-h) * 0.52); display: grid; grid-template-rows: 3fr 2fr; gap: var(--mc-gap); scroll-snap-align: start; }
+  .masonry-carousel__col:nth-child(even) { grid-template-rows: 2fr 3fr; }
+  .masonry-carousel__col--single { grid-template-rows: 1fr; flex-basis: calc(var(--mc-h) * 0.7); }
+  .masonry-carousel__tile { position: relative; margin: 0; border-radius: var(--r-lg, 20px); overflow: hidden; background: var(--c-bg-2, #111); min-height: 0; }
+  .masonry-carousel__tile img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.5s ease; }
+  .masonry-carousel--zoom .masonry-carousel__tile:hover img, .masonry-carousel--caption .masonry-carousel__tile:hover img { transform: scale(1.06); }
+  .masonry-carousel__tile figcaption {
+    position: absolute; left: 0.75rem; bottom: 0.75rem; padding: 0.25rem 0.75rem; border-radius: var(--r-full, 999px); font-size: 0.8125rem; font-weight: 650;
+    background: color-mix(in srgb, var(--c-bg, #050505) 70%, transparent); color: var(--c-text-1, #fff); backdrop-filter: blur(8px);
+    opacity: 0; transform: translateY(6px); transition: opacity 0.3s ease, transform 0.3s ease;
+  }
+  .masonry-carousel__tile:hover figcaption { opacity: 1; transform: none; }
+  @media (hover: none) { .masonry-carousel__tile figcaption { opacity: 1; transform: none; } }
+  .masonry-carousel__nav { display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 0.75rem; }
+  .masonry-carousel__btn {
+    display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
+    border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.14); background: rgb(var(--ink-rgb, 255 255 255) / 0.03); color: var(--c-text-1, #fff);
+    transition: background 0.2s ease, opacity 0.2s ease;
+  }
+  .masonry-carousel__btn:hover:not(:disabled) { background: rgb(var(--ink-rgb, 255 255 255) / 0.08); }
+  .masonry-carousel__btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .masonry-carousel__btn:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .masonry-carousel__tile img, .masonry-carousel__tile figcaption { transition: none; } }
+</style>

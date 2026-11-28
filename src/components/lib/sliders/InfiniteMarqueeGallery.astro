@@ -1,0 +1,108 @@
+---
+/**
+ * InfiniteMarqueeGallery — Endless auto-scrolling rows of photos (CSS-only
+ * marquee). Rows can run in opposite directions. Pauses on hover/focus and
+ * has an explicit pause button.
+ *
+ * @param {Photo[]} photos - Photos: { image, alt }.
+ * @param {number} rows - Number of rows (1-3).
+ * @param {string} variant - Tile shape (rounded|square|circle).
+ * @param {string} size - Tile height (sm|md|lg).
+ * @param {number} speed - Seconds per full loop.
+ * @param {string} label - Accessible name.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: duplicated copies are aria-hidden, motion stops with
+ * prefers-reduced-motion (rows become scrollable), pause button (WCAG 2.2.2).
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Photo { image: string; alt: string }
+interface Props extends HTMLAttributes<'section'> {
+  photos?: Photo[];
+  rows?: number;
+  variant?: 'rounded' | 'square' | 'circle';
+  size?: 'sm' | 'md' | 'lg';
+  speed?: number;
+  label?: string;
+}
+
+const {
+  photos = [
+    { image: '/images/festival/hero.webp', alt: 'Festival crowd' },
+    { image: '/images/winery/hero.webp', alt: 'Vineyard' },
+    { image: '/images/gym/hero.webp', alt: 'Gym' },
+    { image: '/images/perfumery/hero.webp', alt: 'Perfume bottles' },
+    { image: '/images/fishing/hero.webp', alt: 'Lake' },
+    { image: '/images/restaurant/hero.webp', alt: 'Open kitchen' },
+    { image: '/images/motocross/hero.webp', alt: 'Motocross rider' },
+    { image: '/images/theater/hero.webp', alt: 'Theatre' },
+  ],
+  rows = 2,
+  variant = 'rounded',
+  size = 'md',
+  speed = 40,
+  label = 'Photo wall',
+  class: className,
+  ...rest
+} = Astro.props;
+const rowCount = Math.max(1, Math.min(3, rows));
+const rowList = Array.from({ length: rowCount }, (_, r) => {
+  const shift = (r * 3) % photos.length;
+  return [...photos.slice(shift), ...photos.slice(0, shift)];
+});
+---
+
+<section class:list={['marquee-gallery', `marquee-gallery--${variant}`, `marquee-gallery--${size}`, className]} aria-label={label} data-marquee-gallery style={`--mq-speed:${speed}s`} {...rest}>
+  {rowList.map((row, r) => (
+    <div class:list={['marquee-gallery__row', { 'marquee-gallery__row--reverse': r % 2 === 1 }]}>
+      <ul class="marquee-gallery__list">
+        {row.map((p) => <li><img src={p.image} alt={p.alt} loading="lazy" decoding="async" width="480" height="320" /></li>)}
+      </ul>
+      <ul class="marquee-gallery__list" aria-hidden="true">
+        {row.map((p) => <li><img src={p.image} alt="" loading="lazy" decoding="async" width="480" height="320" /></li>)}
+      </ul>
+    </div>
+  ))}
+  <button type="button" class="marquee-gallery__pause" aria-pressed="false" data-toggle>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+    <span>Pause</span>
+  </button>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-marquee-gallery]').forEach((root) => {
+    const btn = root.querySelector<HTMLButtonElement>('[data-toggle]');
+    btn?.addEventListener('click', () => {
+      const paused = root.classList.toggle('is-paused');
+      btn.setAttribute('aria-pressed', String(paused));
+    });
+  });
+</script>
+
+<style>
+  .marquee-gallery { --mq-h: 180px; --mq-gap: 14px; position: relative; display: grid; gap: var(--mq-gap); overflow: hidden; padding-bottom: 3.5rem; mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+  .marquee-gallery--sm { --mq-h: 120px; }
+  .marquee-gallery--lg { --mq-h: 240px; }
+  .marquee-gallery__row { display: flex; gap: var(--mq-gap); width: max-content; }
+  .marquee-gallery__list { list-style: none; margin: 0; padding: 0; display: flex; gap: var(--mq-gap); animation: marquee-gallery-scroll var(--mq-speed) linear infinite; }
+  .marquee-gallery__row--reverse .marquee-gallery__list { animation-direction: reverse; }
+  .marquee-gallery:hover .marquee-gallery__list, .marquee-gallery:focus-within .marquee-gallery__list, .marquee-gallery.is-paused .marquee-gallery__list { animation-play-state: paused; }
+  @keyframes marquee-gallery-scroll { to { transform: translateX(calc(-100% - var(--mq-gap))); } }
+  .marquee-gallery__list img { display: block; height: var(--mq-h); aspect-ratio: 3 / 2; object-fit: cover; background: var(--c-bg-2, #111); }
+  .marquee-gallery--rounded img { border-radius: var(--r-md, 14px); }
+  .marquee-gallery--circle img { aspect-ratio: 1; border-radius: 50%; }
+  .marquee-gallery__pause {
+    position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0 1rem;
+    border-radius: var(--r-full, 999px); border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.14); background: rgb(var(--ink-rgb, 255 255 255) / 0.04);
+    color: var(--c-text-1, #fff); font-size: 0.8125rem; font-weight: 600; cursor: pointer;
+  }
+  .marquee-gallery__pause[aria-pressed='true'] { background: var(--c-primary, #d4a017); color: var(--c-on-primary, #111); border-color: transparent; }
+  .marquee-gallery__pause:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    .marquee-gallery { mask-image: none; padding-bottom: 0; }
+    .marquee-gallery__row { width: auto; overflow-x: auto; }
+    .marquee-gallery__list { animation: none; }
+    .marquee-gallery__list[aria-hidden='true'], .marquee-gallery__pause { display: none; }
+  }
+</style>

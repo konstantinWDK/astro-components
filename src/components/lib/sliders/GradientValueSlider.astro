@@ -1,0 +1,136 @@
+---
+/**
+ * GradientValueSlider — Range slider on a colour gradient track (temperature,
+ * intensity, risk…). The thumb takes the colour under it and a word label
+ * describes the zone (e.g. "Cool", "Warm", "Hot").
+ *
+ * @param {string} label - Visible label.
+ * @param {number} min - Minimum value.
+ * @param {number} max - Maximum value.
+ * @param {number} step - Step.
+ * @param {number} value - Initial value.
+ * @param {string} suffix - Unit (e.g. '°C').
+ * @param {Zone[]} zones - Words per zone: { upTo, label } in ascending order.
+ * @param {string} variant - Gradient (temperature|spectrum|mono).
+ * @param {string} size - Track size (sm|md|lg).
+ * @param {boolean} disabled - Disable the control.
+ * @param {string} class - Extra classes on the root.
+ * Any other attribute (name, id, aria-*, form…) is forwarded to the <input>.
+ *
+ * Accessibility: aria-valuetext combines value, unit and zone word, so
+ * meaning never depends on colour alone.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Zone { upTo: number; label: string }
+interface OwnProps {
+  label?: string;
+  min?: number;
+  max?: number;
+  step?: number;
+  value?: number;
+  suffix?: string;
+  zones?: Zone[];
+  variant?: 'temperature' | 'spectrum' | 'mono';
+  size?: 'sm' | 'md' | 'lg';
+  disabled?: boolean;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'input'>, keyof OwnProps | 'class' | 'type'> & { class?: string };
+
+const {
+  label = 'Thermostat',
+  min = 10,
+  max = 30,
+  step = 0.5,
+  value = 21,
+  suffix = '°C',
+  zones = [
+    { upTo: 16, label: 'Cold' },
+    { upTo: 20, label: 'Cool' },
+    { upTo: 24, label: 'Comfort' },
+    { upTo: 27, label: 'Warm' },
+    { upTo: 30, label: 'Hot' },
+  ],
+  variant = 'temperature',
+  size = 'md',
+  disabled = false,
+  class: className,
+  id = `gv-${Math.random().toString(36).slice(2, 8)}`,
+  ...rest
+} = Astro.props;
+const zoneFor = (v: number) => zones.find((z) => v <= z.upTo)?.label ?? zones[zones.length - 1]?.label ?? '';
+const pct = ((value - min) / (max - min)) * 100;
+---
+
+<div class:list={['gradient-slider', `gradient-slider--${variant}`, `gradient-slider--${size}`, { 'is-disabled': disabled }, className]} data-gradient-slider data-suffix={suffix} data-zones={JSON.stringify(zones)} style={`--fill:${pct}`}>
+  <div class="gradient-slider__head">
+    <label class="gradient-slider__label" for={id}>{label}</label>
+    <p class="gradient-slider__readout">
+      <output for={id} data-out>{value}{suffix}</output>
+      <span class="gradient-slider__zone" data-zone>{zoneFor(value)}</span>
+    </p>
+  </div>
+  <div class="gradient-slider__control">
+    <span class="gradient-slider__track" aria-hidden="true"></span>
+    <input {...rest} id={id} class="gradient-slider__input" type="range" min={min} max={max} step={step} value={value} disabled={disabled} aria-valuetext={`${value}${suffix}, ${zoneFor(value)}`} />
+  </div>
+  <div class="gradient-slider__scale" aria-hidden="true"><span>{min}{suffix}</span><span>{max}{suffix}</span></div>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-gradient-slider]').forEach((root) => {
+    const input = root.querySelector<HTMLInputElement>('input');
+    const out = root.querySelector<HTMLElement>('[data-out]');
+    const zoneEl = root.querySelector<HTMLElement>('[data-zone]');
+    if (!input) return;
+    const suffix = root.dataset.suffix ?? '';
+    const zones: { upTo: number; label: string }[] = JSON.parse(root.dataset.zones ?? '[]');
+    const sync = () => {
+      const v = Number(input.value);
+      const min = Number(input.min);
+      const max = Number(input.max);
+      const zone = zones.find((z) => v <= z.upTo)?.label ?? zones[zones.length - 1]?.label ?? '';
+      root.style.setProperty('--fill', String(((v - min) / (max - min)) * 100));
+      if (out) out.textContent = `${v}${suffix}`;
+      if (zoneEl) zoneEl.textContent = zone;
+      input.setAttribute('aria-valuetext', `${v}${suffix}, ${zone}`);
+    };
+    input.addEventListener('input', sync);
+  });
+</script>
+
+<style>
+  .gradient-slider {
+    --gs-track: 12px; --gs-thumb: 28px; --fill: 50;
+    --gs-gradient: linear-gradient(90deg, #3b82f6, #22d3ee 30%, #a3e635 50%, #f59e0b 75%, #ef4444);
+    --gs-hue: calc(220 - var(--fill) * 2.2);
+    width: 100%; max-width: 480px;
+  }
+  .gradient-slider--sm { --gs-track: 8px; --gs-thumb: 22px; }
+  .gradient-slider--lg { --gs-track: 18px; --gs-thumb: 34px; }
+  .gradient-slider--spectrum { --gs-gradient: linear-gradient(90deg, hsl(0 85% 58%), hsl(60 85% 55%), hsl(120 70% 48%), hsl(180 75% 48%), hsl(240 80% 62%), hsl(300 75% 60%)); --gs-hue: calc(var(--fill) * 3); }
+  .gradient-slider--mono { --gs-gradient: linear-gradient(90deg, rgb(var(--ink-rgb, 255 255 255) / 0.08), var(--c-primary-light, #d4a017)); }
+  .gradient-slider__head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 0.5rem; }
+  .gradient-slider__label { font-size: 0.9375rem; font-weight: 600; color: var(--c-text-1, #fff); }
+  .gradient-slider__readout { display: flex; align-items: baseline; gap: 0.5rem; margin: 0; }
+  .gradient-slider__readout output { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.03em; color: var(--c-text-1, #fff); }
+  .gradient-slider__zone { padding: 0.125rem 0.5rem; border-radius: var(--r-full, 999px); font-size: 0.75rem; font-weight: 700; background: rgb(var(--ink-rgb, 255 255 255) / 0.08); color: var(--c-text-1, #fff); }
+  .gradient-slider__control { position: relative; height: 44px; }
+  .gradient-slider__track { position: absolute; left: 0; right: 0; top: 50%; height: var(--gs-track); transform: translateY(-50%); border-radius: 99px; background: var(--gs-gradient); box-shadow: inset 0 0 0 1px rgb(var(--ink-rgb, 255 255 255) / 0.1); }
+  .gradient-slider__input { -webkit-appearance: none; appearance: none; position: relative; display: block; width: 100%; height: 100%; margin: 0; background: none; cursor: pointer; }
+  .gradient-slider__input::-webkit-slider-runnable-track { background: none; height: var(--gs-track); }
+  .gradient-slider__input::-moz-range-track { background: none; }
+  .gradient-slider__input::-webkit-slider-thumb {
+    -webkit-appearance: none; width: var(--gs-thumb); height: var(--gs-thumb); margin-top: calc((var(--gs-track) - var(--gs-thumb)) / 2); border-radius: 50%;
+    background: hsl(var(--gs-hue) 85% 55%); border: 4px solid var(--c-text-1, #fff); box-shadow: 0 3px 12px rgb(0 0 0 / 0.4);
+  }
+  .gradient-slider--mono .gradient-slider__input::-webkit-slider-thumb { background: var(--c-primary-light, #d4a017); }
+  .gradient-slider__input::-moz-range-thumb { width: var(--gs-thumb); height: var(--gs-thumb); border-radius: 50%; background: hsl(var(--gs-hue) 85% 55%); border: 4px solid var(--c-text-1, #fff); box-sizing: border-box; }
+  .gradient-slider__input:focus-visible { outline: none; }
+  .gradient-slider__input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--c-text-1, #fff); outline-offset: 3px; }
+  .gradient-slider__input:focus-visible::-moz-range-thumb { outline: 2px solid var(--c-text-1, #fff); outline-offset: 3px; }
+  .gradient-slider__scale { display: flex; justify-content: space-between; font: 500 0.75rem var(--font-mono, monospace); color: var(--c-text-3, #737373); }
+  .gradient-slider.is-disabled { opacity: 0.45; }
+  .gradient-slider.is-disabled .gradient-slider__input { cursor: not-allowed; }
+</style>

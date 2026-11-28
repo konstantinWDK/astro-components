@@ -1,0 +1,128 @@
+---
+/**
+ * CoverflowCarousel — 3D coverflow: the active card faces the viewer while
+ * neighbours rotate away in perspective. Click a side card to bring it front.
+ *
+ * @param {Item[]} items - Cards: { image, title, meta? }.
+ * @param {string} variant - Depth effect (rotate|flat|scale).
+ * @param {string} size - Card size (sm|md|lg).
+ * @param {string} label - Accessible name of the carousel.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: each card is a button with aria-current on the front one;
+ * Left/Right keys move; titles of the front card are announced politely.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Item { image: string; title: string; meta?: string }
+interface Props extends HTMLAttributes<'section'> {
+  items?: Item[];
+  variant?: 'rotate' | 'flat' | 'scale';
+  size?: 'sm' | 'md' | 'lg';
+  label?: string;
+}
+
+const {
+  items = [
+    { image: '/images/festival/stage-sol.webp', title: 'Sol Stage', meta: 'Main stage' },
+    { image: '/images/festival/stage-luna.webp', title: 'Luna Stage', meta: 'Electronic' },
+    { image: '/images/festival/hero.webp', title: 'Opening Night', meta: 'Friday' },
+    { image: '/images/festival/stage-bosque.webp', title: 'Bosque Stage', meta: 'Acoustic' },
+    { image: '/images/tech-event/hero.webp', title: 'Keynote Hall', meta: 'Talks' },
+  ],
+  variant = 'rotate',
+  size = 'md',
+  label = 'Coverflow',
+  class: className,
+  ...rest
+} = Astro.props;
+const start = Math.floor(items.length / 2);
+---
+
+<section class:list={['coverflow', `coverflow--${variant}`, `coverflow--${size}`, className]} aria-roledescription="carousel" aria-label={label} data-coverflow data-start={start} {...rest}>
+  <div class="coverflow__stage">
+    {items.map((it, i) => (
+      <button type="button" class="coverflow__card" aria-label={`${it.title}${it.meta ? `, ${it.meta}` : ''} (${i + 1} of ${items.length})`} aria-current={i === start ? 'true' : undefined} data-i={i}>
+        <img src={it.image} alt="" loading="lazy" decoding="async" width="600" height="800" />
+        <span class="coverflow__info" aria-hidden="true"><strong>{it.title}</strong>{it.meta && <span>{it.meta}</span>}</span>
+      </button>
+    ))}
+  </div>
+  <div class="coverflow__nav">
+    <button type="button" class="coverflow__btn" data-dir="-1" aria-label="Previous">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+    </button>
+    <p class="coverflow__live" aria-live="polite" data-live>{items[start]?.title}</p>
+    <button type="button" class="coverflow__btn" data-dir="1" aria-label="Next">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+    </button>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-coverflow]').forEach((root) => {
+    const cards = [...root.querySelectorAll<HTMLButtonElement>('.coverflow__card')];
+    const live = root.querySelector<HTMLElement>('[data-live]');
+    let index = Number(root.dataset.start) || 0;
+    const layout = () => {
+      cards.forEach((c, i) => {
+        const off = i - index;
+        c.style.setProperty('--off', String(off));
+        c.style.setProperty('--abs', String(Math.abs(off)));
+        c.style.zIndex = String(100 - Math.abs(off));
+        c.toggleAttribute('aria-current', off === 0);
+        c.tabIndex = off === 0 ? 0 : -1;
+        c.classList.toggle('is-hidden', Math.abs(off) > 2);
+      });
+      if (live) live.textContent = cards[index].querySelector('strong')?.textContent ?? '';
+    };
+    const go = (n: number, focus = false) => { index = Math.max(0, Math.min(cards.length - 1, n)); layout(); if (focus) cards[index].focus(); };
+    cards.forEach((c, i) => c.addEventListener('click', () => go(i)));
+    root.querySelectorAll<HTMLButtonElement>('[data-dir]').forEach((b) => b.addEventListener('click', () => go(index + Number(b.dataset.dir))));
+    root.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') { e.preventDefault(); go(index + 1, true); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); go(index - 1, true); }
+    });
+    let x0 = 0;
+    root.addEventListener('pointerdown', (e) => { x0 = e.clientX; });
+    root.addEventListener('pointerup', (e) => { const dx = e.clientX - x0; if (Math.abs(dx) > 40) go(index + (dx < 0 ? 1 : -1)); });
+    layout();
+  });
+</script>
+
+<style>
+  .coverflow { --cf-w: 240px; width: 100%; overflow: hidden; padding-block: 1rem; touch-action: pan-y; }
+  .coverflow--sm { --cf-w: 180px; }
+  .coverflow--lg { --cf-w: 300px; }
+  .coverflow__stage { position: relative; height: calc(var(--cf-w) * 1.35); perspective: 1200px; }
+  .coverflow__card {
+    --off: 0; --abs: 0;
+    position: absolute; left: 50%; top: 0; width: var(--cf-w); aspect-ratio: 3 / 4; padding: 0; margin-left: calc(var(--cf-w) / -2);
+    border: 0; border-radius: var(--r-lg, 20px); overflow: hidden; cursor: pointer; background: var(--c-bg-2, #111);
+    box-shadow: 0 24px 60px rgb(0 0 0 / 0.35);
+    transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.5s ease, filter 0.5s ease;
+  }
+  .coverflow--rotate .coverflow__card { transform: translateX(calc(var(--off) * 62%)) translateZ(calc(var(--abs) * -140px)) rotateY(calc(clamp(-1, var(--off), 1) * -48deg)); }
+  .coverflow--flat .coverflow__card { transform: translateX(calc(var(--off) * 108%)); opacity: calc(1 - var(--abs) * 0.3); }
+  .coverflow--scale .coverflow__card { transform: translateX(calc(var(--off) * 78%)) scale(calc(1 - var(--abs) * 0.16)); }
+  .coverflow__card:not([aria-current]) { filter: brightness(0.55); }
+  .coverflow__card.is-hidden { opacity: 0; pointer-events: none; }
+  .coverflow__card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .coverflow__info {
+    position: absolute; inset: auto 0 0; padding: 2.5rem 1rem 1rem; text-align: left; color: var(--c-text-1, #fff);
+    background: linear-gradient(to top, color-mix(in srgb, var(--c-bg, #050505) 85%, transparent), transparent);
+  }
+  .coverflow__info strong { display: block; font-size: 1.0625rem; }
+  .coverflow__info span { font-size: 0.8125rem; color: var(--c-text-2, #a3a3a3); }
+  .coverflow__card:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 4px; }
+  .coverflow__nav { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1rem; }
+  .coverflow__live { margin: 0; min-width: 9rem; text-align: center; font-weight: 650; color: var(--c-text-1, #fff); }
+  .coverflow__btn {
+    display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
+    border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.14); background: rgb(var(--ink-rgb, 255 255 255) / 0.03); color: var(--c-text-1, #fff);
+    transition: background 0.2s ease;
+  }
+  .coverflow__btn:hover { background: rgb(var(--ink-rgb, 255 255 255) / 0.08); }
+  .coverflow__btn:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .coverflow__card { transition: none; } }
+</style>

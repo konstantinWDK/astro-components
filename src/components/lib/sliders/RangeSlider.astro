@@ -1,0 +1,156 @@
+---
+/**
+ * RangeSlider — Single-value range input with a filled track, a floating
+ * value bubble, optional tick marks and prefix/suffix formatting.
+ * Wraps a native <input type="range"> so it works in forms and with AT.
+ *
+ * @param {string} label - Visible label.
+ * @param {number} min - Minimum value.
+ * @param {number} max - Maximum value.
+ * @param {number} step - Step.
+ * @param {number} value - Initial value.
+ * @param {string} prefix - Text before the value (e.g. '€').
+ * @param {string} suffix - Text after the value (e.g. '%').
+ * @param {number} ticks - Number of tick marks (0 = none).
+ * @param {string} variant - Style (solid|glass|minimal).
+ * @param {string} size - Track/thumb size (sm|md|lg).
+ * @param {boolean} disabled - Disable the control.
+ * @param {string} class - Extra classes on the root.
+ * Any other attribute (name, id, aria-*, form…) is forwarded to the <input>.
+ *
+ * Accessibility: native slider semantics, aria-valuetext includes prefix
+ * and suffix, 44px hit area, visible focus ring, bubble is aria-hidden.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  label?: string;
+  min?: number;
+  max?: number;
+  step?: number;
+  value?: number;
+  prefix?: string;
+  suffix?: string;
+  ticks?: number;
+  variant?: 'solid' | 'glass' | 'minimal';
+  size?: 'sm' | 'md' | 'lg';
+  disabled?: boolean;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'input'>, keyof OwnProps | 'class' | 'type'> & { class?: string };
+
+const {
+  label = 'Volume',
+  min = 0,
+  max = 100,
+  step = 1,
+  value = 60,
+  prefix = '',
+  suffix = '%',
+  ticks = 0,
+  variant = 'solid',
+  size = 'md',
+  disabled = false,
+  class: className,
+  id = `rs-${Math.random().toString(36).slice(2, 8)}`,
+  ...rest
+} = Astro.props;
+const pct = ((value - min) / (max - min)) * 100;
+---
+
+<div class:list={['range-slider', `range-slider--${variant}`, `range-slider--${size}`, { 'is-disabled': disabled }, className]} data-range-slider data-prefix={prefix} data-suffix={suffix} style={`--fill:${pct}%`}>
+  <div class="range-slider__head">
+    <label class="range-slider__label" for={id}>{label}</label>
+    <output class="range-slider__value" for={id} data-out>{prefix}{value}{suffix}</output>
+  </div>
+  <div class="range-slider__control">
+    <input
+      {...rest}
+      id={id}
+      class="range-slider__input"
+      type="range"
+      min={min}
+      max={max}
+      step={step}
+      value={value}
+      disabled={disabled}
+      aria-valuetext={`${prefix}${value}${suffix}`}
+    />
+    <span class="range-slider__bubble" aria-hidden="true" data-bubble>{prefix}{value}{suffix}</span>
+    {ticks > 1 && (
+      <div class="range-slider__ticks" aria-hidden="true">
+        {Array.from({ length: ticks }, (_, i) => <span>{Math.round(min + ((max - min) * i) / (ticks - 1))}</span>)}
+      </div>
+    )}
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-range-slider]').forEach((root) => {
+    const input = root.querySelector<HTMLInputElement>('input');
+    const out = root.querySelector<HTMLElement>('[data-out]');
+    const bubble = root.querySelector<HTMLElement>('[data-bubble]');
+    if (!input) return;
+    const pre = root.dataset.prefix ?? '';
+    const suf = root.dataset.suffix ?? '';
+    const sync = () => {
+      const min = Number(input.min);
+      const max = Number(input.max);
+      const pct = ((Number(input.value) - min) / (max - min)) * 100;
+      const text = `${pre}${input.value}${suf}`;
+      root.style.setProperty('--fill', `${pct}%`);
+      if (out) out.textContent = text;
+      if (bubble) bubble.textContent = text;
+      input.setAttribute('aria-valuetext', text);
+    };
+    input.addEventListener('input', sync);
+    input.form?.addEventListener('reset', () => requestAnimationFrame(sync));
+    sync();
+  });
+</script>
+
+<style>
+  .range-slider { --rs-track: 6px; --rs-thumb: 22px; --fill: 50%; --rs-accent: var(--c-primary-light, #d4a017); width: 100%; max-width: 460px; }
+  .range-slider--sm { --rs-track: 4px; --rs-thumb: 16px; }
+  .range-slider--lg { --rs-track: 10px; --rs-thumb: 28px; }
+  .range-slider__head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 0.75rem; }
+  .range-slider__label { font-size: 0.9375rem; font-weight: 600; color: var(--c-text-1, #fff); }
+  .range-slider__value { font: 700 0.9375rem var(--font-mono, monospace); color: var(--rs-accent); }
+  .range-slider__control { position: relative; padding-top: 1.75rem; }
+  .range-slider--minimal .range-slider__control { padding-top: 0; }
+  .range-slider__input {
+    -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 44px; margin: 0; background: transparent; cursor: pointer;
+  }
+  .range-slider__input::-webkit-slider-runnable-track {
+    height: var(--rs-track); border-radius: 99px;
+    background: linear-gradient(90deg, var(--rs-accent) var(--fill), rgb(var(--ink-rgb, 255 255 255) / 0.12) var(--fill));
+  }
+  .range-slider__input::-moz-range-track { height: var(--rs-track); border-radius: 99px; background: rgb(var(--ink-rgb, 255 255 255) / 0.12); }
+  .range-slider__input::-moz-range-progress { height: var(--rs-track); border-radius: 99px; background: var(--rs-accent); }
+  .range-slider__input::-webkit-slider-thumb {
+    -webkit-appearance: none; width: var(--rs-thumb); height: var(--rs-thumb); margin-top: calc((var(--rs-track) - var(--rs-thumb)) / 2); border-radius: 50%;
+    background: var(--c-text-1, #fff); border: 3px solid var(--rs-accent); box-shadow: 0 2px 10px rgb(0 0 0 / 0.35); transition: transform 0.2s ease;
+  }
+  .range-slider__input::-moz-range-thumb { width: var(--rs-thumb); height: var(--rs-thumb); border-radius: 50%; background: var(--c-text-1, #fff); border: 3px solid var(--rs-accent); box-sizing: border-box; }
+  .range-slider__input:hover::-webkit-slider-thumb, .range-slider__input:active::-webkit-slider-thumb { transform: scale(1.12); }
+  .range-slider--glass .range-slider__input::-webkit-slider-runnable-track {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--rs-accent) 85%, transparent) var(--fill), rgb(var(--ink-rgb, 255 255 255) / 0.06) var(--fill));
+    box-shadow: inset 0 0 0 1px rgb(var(--ink-rgb, 255 255 255) / 0.12);
+  }
+  .range-slider--glass .range-slider__input::-webkit-slider-thumb { background: color-mix(in srgb, var(--c-bg, #050505) 40%, transparent); backdrop-filter: blur(6px); box-shadow: 0 0 16px color-mix(in srgb, var(--rs-accent) 60%, transparent); }
+  .range-slider--minimal .range-slider__input::-webkit-slider-thumb { border: 0; background: var(--rs-accent); width: calc(var(--rs-thumb) * 0.7); height: calc(var(--rs-thumb) * 0.7); margin-top: calc((var(--rs-track) - var(--rs-thumb) * 0.7) / 2); }
+  .range-slider--minimal .range-slider__bubble { display: none; }
+  .range-slider__input:focus-visible { outline: none; }
+  .range-slider__input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--rs-accent); outline-offset: 3px; }
+  .range-slider__input:focus-visible::-moz-range-thumb { outline: 2px solid var(--rs-accent); outline-offset: 3px; }
+  .range-slider__bubble {
+    position: absolute; top: 0; left: calc(var(--rs-thumb) / 2 + (100% - var(--rs-thumb)) * var(--fill) / 100%); transform: translateX(-50%);
+    padding: 0.125rem 0.5rem; border-radius: 6px; background: var(--c-text-1, #fff); color: var(--c-bg, #050505); font: 700 0.75rem var(--font-mono, monospace); white-space: nowrap; pointer-events: none;
+  }
+  .range-slider__bubble::after { content: ''; position: absolute; left: 50%; bottom: -4px; width: 8px; height: 8px; background: inherit; transform: translateX(-50%) rotate(45deg); }
+  .range-slider__ticks { display: flex; justify-content: space-between; padding-inline: calc(var(--rs-thumb) / 2 - 0.5rem); font: 500 0.6875rem var(--font-mono, monospace); color: var(--c-text-3, #737373); }
+  .range-slider__ticks span { width: 1rem; text-align: center; }
+  .range-slider.is-disabled { opacity: 0.45; }
+  .range-slider.is-disabled .range-slider__input { cursor: not-allowed; }
+  @media (prefers-reduced-motion: reduce) { .range-slider__input::-webkit-slider-thumb { transition: none; } }
+</style>

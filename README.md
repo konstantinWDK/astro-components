@@ -128,6 +128,8 @@ npx astro-component-kit add glass-button animated-input --dir src/components/ui
 npx astro-component-kit list buttons
 ```
 
+Sections that ship with a default photo (e.g. `LawHero`) also get it copied into your `public/images/<template>/`. Replace it with your own file, or pass `image=""` to render the section without a photo. With npm install (Option 1) the photos live in `node_modules/astro-component-kit/public/images/`; copy the ones you use into your `public/`.
+
 ### Option 3: Copy & Paste from Docs
 
 1. Visit [astrocomponents.dev](https://astrocomponents.dev)

@@ -1,0 +1,136 @@
+---
+/**
+ * TeamCarousel — Rail of team member cards (photo, name, role, short bio)
+ * with social links. Bio slides up over the photo on hover/focus.
+ *
+ * @param {Member[]} members - Members: { name, role, photo, photoAlt?, bio?, links?: { label, href }[] }.
+ *   Demo photos are scene images; pass real portraits with photoAlt.
+ * @param {string} title - Section heading.
+ * @param {string} variant - Card style (portrait|round|minimal).
+ * @param {string} size - Card width (sm|md|lg).
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: bios are real text (not hover-only: also visible on focus
+ * and on touch devices), links have descriptive labels.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Member { name: string; role: string; photo: string; photoAlt?: string; bio?: string; links?: { label: string; href: string }[] }
+interface Props extends HTMLAttributes<'section'> {
+  members?: Member[];
+  title?: string;
+  variant?: 'portrait' | 'round' | 'minimal';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  members = [
+    { name: 'Lucía Varela', role: 'Head chef', photo: '/images/restaurant/hero.webp', bio: 'Twenty years cooking over fire, from Asturias to Tokyo.', links: [{ label: 'Instagram', href: '#' }] },
+    { name: 'Andrés Molina', role: 'Frame builder', photo: '/images/bike-workshop/hero.webp', bio: 'Has brazed more than 600 steel frames by hand.', links: [{ label: 'Website', href: '#' }] },
+    { name: 'Sara Quintana', role: 'Lead architect', photo: '/images/architecture/hero.webp', bio: 'Designs houses that need less energy than they make.', links: [{ label: 'LinkedIn', href: '#' }] },
+    { name: 'Diego Ferrán', role: 'Head coach', photo: '/images/gym/hero.webp', bio: 'Former national weightlifting team, now coaching beginners.', links: [{ label: 'Instagram', href: '#' }] },
+    { name: 'Inés Robles', role: 'Winemaker', photo: '/images/winery/story.webp', bio: 'Third generation at Solera; obsessed with old barrels.', links: [{ label: 'Website', href: '#' }] },
+  ],
+  title = 'Meet the team',
+  variant = 'portrait',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+const uid = `tm-${Math.random().toString(36).slice(2, 8)}`;
+---
+
+<section class:list={['team-carousel', `team-carousel--${variant}`, `team-carousel--${size}`, className]} aria-labelledby={uid} data-team-carousel {...rest}>
+  <header class="team-carousel__head">
+    <h2 id={uid} class="team-carousel__heading">{title}</h2>
+    <div class="team-carousel__nav">
+      <button type="button" class="team-carousel__btn" data-dir="-1" aria-label="Previous team members">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+      </button>
+      <button type="button" class="team-carousel__btn" data-dir="1" aria-label="Next team members">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+      </button>
+    </div>
+  </header>
+  <ul class="team-carousel__track" tabindex="0" aria-label="Team members, scroll horizontally">
+    {members.map((m) => (
+      <li class="team-carousel__item">
+        <article class="team-carousel__card" tabindex="-1">
+          <div class="team-carousel__photo">
+            <img src={m.photo} alt={m.photoAlt ?? ''} loading="lazy" decoding="async" width="480" height="600" />
+            {m.bio && variant === 'portrait' && <p class="team-carousel__bio team-carousel__bio--over">{m.bio}</p>}
+          </div>
+          <h3 class="team-carousel__name">{m.name}</h3>
+          <p class="team-carousel__role">{m.role}</p>
+          {m.bio && variant !== 'portrait' && <p class="team-carousel__bio">{m.bio}</p>}
+          {m.links && (
+            <ul class="team-carousel__links">
+              {m.links.map((l) => <li><a href={l.href} aria-label={`${m.name} on ${l.label}`}>{l.label}</a></li>)}
+            </ul>
+          )}
+        </article>
+      </li>
+    ))}
+  </ul>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-team-carousel]').forEach((root) => {
+    const track = root.querySelector<HTMLElement>('.team-carousel__track');
+    const btns = root.querySelectorAll<HTMLButtonElement>('[data-dir]');
+    if (!track) return;
+    const update = () => {
+      btns[0].disabled = track.scrollLeft <= 2;
+      btns[1].disabled = track.scrollLeft >= track.scrollWidth - track.clientWidth - 2;
+    };
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const step = () => (track.querySelector<HTMLElement>('.team-carousel__item')?.offsetWidth ?? 240) + 20;
+    btns.forEach((b) => b.addEventListener('click', () => track.scrollBy({ left: Number(b.dataset.dir) * step(), behavior: reduce ? 'auto' : 'smooth' })));
+    track.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    update();
+  });
+</script>
+
+<style>
+  .team-carousel { --tm-w: 250px; width: 100%; }
+  .team-carousel--sm { --tm-w: 200px; }
+  .team-carousel--lg { --tm-w: 310px; }
+  .team-carousel__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+  .team-carousel__heading { margin: 0; font-size: clamp(1.375rem, 3vw, 2rem); font-weight: 800; letter-spacing: -0.03em; color: var(--c-text-1, #fff); }
+  .team-carousel__nav { display: flex; gap: 0.5rem; }
+  .team-carousel__btn {
+    display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
+    border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.14); background: rgb(var(--ink-rgb, 255 255 255) / 0.03); color: var(--c-text-1, #fff);
+    transition: background 0.2s ease, opacity 0.2s ease;
+  }
+  .team-carousel__btn:hover:not(:disabled) { background: rgb(var(--ink-rgb, 255 255 255) / 0.08); }
+  .team-carousel__btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .team-carousel__track { list-style: none; margin: 0; padding: 0 0 0.5rem; display: grid; grid-auto-flow: column; grid-auto-columns: min(var(--tm-w), 75%); gap: 20px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .team-carousel__track::-webkit-scrollbar { display: none; }
+  .team-carousel__item { scroll-snap-align: start; }
+  .team-carousel__card { outline: none; }
+  .team-carousel--round .team-carousel__card { text-align: center; padding: 1.5rem 1rem; border-radius: var(--r-lg, 20px); background: var(--c-bg-1, #0a0a0a); border: 1px solid var(--c-border, rgb(255 255 255 / 0.08)); height: 100%; box-sizing: border-box; }
+  .team-carousel__photo { position: relative; aspect-ratio: 4 / 5; border-radius: var(--r-lg, 20px); overflow: hidden; background: var(--c-bg-2, #111); }
+  .team-carousel--round .team-carousel__photo { width: 120px; aspect-ratio: 1; margin: 0 auto 1rem; border-radius: 50%; }
+  .team-carousel--minimal .team-carousel__photo { aspect-ratio: 1; border-radius: var(--r-md, 14px); }
+  .team-carousel__photo img { width: 100%; height: 100%; object-fit: cover; display: block; filter: grayscale(0.4); transition: filter 0.4s ease, transform 0.4s ease; }
+  .team-carousel__card:hover .team-carousel__photo img, .team-carousel__card:focus-within .team-carousel__photo img { filter: none; transform: scale(1.04); }
+  .team-carousel__bio { margin: 0.5rem 0 0; font-size: 0.875rem; line-height: 1.5; color: var(--c-text-2, #a3a3a3); }
+  .team-carousel__bio--over {
+    position: absolute; inset: auto 0 0; margin: 0; padding: 2.5rem 1rem 1rem; color: var(--c-text-1, #fff);
+    background: linear-gradient(to top, color-mix(in srgb, var(--c-bg, #050505) 92%, transparent) 40%, transparent);
+    transform: translateY(100%); transition: transform 0.35s ease;
+  }
+  .team-carousel__card:hover .team-carousel__bio--over, .team-carousel__card:focus-within .team-carousel__bio--over { transform: none; }
+  @media (hover: none) { .team-carousel__bio--over { transform: none; } }
+  .team-carousel__name { margin: 0.875rem 0 0.125rem; font-size: 1.0625rem; font-weight: 700; color: var(--c-text-1, #fff); }
+  .team-carousel--round .team-carousel__name { margin-top: 0; }
+  .team-carousel__role { margin: 0; font-size: 0.875rem; color: var(--c-primary-light, #d4a017); font-weight: 600; }
+  .team-carousel__links { list-style: none; margin: 0.5rem 0 0; padding: 0; display: flex; gap: 0.75rem; }
+  .team-carousel--round .team-carousel__links { justify-content: center; }
+  .team-carousel__links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--c-text-2, #a3a3a3); font-size: 0.8125rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  .team-carousel__links a:hover { color: var(--c-text-1, #fff); }
+  .team-carousel :is(button, a, ul):focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .team-carousel__photo img, .team-carousel__bio--over { transition: none; } }
+</style>

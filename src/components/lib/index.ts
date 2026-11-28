@@ -11,6 +11,7 @@ export * from './layout/index';
 export * from './navigation/index';
 export * from './overlays/index';
 export * from './sections/index';
+export * from './sliders/index';
 export * from './typography/index';
 
 // Unique root-level components (no category folder)

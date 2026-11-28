@@ -1,0 +1,113 @@
+---
+/**
+ * MagazineSlider — Editorial cover slider: oversized serif headline, issue
+ * number and a framed photo, like flipping through magazine covers.
+ *
+ * @param {Issue[]} issues - Covers: { image, issue, title, deck, href? }.
+ * @param {string} variant - Layout (classic|inverted|centered).
+ * @param {string} size - Height (sm|md|lg).
+ * @param {string} label - Accessible name.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: carousel region, inactive covers inert, Left/Right keys,
+ * text has strong contrast on a solid panel (no text over photo).
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Issue { image: string; issue: string; title: string; deck: string; href?: string }
+interface Props extends HTMLAttributes<'section'> {
+  issues?: Issue[];
+  variant?: 'classic' | 'inverted' | 'centered';
+  size?: 'sm' | 'md' | 'lg';
+  label?: string;
+}
+
+const {
+  issues = [
+    { image: '/images/perfumery/hero.webp', issue: 'Nº 12 · Winter', title: 'The Scent of Smoke', deck: 'How perfumers bottle bonfires, incense and old libraries.', href: '#' },
+    { image: '/images/winery/story.webp', issue: 'Nº 11 · Autumn', title: 'Underground', deck: 'A season inside the cellars where wine learns patience.', href: '#' },
+    { image: '/images/theater/hero.webp', issue: 'Nº 10 · Summer', title: 'Curtain Call', deck: 'Thirty years of opening nights at a small city theatre.', href: '#' },
+  ],
+  variant = 'classic',
+  size = 'md',
+  label = 'Magazine issues',
+  class: className,
+  ...rest
+} = Astro.props;
+---
+
+<section class:list={['mag-slider', `mag-slider--${variant}`, `mag-slider--${size}`, className]} aria-roledescription="carousel" aria-label={label} data-mag-slider {...rest}>
+  <div class="mag-slider__stage">
+    {issues.map((it, i) => (
+      <article class:list={['mag-slider__slide', { 'is-active': i === 0 }]} role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${issues.length}`} inert={i !== 0}>
+        <div class="mag-slider__text">
+          <p class="mag-slider__issue">{it.issue}</p>
+          <h3 class="mag-slider__title">{it.title}</h3>
+          <p class="mag-slider__deck">{it.deck}</p>
+          {it.href && <a class="mag-slider__link" href={it.href}>Read the issue</a>}
+        </div>
+        <div class="mag-slider__photo"><img src={it.image} alt="" loading={i === 0 ? 'eager' : 'lazy'} decoding="async" width="800" height="1000" /></div>
+      </article>
+    ))}
+  </div>
+  <div class="mag-slider__nav">
+    <button type="button" class="mag-slider__btn" data-dir="-1" aria-label="Previous issue">Prev</button>
+    <span class="mag-slider__count" aria-live="polite"><span data-current>1</span> — {issues.length}</span>
+    <button type="button" class="mag-slider__btn" data-dir="1" aria-label="Next issue">Next</button>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-mag-slider]').forEach((root) => {
+    const slides = [...root.querySelectorAll<HTMLElement>('.mag-slider__slide')];
+    const current = root.querySelector<HTMLElement>('[data-current]');
+    let index = 0;
+    const go = (n: number) => {
+      index = (n + slides.length) % slides.length;
+      slides.forEach((s, i) => { s.classList.toggle('is-active', i === index); s.inert = i !== index; });
+      if (current) current.textContent = String(index + 1);
+    };
+    root.querySelectorAll<HTMLButtonElement>('[data-dir]').forEach((b) => b.addEventListener('click', () => go(index + Number(b.dataset.dir))));
+    root.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') go(index + 1);
+      if (e.key === 'ArrowLeft') go(index - 1);
+    });
+  });
+</script>
+
+<style>
+  .mag-slider { --mg-h: 520px; --mg-paper: var(--c-bg-1, #0a0a0a); --mg-ink: var(--c-text-1, #fff); width: 100%; border-radius: var(--r-lg, 20px); overflow: hidden; background: var(--mg-paper); border: 1px solid var(--c-border, rgb(255 255 255 / 0.08)); }
+  .mag-slider--sm { --mg-h: 400px; }
+  .mag-slider--lg { --mg-h: 640px; }
+  .mag-slider--inverted { --mg-paper: var(--c-text-1, #f5f5f0); --mg-ink: var(--c-bg, #0a0a0a); }
+  .mag-slider__stage { display: grid; min-height: var(--mg-h); }
+  .mag-slider__slide { grid-area: 1 / 1; display: grid; grid-template-columns: 1fr 1fr; opacity: 0; transition: opacity 0.6s ease; }
+  .mag-slider__slide.is-active { opacity: 1; z-index: 1; }
+  .mag-slider--centered .mag-slider__slide { grid-template-columns: 1fr; grid-template-rows: auto 1fr; text-align: center; }
+  .mag-slider__text { display: flex; flex-direction: column; justify-content: center; gap: 1rem; padding: clamp(1.5rem, 5vw, 3.5rem); color: var(--mg-ink); }
+  .mag-slider--centered .mag-slider__text { align-items: center; padding-bottom: 1.5rem; }
+  .mag-slider__issue { margin: 0; font: 600 0.75rem var(--font-mono, monospace); letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.7; }
+  .mag-slider__title { margin: 0; font-family: 'Playfair Display', 'Didot', 'Bodoni MT', Georgia, serif; font-size: clamp(2.5rem, 6.5vw, 5rem); line-height: 0.92; font-weight: 700; font-style: italic; letter-spacing: -0.02em; }
+  .mag-slider__slide.is-active .mag-slider__title { animation: mag-slider-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  @keyframes mag-slider-rise { from { opacity: 0; transform: translateY(24px); } }
+  .mag-slider__deck { margin: 0; max-width: 36ch; font-size: 1.0625rem; line-height: 1.55; opacity: 0.8; }
+  .mag-slider__link { align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; color: var(--mg-ink); font-weight: 700; text-decoration: underline; text-underline-offset: 5px; }
+  .mag-slider--centered .mag-slider__link { align-self: center; }
+  .mag-slider__photo { position: relative; overflow: hidden; min-height: 260px; }
+  .mag-slider--centered .mag-slider__photo { margin: 0 clamp(1rem, 4vw, 3rem) 1rem; border-radius: var(--r-md, 14px); }
+  .mag-slider__photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.08); transition: transform 1.2s ease; }
+  .mag-slider__slide.is-active .mag-slider__photo img { transform: none; }
+  .mag-slider__nav { display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 1rem; border-top: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.1); color: var(--mg-ink); }
+  .mag-slider--inverted .mag-slider__nav { border-color: rgb(0 0 0 / 0.12); }
+  .mag-slider__btn { min-height: 44px; min-width: 64px; padding: 0 0.75rem; border: 0; background: none; color: inherit; font: 700 0.8125rem var(--font-mono, monospace); letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; }
+  .mag-slider__btn:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .mag-slider__count { font: 600 0.8125rem var(--font-mono, monospace); opacity: 0.75; }
+  .mag-slider :is(button, a):focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  @media (max-width: 720px) {
+    .mag-slider__slide { grid-template-columns: 1fr; grid-template-rows: auto 260px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mag-slider__slide, .mag-slider__photo img { transition: none; }
+    .mag-slider__slide.is-active .mag-slider__title { animation: none; }
+  }
+</style>

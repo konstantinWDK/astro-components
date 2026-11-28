@@ -1,0 +1,95 @@
+---
+/**
+ * BeforeAfterSlider — Image comparison: drag the handle to reveal the
+ * "after" photo over the "before" one. Built on a native range input.
+ *
+ * @param {string} before - "Before" image URL.
+ * @param {string} after - "After" image URL.
+ * @param {string} beforeLabel - Label for the before image.
+ * @param {string} afterLabel - Label for the after image.
+ * @param {number} start - Initial position in % (0-100).
+ * @param {string} variant - Handle style (circle|line|pill).
+ * @param {string} size - Width (sm|md|lg).
+ * @param {string} filter - CSS filter applied to the "before" image when both URLs are the same (demo).
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: the handle is an <input type="range"> (arrow keys, Home/End,
+ * screen-reader value "Showing 50% after"), images have alt text.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'figure'> {
+  before?: string;
+  after?: string;
+  beforeLabel?: string;
+  afterLabel?: string;
+  start?: number;
+  variant?: 'circle' | 'line' | 'pill';
+  size?: 'sm' | 'md' | 'lg';
+  filter?: string;
+}
+
+const {
+  before = '/images/construction/hero.webp',
+  after = '/images/architecture/hero.webp',
+  beforeLabel = 'Before',
+  afterLabel = 'After',
+  start = 50,
+  variant = 'circle',
+  size = 'md',
+  filter = '',
+  class: className,
+  ...rest
+} = Astro.props;
+---
+
+<figure class:list={['ba-slider', `ba-slider--${variant}`, `ba-slider--${size}`, className]} data-ba-slider style={`--pos:${start}%`} {...rest}>
+  <div class="ba-slider__stage">
+    <img class="ba-slider__img" src={before} alt={beforeLabel} loading="lazy" decoding="async" width="1200" height="800" style={filter ? `filter:${filter}` : undefined} />
+    <div class="ba-slider__after">
+      <img class="ba-slider__img" src={after} alt={afterLabel} loading="lazy" decoding="async" width="1200" height="800" />
+    </div>
+    <span class="ba-slider__tag ba-slider__tag--before" aria-hidden="true">{beforeLabel}</span>
+    <span class="ba-slider__tag ba-slider__tag--after" aria-hidden="true">{afterLabel}</span>
+    <span class="ba-slider__handle" aria-hidden="true">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6" /></svg>
+    </span>
+    <input class="ba-slider__range" type="range" min="0" max="100" value={start} aria-label={`Compare ${beforeLabel} and ${afterLabel}`} aria-valuetext={`Showing ${start}% ${afterLabel}`} />
+  </div>
+</figure>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-ba-slider]').forEach((root) => {
+    const range = root.querySelector<HTMLInputElement>('.ba-slider__range');
+    const after = root.querySelector('.ba-slider__tag--after')?.textContent ?? 'after';
+    range?.addEventListener('input', () => {
+      root.style.setProperty('--pos', `${range.value}%`);
+      range.setAttribute('aria-valuetext', `Showing ${range.value}% ${after}`);
+    });
+  });
+</script>
+
+<style>
+  .ba-slider { --pos: 50%; --ba-w: 760px; margin: 0 auto; width: 100%; max-width: var(--ba-w); }
+  .ba-slider--sm { --ba-w: 460px; }
+  .ba-slider--lg { --ba-w: 1100px; }
+  .ba-slider__stage { position: relative; aspect-ratio: 3 / 2; border-radius: var(--r-lg, 20px); overflow: hidden; background: var(--c-bg-2, #111); user-select: none; }
+  .ba-slider__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .ba-slider__after { position: absolute; inset: 0; clip-path: inset(0 0 0 var(--pos)); }
+  .ba-slider__tag {
+    position: absolute; top: 1rem; padding: 0.25rem 0.625rem; border-radius: var(--r-full, 999px); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+    background: color-mix(in srgb, var(--c-bg, #050505) 70%, transparent); color: var(--c-text-1, #fff); backdrop-filter: blur(8px); pointer-events: none;
+  }
+  .ba-slider__tag--before { left: 1rem; }
+  .ba-slider__tag--after { right: 1rem; }
+  .ba-slider__handle {
+    position: absolute; top: 0; bottom: 0; left: var(--pos); width: 2px; transform: translateX(-50%); background: var(--c-text-1, #fff);
+    display: grid; place-items: center; pointer-events: none; color: var(--c-bg, #050505);
+  }
+  .ba-slider__handle svg { box-sizing: content-box; padding: 11px; border-radius: 50%; background: var(--c-text-1, #fff); box-shadow: 0 4px 16px rgb(0 0 0 / 0.35); flex-shrink: 0; }
+  .ba-slider--line .ba-slider__handle svg { display: none; }
+  .ba-slider--line .ba-slider__handle { width: 3px; background: var(--c-primary-light, #d4a017); }
+  .ba-slider--pill .ba-slider__handle svg { padding: 18px 6px; border-radius: 999px; }
+  .ba-slider__range { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+  .ba-slider__stage:has(.ba-slider__range:focus-visible) { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 3px; }
+</style>

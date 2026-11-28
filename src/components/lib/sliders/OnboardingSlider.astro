@@ -1,0 +1,148 @@
+---
+/**
+ * OnboardingSlider — App-style onboarding: illustrated steps with title and
+ * text, step dots, Skip and Next/Get started buttons. Emits a finish event.
+ *
+ * @param {Step[]} steps - Steps: { image, title, text }.
+ * @param {string} finishLabel - Label of the last button.
+ * @param {string} finishHref - Optional link for the last button.
+ * @param {string} variant - Layout (card|phone|split).
+ * @param {string} size - Width (sm|md|lg).
+ * @param {string} class - Extra CSS class.
+ *
+ * Events: dispatches `onboarding:finish` (bubbles) on the root when the user
+ * presses the last button or Skip.
+ * Accessibility: "Step n of total" live status, inactive steps inert,
+ * Left/Right keys, focusable 44px buttons.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Step { image: string; title: string; text: string }
+interface Props extends HTMLAttributes<'section'> {
+  steps?: Step[];
+  finishLabel?: string;
+  finishHref?: string;
+  variant?: 'card' | 'phone' | 'split';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  steps = [
+    { image: '/images/saas-clinic/hero.webp', title: 'See a doctor from home', text: 'Video consultations with licensed specialists, usually within 15 minutes.' },
+    { image: '/images/academy/hero.webp', title: 'Keep your history in one place', text: 'Prescriptions, reports and notes, always available and private.' },
+    { image: '/images/gym/hero.webp', title: 'Get back to feeling good', text: 'Follow-ups, reminders and a care plan that fits your week.' },
+  ],
+  finishLabel = 'Get started',
+  finishHref,
+  variant = 'card',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+---
+
+<section class:list={['onboarding', `onboarding--${variant}`, `onboarding--${size}`, className]} aria-roledescription="carousel" aria-label="Welcome" data-onboarding {...rest}>
+  <div class="onboarding__frame">
+    <button type="button" class="onboarding__skip" data-skip>Skip</button>
+    <div class="onboarding__steps">
+      {steps.map((s, i) => (
+        <div class:list={['onboarding__step', { 'is-active': i === 0 }]} role="group" aria-roledescription="slide" aria-label={`Step ${i + 1} of ${steps.length}`} inert={i !== 0}>
+          <div class="onboarding__art"><img src={s.image} alt="" loading={i === 0 ? 'eager' : 'lazy'} decoding="async" width="600" height="600" /></div>
+          <div class="onboarding__copy">
+            <h3>{s.title}</h3>
+            <p>{s.text}</p>
+          </div>
+        </div>
+      ))}
+    </div>
+    <div class="onboarding__footer">
+      <div class="onboarding__dots" aria-hidden="true">
+        {steps.map((_, i) => <span class:list={['onboarding__dot', { 'is-active': i === 0 }]}></span>)}
+      </div>
+      <p class="onboarding__status" aria-live="polite" data-status>Step 1 of {steps.length}</p>
+      <div class="onboarding__actions">
+        <button type="button" class="onboarding__back" data-back aria-label="Previous step" disabled>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+        </button>
+        <button type="button" class="onboarding__next" data-next data-finish-label={finishLabel} data-finish-href={finishHref}>Next</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-onboarding]').forEach((root) => {
+    const steps = [...root.querySelectorAll<HTMLElement>('.onboarding__step')];
+    const dots = [...root.querySelectorAll<HTMLElement>('.onboarding__dot')];
+    const status = root.querySelector<HTMLElement>('[data-status]');
+    const next = root.querySelector<HTMLButtonElement>('[data-next]');
+    const back = root.querySelector<HTMLButtonElement>('[data-back]');
+    let index = 0;
+    const finish = (skipped: boolean) => {
+      root.dispatchEvent(new CustomEvent('onboarding:finish', { bubbles: true, detail: { skipped, step: index + 1 } }));
+      const href = next?.dataset.finishHref;
+      if (href && !skipped) window.location.href = href;
+      root.classList.add('is-done');
+      if (status) status.textContent = 'Onboarding complete';
+    };
+    const go = (n: number) => {
+      index = Math.max(0, Math.min(steps.length - 1, n));
+      steps.forEach((s, i) => { s.classList.toggle('is-active', i === index); s.classList.toggle('is-before', i < index); s.inert = i !== index; });
+      dots.forEach((d, i) => d.classList.toggle('is-active', i === index));
+      if (status) status.textContent = `Step ${index + 1} of ${steps.length}`;
+      if (back) back.disabled = index === 0;
+      if (next) next.textContent = index === steps.length - 1 ? (next.dataset.finishLabel ?? 'Done') : 'Next';
+    };
+    next?.addEventListener('click', () => (index === steps.length - 1 ? finish(false) : go(index + 1)));
+    back?.addEventListener('click', () => go(index - 1));
+    root.querySelector('[data-skip]')?.addEventListener('click', () => finish(true));
+    root.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') go(index + 1);
+      if (e.key === 'ArrowLeft') go(index - 1);
+    });
+    let x0 = 0;
+    root.addEventListener('pointerdown', (e) => { x0 = e.clientX; });
+    root.addEventListener('pointerup', (e) => { const dx = e.clientX - x0; if (Math.abs(dx) > 40) go(index + (dx < 0 ? 1 : -1)); });
+  });
+</script>
+
+<style>
+  .onboarding { --ob-w: 420px; width: 100%; display: flex; justify-content: center; touch-action: pan-y; }
+  .onboarding--sm { --ob-w: 340px; }
+  .onboarding--lg { --ob-w: 520px; }
+  .onboarding--split { --ob-w: 880px; }
+  .onboarding__frame { position: relative; width: 100%; max-width: var(--ob-w); display: flex; flex-direction: column; border-radius: var(--r-xl, 24px); overflow: hidden; background: var(--c-bg-1, #0a0a0a); border: 1px solid var(--c-border, rgb(255 255 255 / 0.08)); }
+  .onboarding--phone .onboarding__frame { aspect-ratio: 9 / 18; max-width: min(var(--ob-w), 340px); border: 10px solid var(--c-bg-2, #1a1a1a); border-radius: 44px; box-shadow: 0 30px 60px rgb(0 0 0 / 0.4); }
+  .onboarding__skip { position: absolute; z-index: 2; top: 0.5rem; right: 0.5rem; min-height: 44px; padding: 0 1rem; border: 0; border-radius: var(--r-full, 999px); background: color-mix(in srgb, var(--c-bg, #050505) 55%, transparent); color: var(--c-text-1, #fff); font-size: 0.875rem; font-weight: 600; cursor: pointer; backdrop-filter: blur(8px); }
+  .onboarding__steps { position: relative; display: grid; flex: 1; overflow: hidden; }
+  .onboarding__step { grid-area: 1 / 1; display: flex; flex-direction: column; opacity: 0; transform: translateX(40px); transition: opacity 0.4s ease, transform 0.4s ease; }
+  .onboarding__step.is-before { transform: translateX(-40px); }
+  .onboarding__step.is-active { opacity: 1; transform: none; }
+  .onboarding--split .onboarding__step { flex-direction: row; }
+  .onboarding__art { aspect-ratio: 1; overflow: hidden; background: var(--c-bg-2, #111); }
+  .onboarding--phone .onboarding__art { aspect-ratio: auto; flex: 1; }
+  .onboarding--split .onboarding__art { flex: 1; aspect-ratio: auto; min-height: 320px; }
+  .onboarding__art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .onboarding__copy { padding: 1.5rem 1.5rem 0.5rem; text-align: center; }
+  .onboarding--split .onboarding__copy { flex: 1; display: flex; flex-direction: column; justify-content: center; text-align: left; padding: 2.5rem; }
+  .onboarding__copy h3 { margin: 0 0 0.5rem; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; color: var(--c-text-1, #fff); }
+  .onboarding__copy p { margin: 0; font-size: 1rem; line-height: 1.55; color: var(--c-text-2, #a3a3a3); }
+  .onboarding__footer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem 1.25rem; }
+  .onboarding__dots { display: flex; gap: 6px; }
+  .onboarding__dot { width: 8px; height: 8px; border-radius: 99px; background: rgb(var(--ink-rgb, 255 255 255) / 0.25); transition: width 0.3s ease, background 0.3s ease; }
+  .onboarding__dot.is-active { width: 24px; background: var(--c-primary-light, #d4a017); }
+  .onboarding__status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .onboarding__actions { display: flex; gap: 0.5rem; }
+  .onboarding__back { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.14); background: transparent; color: var(--c-text-1, #fff); cursor: pointer; }
+  .onboarding__back:disabled { opacity: 0.3; cursor: not-allowed; }
+  .onboarding__next { min-height: 44px; min-width: 96px; padding: 0 1.25rem; border: 0; border-radius: var(--r-full, 999px); background: var(--c-primary, #d4a017); color: var(--c-on-primary, #111); font-weight: 700; cursor: pointer; transition: filter 0.2s ease; }
+  .onboarding__next:hover { filter: brightness(1.1); }
+  .onboarding.is-done .onboarding__frame { opacity: 0.6; }
+  .onboarding :is(button):focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  @media (max-width: 720px) {
+    .onboarding--split .onboarding__step { flex-direction: column; }
+    .onboarding--split .onboarding__art { min-height: 220px; }
+    .onboarding--split .onboarding__copy { padding: 1.5rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { .onboarding__step, .onboarding__dot { transition: none; } }
+</style>

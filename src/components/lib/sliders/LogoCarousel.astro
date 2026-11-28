@@ -1,0 +1,113 @@
+---
+/**
+ * LogoCarousel — "Trusted by" strip of partner logos that scrolls endlessly.
+ * Logos are text wordmarks by default (no brand images bundled) or your own
+ * SVG/PNG via `src`. Pausable, grayscale until hover.
+ *
+ * @param {Logo[]} logos - Logos: { name, src? }.
+ * @param {string} title - Small heading above the strip.
+ * @param {string} variant - Motion/layout (marquee|grid|fade).
+ * @param {string} size - Logo height (sm|md|lg).
+ * @param {number} speed - Seconds per loop.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: logos have alt/visible names, duplicate copy is
+ * aria-hidden, pause button, static grid with prefers-reduced-motion.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Logo { name: string; src?: string }
+interface Props extends HTMLAttributes<'section'> {
+  logos?: Logo[];
+  title?: string;
+  variant?: 'marquee' | 'grid' | 'fade';
+  size?: 'sm' | 'md' | 'lg';
+  speed?: number;
+}
+
+const {
+  logos = [
+    { name: 'Northwind' }, { name: 'Lumen' }, { name: 'Driftly' }, { name: 'Civic' },
+    { name: 'Halcyon' }, { name: 'Orbital' }, { name: 'Kestrel' }, { name: 'Mosaic' },
+  ],
+  title = 'Trusted by teams at',
+  variant = 'marquee',
+  size = 'md',
+  speed = 28,
+  class: className,
+  ...rest
+} = Astro.props;
+const styles = ['serif', 'mono', 'bold', 'wide'];
+---
+
+<section class:list={['logo-carousel', `logo-carousel--${variant}`, `logo-carousel--${size}`, className]} aria-label={title} data-logo-carousel style={`--lc-speed:${speed}s`} {...rest}>
+  <p class="logo-carousel__title">{title}</p>
+  <div class="logo-carousel__window">
+    {(variant === 'marquee' ? [false, true] : [false]).map((hidden) => (
+      <ul class="logo-carousel__list" aria-hidden={hidden ? 'true' : undefined}>
+        {logos.map((l, i) => (
+          <li class="logo-carousel__item" style={variant === 'fade' ? `--d:${i}` : undefined}>
+            {l.src ? (
+              <img src={l.src} alt={hidden ? '' : l.name} loading="lazy" decoding="async" height="40" />
+            ) : (
+              <span class:list={['logo-carousel__word', `logo-carousel__word--${styles[i % styles.length]}`]}>
+                <svg width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d={['M12 2 22 12 12 22 2 12z', 'M4 4h16v16H4z', 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z', 'M2 20 12 3l10 17z'][i % 4]} /></svg>
+                {l.name}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    ))}
+  </div>
+  {variant === 'marquee' && (
+    <button type="button" class="logo-carousel__pause" aria-pressed="false" data-toggle>Pause logos</button>
+  )}
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-logo-carousel]').forEach((root) => {
+    const btn = root.querySelector<HTMLButtonElement>('[data-toggle]');
+    btn?.addEventListener('click', () => {
+      const paused = root.classList.toggle('is-paused');
+      btn.setAttribute('aria-pressed', String(paused));
+      btn.textContent = paused ? 'Play logos' : 'Pause logos';
+    });
+  });
+</script>
+
+<style>
+  .logo-carousel { --lc-h: 1.75rem; --lc-gap: 3.5rem; position: relative; width: 100%; text-align: center; }
+  .logo-carousel--sm { --lc-h: 1.375rem; --lc-gap: 2.5rem; }
+  .logo-carousel--lg { --lc-h: 2.25rem; --lc-gap: 4.5rem; }
+  .logo-carousel__title { margin: 0 0 1.25rem; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--c-text-3, #737373); }
+  .logo-carousel__window { display: flex; overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+  .logo-carousel--grid .logo-carousel__window, .logo-carousel--fade .logo-carousel__window { mask-image: none; justify-content: center; }
+  .logo-carousel__list { list-style: none; margin: 0; padding: 0 calc(var(--lc-gap) / 2); display: flex; align-items: center; gap: var(--lc-gap); flex-shrink: 0; }
+  .logo-carousel--marquee .logo-carousel__list { animation: logo-carousel-scroll var(--lc-speed) linear infinite; }
+  .logo-carousel--marquee:hover .logo-carousel__list, .logo-carousel.is-paused .logo-carousel__list { animation-play-state: paused; }
+  @keyframes logo-carousel-scroll { to { transform: translateX(-100%); } }
+  .logo-carousel--grid .logo-carousel__list, .logo-carousel--fade .logo-carousel__list { flex-wrap: wrap; flex-shrink: 1; width: 100%; justify-content: center; row-gap: 1.5rem; }
+  .logo-carousel__item { display: flex; align-items: center; height: calc(var(--lc-h) + 1rem); color: var(--c-text-2, #a3a3a3); opacity: 0.7; filter: grayscale(1); transition: opacity 0.25s ease, filter 0.25s ease, color 0.25s ease; }
+  .logo-carousel__item:hover { opacity: 1; filter: none; color: var(--c-text-1, #fff); }
+  .logo-carousel--fade .logo-carousel__item { animation: logo-carousel-pulse 6s ease-in-out infinite; animation-delay: calc(var(--d) * -0.75s); }
+  @keyframes logo-carousel-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.95; } }
+  .logo-carousel__item img { height: var(--lc-h); width: auto; display: block; }
+  .logo-carousel__word { display: inline-flex; align-items: center; gap: 0.5rem; font-size: calc(var(--lc-h) * 0.82); white-space: nowrap; line-height: 1; }
+  .logo-carousel__word--serif { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-weight: 700; }
+  .logo-carousel__word--mono { font-family: var(--font-mono, monospace); font-weight: 600; letter-spacing: -0.04em; }
+  .logo-carousel__word--bold { font-weight: 900; letter-spacing: -0.05em; text-transform: lowercase; }
+  .logo-carousel__word--wide { font-weight: 500; letter-spacing: 0.22em; text-transform: uppercase; font-size: calc(var(--lc-h) * 0.6); }
+  .logo-carousel__pause {
+    margin-top: 1rem; min-height: 44px; padding: 0 1rem; border-radius: var(--r-full, 999px); cursor: pointer; font-size: 0.8125rem; font-weight: 600;
+    border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.14); background: transparent; color: var(--c-text-2, #a3a3a3);
+  }
+  .logo-carousel__pause:hover { color: var(--c-text-1, #fff); }
+  .logo-carousel__pause:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    .logo-carousel--marquee .logo-carousel__list { animation: none; flex-wrap: wrap; flex-shrink: 1; width: 100%; justify-content: center; row-gap: 1.5rem; }
+    .logo-carousel--marquee .logo-carousel__window { mask-image: none; justify-content: center; }
+    .logo-carousel__list[aria-hidden='true'], .logo-carousel__pause { display: none; }
+    .logo-carousel--fade .logo-carousel__item { animation: none; }
+  }
+</style>

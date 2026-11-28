@@ -1,0 +1,111 @@
+---
+/**
+ * PolaroidCarousel — Scrollable row of instant-photo prints, each slightly
+ * tilted, with a handwritten-style caption. Straightens on hover/focus.
+ *
+ * @param {Photo[]} photos - Photos: { image, alt, caption }.
+ * @param {string} variant - Paper tone (white|cream|dark).
+ * @param {string} size - Print width (sm|md|lg).
+ * @param {string} label - Accessible name.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: native scroll container with keyboard focus, real alt text,
+ * end-aware arrow buttons.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Photo { image: string; alt: string; caption: string }
+interface Props extends HTMLAttributes<'section'> {
+  photos?: Photo[];
+  variant?: 'white' | 'cream' | 'dark';
+  size?: 'sm' | 'md' | 'lg';
+  label?: string;
+}
+
+const {
+  photos = [
+    { image: '/images/festival/stage-bosque.webp', alt: 'Forest stage with string lights', caption: 'Bosque, Saturday' },
+    { image: '/images/winery/story.webp', alt: 'Barrels in a stone cellar', caption: 'Cellar tour' },
+    { image: '/images/fishing/hero.webp', alt: 'Lake at sunrise', caption: 'First cast' },
+    { image: '/images/restaurant/hero.webp', alt: 'Food on a grill', caption: 'Dinner at Lumbre' },
+    { image: '/images/theater/hero.webp', alt: 'Theatre stage', caption: 'Front row!' },
+  ],
+  variant = 'white',
+  size = 'md',
+  label = 'Photo memories',
+  class: className,
+  ...rest
+} = Astro.props;
+const tilts = [-4, 3, -2, 5, -3, 2];
+---
+
+<section class:list={['polaroids', `polaroids--${variant}`, `polaroids--${size}`, className]} aria-label={label} data-polaroids {...rest}>
+  <ul class="polaroids__track" tabindex="0" aria-label={`${label}, scroll horizontally`}>
+    {photos.map((p, i) => (
+      <li class="polaroids__item" style={`--tilt:${tilts[i % tilts.length]}deg`}>
+        <figure class="polaroids__print">
+          <img src={p.image} alt={p.alt} loading="lazy" decoding="async" width="400" height="400" />
+          <figcaption>{p.caption}</figcaption>
+        </figure>
+      </li>
+    ))}
+  </ul>
+  <div class="polaroids__nav">
+    <button type="button" class="polaroids__btn" data-dir="-1" aria-label="Scroll back">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+    </button>
+    <button type="button" class="polaroids__btn" data-dir="1" aria-label="Scroll forward">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+    </button>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-polaroids]').forEach((root) => {
+    const track = root.querySelector<HTMLElement>('.polaroids__track');
+    const btns = root.querySelectorAll<HTMLButtonElement>('[data-dir]');
+    if (!track) return;
+    const update = () => {
+      btns[0].disabled = track.scrollLeft <= 2;
+      btns[1].disabled = track.scrollLeft >= track.scrollWidth - track.clientWidth - 2;
+    };
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    btns.forEach((b) => b.addEventListener('click', () => track.scrollBy({ left: Number(b.dataset.dir) * track.clientWidth * 0.7, behavior: reduce ? 'auto' : 'smooth' })));
+    track.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    update();
+  });
+</script>
+
+<style>
+  .polaroids { --pl-w: 220px; --pl-paper: #fafaf7; --pl-ink: #262626; width: 100%; }
+  .polaroids--sm { --pl-w: 170px; }
+  .polaroids--lg { --pl-w: 280px; }
+  .polaroids--cream { --pl-paper: #f3ead7; --pl-ink: #3b2f1e; }
+  .polaroids--dark { --pl-paper: var(--c-bg-2, #1a1a1a); --pl-ink: var(--c-text-1, #fff); }
+  .polaroids__track { list-style: none; margin: 0; padding: 2rem 1rem; display: flex; gap: 1.5rem; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
+  .polaroids__track::-webkit-scrollbar { display: none; }
+  .polaroids__track:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: -2px; border-radius: 12px; }
+  .polaroids__item { flex: 0 0 auto; scroll-snap-align: center; }
+  .polaroids__print {
+    margin: 0; width: var(--pl-w); padding: 10px 10px 0; background: var(--pl-paper); border-radius: 3px;
+    box-shadow: 0 14px 30px rgb(0 0 0 / 0.35), 0 2px 4px rgb(0 0 0 / 0.2);
+    transform: rotate(var(--tilt)); transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .polaroids__item:hover .polaroids__print { transform: rotate(0) translateY(-6px) scale(1.03); }
+  .polaroids__print img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; filter: saturate(0.9) contrast(1.05); }
+  .polaroids__print figcaption {
+    padding: 0.875rem 0.25rem 1.125rem; text-align: center; color: var(--pl-ink);
+    font: italic 500 1.0625rem/1.2 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive;
+  }
+  .polaroids__nav { display: flex; justify-content: center; gap: 0.5rem; }
+  .polaroids__btn {
+    display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
+    border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.14); background: rgb(var(--ink-rgb, 255 255 255) / 0.03); color: var(--c-text-1, #fff);
+    transition: background 0.2s ease, opacity 0.2s ease;
+  }
+  .polaroids__btn:hover:not(:disabled) { background: rgb(var(--ink-rgb, 255 255 255) / 0.08); }
+  .polaroids__btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .polaroids__btn:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .polaroids__print { transition: none; } }
+</style>

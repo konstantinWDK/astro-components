@@ -1,0 +1,129 @@
+---
+/**
+ * SplitSlider — Two-column slider: photo on one side, text on the other,
+ * both sliding in sync. Good for features, case studies or rooms.
+ *
+ * @param {Slide[]} slides - Slides: { image, kicker?, title, text, cta?, href? }.
+ * @param {string} variant - Layout (image-left|image-right|overlap).
+ * @param {string} size - Height (sm|md|lg).
+ * @param {string} label - Accessible name of the slider.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: carousel region, inactive slides inert, numbered tabs-like
+ * pager with aria-current, Left/Right keys.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Slide { image: string; kicker?: string; title: string; text: string; cta?: string; href?: string }
+interface Props extends HTMLAttributes<'section'> {
+  slides?: Slide[];
+  variant?: 'image-left' | 'image-right' | 'overlap';
+  size?: 'sm' | 'md' | 'lg';
+  label?: string;
+}
+
+const {
+  slides = [
+    { image: '/images/architecture/hero.webp', kicker: 'Case study', title: 'Casa Ladera', text: 'A hillside home that follows the sun: deep eaves in summer, full light in winter.', cta: 'Read the project', href: '#' },
+    { image: '/images/construction/hero.webp', kicker: 'In progress', title: 'Torre Norte', text: 'Twelve floors of timber hybrid structure, delivered on a live site schedule.', cta: 'Follow the build', href: '#' },
+    { image: '/images/university/hero.webp', kicker: 'Public', title: 'Veritas Library', text: 'A reading room for 900 students, lit entirely from above.', cta: 'See the library', href: '#' },
+  ],
+  variant = 'image-left',
+  size = 'md',
+  label = 'Projects',
+  class: className,
+  ...rest
+} = Astro.props;
+---
+
+<section class:list={['split-slider', `split-slider--${variant}`, `split-slider--${size}`, className]} aria-roledescription="carousel" aria-label={label} data-split-slider {...rest}>
+  <div class="split-slider__media">
+    {slides.map((s, i) => (
+      <img class:list={['split-slider__img', { 'is-active': i === 0 }]} src={s.image} alt="" loading={i === 0 ? 'eager' : 'lazy'} decoding="async" width="1000" height="1000" />
+    ))}
+  </div>
+  <div class="split-slider__panel">
+    <div class="split-slider__texts">
+      {slides.map((s, i) => (
+        <div class:list={['split-slider__slide', { 'is-active': i === 0 }]} role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${slides.length}`} inert={i !== 0}>
+          {s.kicker && <p class="split-slider__kicker">{s.kicker}</p>}
+          <h3 class="split-slider__title">{s.title}</h3>
+          <p class="split-slider__text">{s.text}</p>
+          {s.cta && <a class="split-slider__cta" href={s.href ?? '#'}>{s.cta} <span aria-hidden="true">→</span></a>}
+        </div>
+      ))}
+    </div>
+    <div class="split-slider__pager">
+      {slides.map((_, i) => (
+        <button type="button" class="split-slider__page" aria-label={`Slide ${i + 1}`} aria-current={i === 0 ? 'true' : undefined} data-go={i}>{String(i + 1).padStart(2, '0')}</button>
+      ))}
+      <button type="button" class="split-slider__next" aria-label="Next slide" data-next>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+      </button>
+    </div>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-split-slider]').forEach((root) => {
+    const imgs = [...root.querySelectorAll<HTMLElement>('.split-slider__img')];
+    const slides = [...root.querySelectorAll<HTMLElement>('.split-slider__slide')];
+    const pages = [...root.querySelectorAll<HTMLButtonElement>('[data-go]')];
+    let index = 0;
+    const go = (n: number) => {
+      index = (n + slides.length) % slides.length;
+      imgs.forEach((im, i) => im.classList.toggle('is-active', i === index));
+      slides.forEach((s, i) => { s.classList.toggle('is-active', i === index); s.inert = i !== index; });
+      pages.forEach((p, i) => p.toggleAttribute('aria-current', i === index));
+    };
+    pages.forEach((p) => p.addEventListener('click', () => go(Number(p.dataset.go))));
+    root.querySelector('[data-next]')?.addEventListener('click', () => go(index + 1));
+    root.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') go(index + 1);
+      if (e.key === 'ArrowLeft') go(index - 1);
+    });
+  });
+</script>
+
+<style>
+  .split-slider { --sp-h: 460px; display: grid; grid-template-columns: 1.1fr 1fr; min-height: var(--sp-h); border-radius: var(--r-xl, 24px); overflow: hidden; background: var(--c-bg-1, #0a0a0a); border: 1px solid var(--c-border, rgb(255 255 255 / 0.08)); }
+  .split-slider--sm { --sp-h: 340px; }
+  .split-slider--lg { --sp-h: 600px; }
+  .split-slider--image-right .split-slider__media { order: 2; }
+  .split-slider--overlap { background: none; border: 0; grid-template-columns: 1.3fr 1fr; overflow: visible; }
+  .split-slider--overlap .split-slider__media { border-radius: var(--r-xl, 24px); overflow: hidden; }
+  .split-slider--overlap .split-slider__panel {
+    margin: 2.5rem 0 2.5rem -4rem; z-index: 1; border-radius: var(--r-lg, 20px);
+    background: color-mix(in srgb, var(--c-bg-1, #0a0a0a) 88%, transparent); border: 1px solid var(--c-border, rgb(255 255 255 / 0.08)); backdrop-filter: blur(12px);
+  }
+  .split-slider__media { position: relative; min-height: 260px; }
+  .split-slider__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.06); transition: opacity 0.6s ease, transform 0.9s ease; }
+  .split-slider__img.is-active { opacity: 1; transform: none; }
+  .split-slider__panel { display: flex; flex-direction: column; justify-content: space-between; gap: 2rem; padding: clamp(1.5rem, 4vw, 3rem); }
+  .split-slider__texts { display: grid; }
+  .split-slider__slide { grid-area: 1 / 1; opacity: 0; transform: translateY(16px); transition: opacity 0.45s ease, transform 0.45s ease; }
+  .split-slider__slide.is-active { opacity: 1; transform: none; transition-delay: 0.15s; }
+  .split-slider__kicker { margin: 0 0 0.75rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--c-primary-light, #d4a017); }
+  .split-slider__title { margin: 0 0 1rem; font-size: clamp(1.75rem, 3.5vw, 2.75rem); line-height: 1.05; font-weight: 800; letter-spacing: -0.03em; color: var(--c-text-1, #fff); }
+  .split-slider__text { margin: 0 0 1.5rem; font-size: 1rem; line-height: 1.6; color: var(--c-text-2, #a3a3a3); max-width: 42ch; }
+  .split-slider__cta { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; color: var(--c-text-1, #fff); font-weight: 650; text-decoration: none; border-bottom: 1px solid currentColor; }
+  .split-slider__cta:hover { color: var(--c-primary-light, #d4a017); }
+  .split-slider__pager { display: flex; align-items: center; gap: 0.25rem; }
+  .split-slider__page {
+    min-width: 44px; height: 44px; padding: 0 0.5rem; border: 0; border-top: 2px solid rgb(var(--ink-rgb, 255 255 255) / 0.15); background: none;
+    color: var(--c-text-3, #737373); font: 600 0.8125rem var(--font-mono, monospace); cursor: pointer; transition: color 0.2s ease, border-color 0.2s ease;
+  }
+  .split-slider__page[aria-current='true'] { color: var(--c-text-1, #fff); border-color: var(--c-primary-light, #d4a017); }
+  .split-slider__next {
+    margin-left: auto; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; cursor: pointer;
+    border: 0; background: var(--c-primary, #d4a017); color: var(--c-on-primary, #111); transition: filter 0.2s ease;
+  }
+  .split-slider__next:hover { filter: brightness(1.1); }
+  .split-slider :is(button, a):focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  @media (max-width: 760px) {
+    .split-slider, .split-slider--overlap { grid-template-columns: 1fr; }
+    .split-slider--image-right .split-slider__media { order: 0; }
+    .split-slider--overlap .split-slider__panel { margin: -3rem 1rem 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { .split-slider__img, .split-slider__slide { transition: none; } }
+</style>

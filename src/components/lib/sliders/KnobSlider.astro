@@ -1,0 +1,172 @@
+---
+/**
+ * KnobSlider — Rotary dial (synth / audio style). Drag up/down or around,
+ * scroll, or use the keyboard. A hidden input carries the value in forms.
+ *
+ * @param {string} label - Visible label under the knob.
+ * @param {number} min - Minimum value.
+ * @param {number} max - Maximum value.
+ * @param {number} step - Step for keys and dragging.
+ * @param {number} value - Initial value.
+ * @param {string} suffix - Unit (e.g. '%', 'Hz').
+ * @param {string} name - Form field name.
+ * @param {string} variant - Style (arc|notch|dots).
+ * @param {string} size - Diameter (sm|md|lg).
+ * @param {boolean} disabled - Disable the control.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: role="slider" with aria-valuemin/max/now/valuetext and a
+ * label; Arrow keys ±step, PageUp/PageDown ±10 steps, Home/End to limits.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  label?: string;
+  min?: number;
+  max?: number;
+  step?: number;
+  value?: number;
+  suffix?: string;
+  name?: string;
+  variant?: 'arc' | 'notch' | 'dots';
+  size?: 'sm' | 'md' | 'lg';
+  disabled?: boolean;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'div'>, keyof OwnProps | 'class'> & { class?: string };
+
+const {
+  label = 'Cutoff',
+  min = 0,
+  max = 100,
+  step = 1,
+  value = 64,
+  suffix = '%',
+  name,
+  variant = 'arc',
+  size = 'md',
+  disabled = false,
+  class: className,
+  ...rest
+} = Astro.props;
+const uid = `knob-${Math.random().toString(36).slice(2, 8)}`;
+const frac = (value - min) / (max - min);
+// 270° sweep from -135° to +135°.
+const R = 42;
+const C = 2 * Math.PI * R;
+const sweep = 0.75;
+---
+
+<div class:list={['knob', `knob--${variant}`, `knob--${size}`, { 'is-disabled': disabled }, className]} data-knob style={`--f:${frac}`} {...rest}>
+  <div
+    class="knob__dial"
+    role="slider"
+    tabindex={disabled ? -1 : 0}
+    aria-labelledby={`${uid}-label`}
+    aria-valuemin={min}
+    aria-valuemax={max}
+    aria-valuenow={value}
+    aria-valuetext={`${value}${suffix}`}
+    aria-disabled={disabled ? 'true' : undefined}
+    data-min={min}
+    data-max={max}
+    data-step={step}
+    data-suffix={suffix}
+  >
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <circle class="knob__rail" cx="50" cy="50" r={R} stroke-dasharray={`${C * sweep} ${C}`} transform="rotate(135 50 50)" />
+      <circle class="knob__arc" cx="50" cy="50" r={R} stroke-dasharray={`${C * sweep * frac} ${C}`} transform="rotate(135 50 50)" data-arc data-c={C} data-sweep={sweep} />
+      {variant === 'dots' && Array.from({ length: 11 }, (_, i) => {
+        const a = ((-135 + i * 27) * Math.PI) / 180;
+        return <circle class="knob__tick" cx={50 + Math.sin(a) * 48} cy={50 - Math.cos(a) * 48} r="1.6" />;
+      })}
+    </svg>
+    <span class="knob__cap" aria-hidden="true"><span class="knob__pointer"></span></span>
+    <output class="knob__value" aria-hidden="true" data-out>{value}<small>{suffix}</small></output>
+  </div>
+  <span id={`${uid}-label`} class="knob__label">{label}</span>
+  {name && <input type="hidden" name={name} value={value} data-hidden />}
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-knob]').forEach((root) => {
+    const dial = root.querySelector<HTMLElement>('[role="slider"]');
+    const arc = root.querySelector<SVGCircleElement>('[data-arc]');
+    const out = root.querySelector<HTMLElement>('[data-out]');
+    const hidden = root.querySelector<HTMLInputElement>('[data-hidden]');
+    if (!dial || dial.getAttribute('aria-disabled') === 'true') return;
+    const min = Number(dial.dataset.min);
+    const max = Number(dial.dataset.max);
+    const step = Number(dial.dataset.step) || 1;
+    const suffix = dial.dataset.suffix ?? '';
+    const C = Number(arc?.dataset.c);
+    const sweep = Number(arc?.dataset.sweep);
+    let value = Number(dial.getAttribute('aria-valuenow'));
+    const decimals = (String(step).split('.')[1] ?? '').length;
+    const set = (v: number) => {
+      value = Math.min(max, Math.max(min, Math.round(v / step) * step));
+      const f = (value - min) / (max - min);
+      const text = value.toFixed(decimals);
+      root.style.setProperty('--f', String(f));
+      arc?.setAttribute('stroke-dasharray', `${C * sweep * f} ${C}`);
+      dial.setAttribute('aria-valuenow', text);
+      dial.setAttribute('aria-valuetext', `${text}${suffix}`);
+      if (out) out.innerHTML = `${text}<small>${suffix}</small>`;
+      if (hidden) { hidden.value = text; hidden.dispatchEvent(new Event('change', { bubbles: true })); }
+    };
+    dial.addEventListener('keydown', (e) => {
+      const big = step * 10;
+      const map: Record<string, number> = { ArrowUp: step, ArrowRight: step, ArrowDown: -step, ArrowLeft: -step, PageUp: big, PageDown: -big };
+      if (e.key in map) { e.preventDefault(); set(value + map[e.key]); }
+      if (e.key === 'Home') { e.preventDefault(); set(min); }
+      if (e.key === 'End') { e.preventDefault(); set(max); }
+    });
+    let startY = 0;
+    let startV = 0;
+    dial.addEventListener('pointerdown', (e) => {
+      dial.setPointerCapture(e.pointerId);
+      startY = e.clientY;
+      startV = value;
+      root.classList.add('is-dragging');
+    });
+    dial.addEventListener('pointermove', (e) => {
+      if (!dial.hasPointerCapture(e.pointerId)) return;
+      set(startV + ((startY - e.clientY) / 160) * (max - min));
+    });
+    const end = () => root.classList.remove('is-dragging');
+    dial.addEventListener('pointerup', end);
+    dial.addEventListener('pointercancel', end);
+    dial.addEventListener('wheel', (e) => { e.preventDefault(); set(value + (e.deltaY < 0 ? step : -step)); }, { passive: false });
+  });
+</script>
+
+<style>
+  .knob { --f: 0.5; --kn-d: 120px; --kn-accent: var(--c-primary-light, #d4a017); display: inline-flex; flex-direction: column; align-items: center; gap: 0.5rem; }
+  .knob--sm { --kn-d: 84px; }
+  .knob--lg { --kn-d: 168px; }
+  .knob__dial { position: relative; width: var(--kn-d); height: var(--kn-d); border-radius: 50%; cursor: ns-resize; touch-action: none; user-select: none; }
+  .knob__dial svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .knob__rail, .knob__arc { fill: none; stroke-width: 6; stroke-linecap: round; }
+  .knob__rail { stroke: rgb(var(--ink-rgb, 255 255 255) / 0.1); }
+  .knob__arc { stroke: var(--kn-accent); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--kn-accent) 50%, transparent)); }
+  .knob--notch .knob__arc { stroke-width: 3; }
+  .knob--dots .knob__rail, .knob--dots .knob__arc { stroke-width: 3; }
+  .knob__tick { fill: rgb(var(--ink-rgb, 255 255 255) / 0.35); }
+  .knob__cap {
+    position: absolute; inset: 16%; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, var(--c-bg-2, #2a2a2a), var(--c-bg-1, #0a0a0a));
+    box-shadow: 0 6px 16px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(var(--ink-rgb, 255 255 255) / 0.12);
+    transform: rotate(calc(-135deg + var(--f) * 270deg)); transition: transform 0.08s linear;
+  }
+  .knob__pointer { position: absolute; left: 50%; top: 8%; width: 4px; height: 22%; border-radius: 4px; transform: translateX(-50%); background: var(--kn-accent); }
+  .knob--notch .knob__pointer { width: 8px; height: 8px; border-radius: 50%; top: 10%; }
+  .knob__value { position: absolute; left: 50%; bottom: -2px; transform: translateX(-50%); font: 700 0.8125rem var(--font-mono, monospace); color: var(--c-text-1, #fff); pointer-events: none; }
+  .knob--lg .knob__value { font-size: 1rem; }
+  .knob__value small { margin-left: 1px; font-size: 0.625rem; color: var(--c-text-3, #737373); }
+  .knob__label { font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--c-text-2, #a3a3a3); }
+  .knob__dial:focus-visible { outline: 2px solid var(--kn-accent); outline-offset: 6px; }
+  .knob.is-dragging .knob__cap { transition: none; }
+  .knob.is-disabled { opacity: 0.45; }
+  .knob.is-disabled .knob__dial { cursor: not-allowed; }
+  @media (prefers-reduced-motion: reduce) { .knob__cap { transition: none; } }
+</style>

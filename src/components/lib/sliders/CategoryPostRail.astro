@@ -1,0 +1,127 @@
+---
+/**
+ * CategoryPostRail — Post rail with category filter chips: picking a chip
+ * filters the horizontal rail of posts without reloading the page.
+ *
+ * @param {Post[]} posts - Posts: { image, category, title, date, href }.
+ * @param {string} title - Section heading.
+ * @param {string} variant - Chip style (pills|underline|segmented).
+ * @param {string} size - Card width (sm|md|lg).
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: chips are toggle buttons (aria-pressed), result count is
+ * announced politely, hidden cards are removed from the tab order.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Post { image: string; category: string; title: string; date: string; href: string }
+interface Props extends HTMLAttributes<'section'> {
+  posts?: Post[];
+  title?: string;
+  variant?: 'pills' | 'underline' | 'segmented';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  posts = [
+    { image: '/images/festival/stage-luna.webp', category: 'Music', title: 'Inside the Luna stage light show', date: 'Nov 19', href: '#' },
+    { image: '/images/restaurant/hero.webp', category: 'Food', title: 'Five dishes that define fire cooking', date: 'Nov 17', href: '#' },
+    { image: '/images/architecture/hero.webp', category: 'Design', title: 'Concrete that ages beautifully', date: 'Nov 14', href: '#' },
+    { image: '/images/festival/stage-bosque.webp', category: 'Music', title: 'Acoustic sets under the pines', date: 'Nov 12', href: '#' },
+    { image: '/images/winery/hero.webp', category: 'Food', title: 'Pairing smoked meats with old reds', date: 'Nov 9', href: '#' },
+    { image: '/images/law-firm/hero.webp', category: 'Design', title: 'Why wood panelling is back', date: 'Nov 6', href: '#' },
+  ],
+  title = 'Browse by topic',
+  variant = 'pills',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+const categories = ['All', ...new Set(posts.map((p) => p.category))];
+const id = `cpr-${Math.random().toString(36).slice(2, 8)}`;
+---
+
+<section class:list={['cat-rail', `cat-rail--${variant}`, `cat-rail--${size}`, className]} aria-labelledby={id} data-cat-rail {...rest}>
+  <div class="cat-rail__head">
+    <h2 id={id} class="cat-rail__title">{title}</h2>
+    <div class="cat-rail__chips" role="group" aria-label="Filter by category">
+      {categories.map((c, i) => (
+        <button type="button" class="cat-rail__chip" aria-pressed={i === 0 ? 'true' : 'false'} data-cat={c}>{c}</button>
+      ))}
+    </div>
+  </div>
+  <p class="cat-rail__status" aria-live="polite" data-status>{posts.length} posts</p>
+  <ul class="cat-rail__track" tabindex="0" aria-label="Posts, scroll horizontally">
+    {posts.map((p) => (
+      <li class="cat-rail__item" data-item-cat={p.category}>
+        <article class="cat-rail__card">
+          <img src={p.image} alt="" loading="lazy" decoding="async" width="520" height="360" />
+          <div class="cat-rail__body">
+            <span class="cat-rail__cat">{p.category}</span>
+            <h3><a href={p.href}>{p.title}</a></h3>
+            <time>{p.date}</time>
+          </div>
+        </article>
+      </li>
+    ))}
+  </ul>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-cat-rail]').forEach((root) => {
+    const chips = [...root.querySelectorAll<HTMLButtonElement>('[data-cat]')];
+    const items = [...root.querySelectorAll<HTMLElement>('[data-item-cat]')];
+    const status = root.querySelector<HTMLElement>('[data-status]');
+    const track = root.querySelector<HTMLElement>('.cat-rail__track');
+    chips.forEach((chip) => chip.addEventListener('click', () => {
+      const cat = chip.dataset.cat;
+      chips.forEach((c) => c.setAttribute('aria-pressed', String(c === chip)));
+      let shown = 0;
+      items.forEach((it) => {
+        const show = cat === 'All' || it.dataset.itemCat === cat;
+        it.hidden = !show;
+        if (show) shown++;
+      });
+      if (status) status.textContent = `${shown} ${shown === 1 ? 'post' : 'posts'}${cat === 'All' ? '' : ` in ${cat}`}`;
+      track?.scrollTo({ left: 0 });
+    }));
+  });
+</script>
+
+<style>
+  /* Component display rules must not override the hidden attribute. */
+  .cat-rail [hidden] { display: none !important; }
+  .cat-rail { --cr-w: 300px; width: 100%; }
+  .cat-rail--sm { --cr-w: 240px; }
+  .cat-rail--lg { --cr-w: 380px; }
+  .cat-rail__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.5rem; }
+  .cat-rail__title { margin: 0; font-size: clamp(1.375rem, 3vw, 2rem); font-weight: 800; letter-spacing: -0.03em; color: var(--c-text-1, #fff); }
+  .cat-rail__chips { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+  .cat-rail--segmented .cat-rail__chips { gap: 0; padding: 4px; border-radius: var(--r-full, 999px); background: var(--c-bg-1, #0a0a0a); border: 1px solid var(--c-border, rgb(255 255 255 / 0.08)); }
+  .cat-rail__chip {
+    min-height: 44px; padding: 0 1rem; border-radius: var(--r-full, 999px); cursor: pointer; font-size: 0.875rem; font-weight: 600;
+    border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.14); background: transparent; color: var(--c-text-2, #a3a3a3); transition: all 0.2s ease;
+  }
+  .cat-rail__chip:hover { color: var(--c-text-1, #fff); }
+  .cat-rail--pills .cat-rail__chip[aria-pressed='true'] { background: var(--c-text-1, #fff); color: var(--c-bg, #050505); border-color: transparent; }
+  .cat-rail--underline .cat-rail__chip { border: 0; border-radius: 0; border-bottom: 2px solid transparent; padding: 0 0.5rem; }
+  .cat-rail--underline .cat-rail__chip[aria-pressed='true'] { color: var(--c-text-1, #fff); border-bottom-color: var(--c-primary-light, #d4a017); }
+  .cat-rail--segmented .cat-rail__chip { border: 0; min-height: 40px; }
+  .cat-rail--segmented .cat-rail__chip[aria-pressed='true'] { background: var(--c-primary, #d4a017); color: var(--c-on-primary, #111); }
+  .cat-rail__status { margin: 0 0 1rem; font-size: 0.8125rem; color: var(--c-text-3, #737373); }
+  .cat-rail__track { list-style: none; margin: 0; padding: 0 0 0.5rem; display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin; }
+  .cat-rail__item { flex: 0 0 min(var(--cr-w), 82%); scroll-snap-align: start; animation: cat-rail-in 0.35s ease; }
+  @keyframes cat-rail-in { from { opacity: 0; transform: translateY(8px); } }
+  .cat-rail__card { position: relative; border-radius: var(--r-lg, 20px); overflow: hidden; background: var(--c-bg-1, #0a0a0a); border: 1px solid var(--c-border, rgb(255 255 255 / 0.08)); height: 100%; }
+  .cat-rail__card img { width: 100%; aspect-ratio: 13 / 9; object-fit: cover; display: block; }
+  .cat-rail__body { padding: 1rem 1.125rem 1.125rem; display: flex; flex-direction: column; gap: 0.375rem; }
+  .cat-rail__cat { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--c-primary-light, #d4a017); }
+  .cat-rail__body h3 { margin: 0; font-size: 1.0625rem; line-height: 1.35; font-weight: 700; }
+  .cat-rail__body a { color: var(--c-text-1, #fff); text-decoration: none; }
+  .cat-rail__body a::after { content: ''; position: absolute; inset: 0; }
+  .cat-rail__body time { font-size: 0.8125rem; color: var(--c-text-3, #737373); }
+  .cat-rail :is(button, ul):focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  .cat-rail__card:has(a:focus-visible) { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 3px; }
+  .cat-rail__body a:focus-visible { outline: none; }
+  @media (prefers-reduced-motion: reduce) { .cat-rail__item { animation: none; } }
+</style>

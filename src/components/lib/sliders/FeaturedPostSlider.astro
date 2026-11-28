@@ -1,0 +1,175 @@
+---
+/**
+ * FeaturedPostSlider — Big featured article on the left and a clickable list
+ * of other headlines on the right; picking a headline swaps the feature.
+ * Optional autoplay advances through the list with a progress bar.
+ *
+ * @param {Post[]} posts - Posts: { image, category, title, excerpt, author, date, href }.
+ * @param {string} variant - Layout (side|bottom|overlay).
+ * @param {string} size - Feature height (sm|md|lg).
+ * @param {number} interval - Autoplay in ms (0 = off).
+ * @param {string} label - Accessible name.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: the list is a tablist; each tab controls the feature panel,
+ * Up/Down/Left/Right move between tabs, autoplay pauses on hover/focus and
+ * has a pause button.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Post { image: string; category: string; title: string; excerpt: string; author: string; date: string; href: string }
+interface Props extends HTMLAttributes<'section'> {
+  posts?: Post[];
+  variant?: 'side' | 'bottom' | 'overlay';
+  size?: 'sm' | 'md' | 'lg';
+  interval?: number;
+  label?: string;
+}
+
+const {
+  posts = [
+    { image: '/images/festival/hero.webp', category: 'Music', title: 'Sonora announces its biggest line-up yet', excerpt: 'Sixty artists across three stages, including a sunrise set in the forest.', author: 'Clara Núñez', date: 'Nov 20', href: '#' },
+    { image: '/images/saas-clinic/hero.webp', category: 'Health', title: 'Video consultations now cover 40 specialities', excerpt: 'Book a dermatologist or a physio in under five minutes.', author: 'Dr. Leo Marín', date: 'Nov 18', href: '#' },
+    { image: '/images/university/hero.webp', category: 'Education', title: 'Applications open for the 2027 intake', excerpt: 'New merit scholarships cover up to 100% of tuition.', author: 'Veritas Press', date: 'Nov 15', href: '#' },
+    { image: '/images/motocross/hero.webp', category: 'Sport', title: 'The track that eats tyres for breakfast', excerpt: 'We spent a muddy weekend at the regional finals.', author: 'Rubén Paz', date: 'Nov 11', href: '#' },
+  ],
+  variant = 'side',
+  size = 'md',
+  interval = 0,
+  label = 'Top stories',
+  class: className,
+  ...rest
+} = Astro.props;
+const uid = `fps-${Math.random().toString(36).slice(2, 8)}`;
+---
+
+<section class:list={['featured-post', `featured-post--${variant}`, `featured-post--${size}`, className]} aria-label={label} data-featured-post data-interval={interval} style={`--fp-dur:${interval}ms`} {...rest}>
+  <div class="featured-post__feature">
+    {posts.map((p, i) => (
+      <article id={`${uid}-panel-${i}`} class:list={['featured-post__panel', { 'is-active': i === 0 }]} role="tabpanel" aria-labelledby={`${uid}-tab-${i}`} hidden={i !== 0}>
+        <img src={p.image} alt="" loading={i === 0 ? 'eager' : 'lazy'} decoding="async" width="1200" height="800" />
+        <div class="featured-post__content">
+          <p class="featured-post__cat">{p.category}</p>
+          <h3 class="featured-post__title"><a href={p.href}>{p.title}</a></h3>
+          <p class="featured-post__excerpt">{p.excerpt}</p>
+          <p class="featured-post__meta">{p.author} · <time>{p.date}</time></p>
+        </div>
+      </article>
+    ))}
+  </div>
+  <div class="featured-post__side">
+    <div class="featured-post__list" role="tablist" aria-label={label} aria-orientation={variant === 'bottom' ? 'horizontal' : 'vertical'}>
+      {posts.map((p, i) => (
+        <button type="button" id={`${uid}-tab-${i}`} class="featured-post__tab" role="tab" aria-selected={i === 0 ? 'true' : 'false'} aria-controls={`${uid}-panel-${i}`} tabindex={i === 0 ? 0 : -1}>
+          <span class="featured-post__num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+          <span class="featured-post__tab-text"><span class="featured-post__tab-cat">{p.category}</span>{p.title}</span>
+          <span class="featured-post__bar" aria-hidden="true"></span>
+        </button>
+      ))}
+    </div>
+    {interval > 0 && (
+      <button type="button" class="featured-post__pause" aria-pressed="false" data-pause>Pause rotation</button>
+    )}
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-featured-post]').forEach((root) => {
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const panels = [...root.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+    const pauseBtn = root.querySelector<HTMLButtonElement>('[data-pause]');
+    const delay = Number(root.dataset.interval) || 0;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let index = 0;
+    let timer = 0;
+    let paused = reduce;
+    let hover = false;
+    const select = (n: number, focus = false) => {
+      index = (n + tabs.length) % tabs.length;
+      tabs.forEach((t, i) => { const on = i === index; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; t.classList.remove('is-running'); });
+      panels.forEach((p, i) => { p.hidden = i !== index; p.classList.toggle('is-active', i === index); });
+      if (focus) tabs[index].focus();
+      schedule();
+    };
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (!delay || paused || hover) return;
+      void tabs[index].offsetWidth;
+      tabs[index].classList.add('is-running');
+      timer = window.setTimeout(() => select(index + 1), delay);
+    };
+    tabs.forEach((t, i) => t.addEventListener('click', () => select(i)));
+    root.querySelector('[role="tablist"]')?.addEventListener('keydown', (e) => {
+      const k = (e as KeyboardEvent).key;
+      if (['ArrowDown', 'ArrowRight'].includes(k)) { e.preventDefault(); select(index + 1, true); }
+      if (['ArrowUp', 'ArrowLeft'].includes(k)) { e.preventDefault(); select(index - 1, true); }
+      if (k === 'Home') { e.preventDefault(); select(0, true); }
+      if (k === 'End') { e.preventDefault(); select(tabs.length - 1, true); }
+    });
+    root.addEventListener('mouseenter', () => { hover = true; tabs[index].classList.remove('is-running'); schedule(); });
+    root.addEventListener('mouseleave', () => { hover = false; schedule(); });
+    pauseBtn?.addEventListener('click', () => {
+      paused = !paused;
+      pauseBtn.setAttribute('aria-pressed', String(paused));
+      pauseBtn.textContent = paused ? 'Resume rotation' : 'Pause rotation';
+      if (paused) tabs[index].classList.remove('is-running');
+      schedule();
+    });
+    if (reduce && pauseBtn) { pauseBtn.setAttribute('aria-pressed', 'true'); pauseBtn.textContent = 'Resume rotation'; }
+    schedule();
+  });
+</script>
+
+<style>
+  /* Component display rules must not override the hidden attribute. */
+  .featured-post [hidden] { display: none !important; }
+  .featured-post { --fp-h: 440px; display: grid; grid-template-columns: 1.6fr 1fr; gap: 1.25rem; width: 100%; }
+  .featured-post--sm { --fp-h: 320px; }
+  .featured-post--lg { --fp-h: 560px; }
+  .featured-post--bottom { grid-template-columns: 1fr; }
+  .featured-post--overlay { position: relative; grid-template-columns: 1fr; }
+  .featured-post__feature { position: relative; min-height: var(--fp-h); border-radius: var(--r-xl, 24px); overflow: hidden; background: var(--c-bg-2, #111); }
+  .featured-post__panel { position: absolute; inset: 0; display: flex; align-items: flex-end; animation: featured-post-in 0.5s ease; }
+  @keyframes featured-post-in { from { opacity: 0; } }
+  .featured-post__panel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .featured-post__panel::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, color-mix(in srgb, var(--c-bg, #050505) 90%, transparent) 10%, transparent 70%); }
+  .featured-post__content { position: relative; z-index: 1; padding: clamp(1.25rem, 3vw, 2rem); max-width: 640px; }
+  .featured-post--overlay .featured-post__content { padding-bottom: 6.5rem; }
+  .featured-post__cat { margin: 0 0 0.5rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--c-primary-light, #d4a017); }
+  .featured-post__title { margin: 0 0 0.625rem; font-size: clamp(1.5rem, 3.4vw, 2.5rem); line-height: 1.1; font-weight: 800; letter-spacing: -0.03em; }
+  .featured-post__title a { color: var(--c-text-1, #fff); text-decoration: none; }
+  .featured-post__title a:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .featured-post__excerpt { margin: 0 0 0.75rem; color: var(--c-text-2, #a3a3a3); line-height: 1.55; }
+  .featured-post__meta { margin: 0; font-size: 0.8125rem; color: var(--c-text-3, #8a8a8a); }
+  .featured-post__side { display: flex; flex-direction: column; gap: 0.75rem; }
+  .featured-post__list { display: flex; flex-direction: column; gap: 0.25rem; }
+  .featured-post--bottom .featured-post__list { flex-direction: row; overflow-x: auto; scrollbar-width: none; }
+  .featured-post--overlay .featured-post__side { position: absolute; left: 1rem; right: 1rem; bottom: 1rem; }
+  .featured-post--overlay .featured-post__list { flex-direction: row; overflow-x: auto; scrollbar-width: none; padding: 0.375rem; border-radius: var(--r-lg, 20px); background: color-mix(in srgb, var(--c-bg, #050505) 65%, transparent); backdrop-filter: blur(12px); }
+  .featured-post__tab {
+    position: relative; display: flex; gap: 0.875rem; align-items: flex-start; width: 100%; min-height: 44px; padding: 0.875rem 1rem; text-align: left;
+    border: 1px solid transparent; border-radius: var(--r-md, 14px); background: none; color: var(--c-text-2, #a3a3a3); cursor: pointer; overflow: hidden;
+    font-size: 0.9375rem; line-height: 1.4; font-weight: 600; transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  }
+  .featured-post--bottom .featured-post__tab, .featured-post--overlay .featured-post__tab { flex: 0 0 min(260px, 70%); }
+  .featured-post__tab:hover { background: rgb(var(--ink-rgb, 255 255 255) / 0.04); color: var(--c-text-1, #fff); }
+  .featured-post__tab[aria-selected='true'] { background: var(--c-bg-1, #0a0a0a); border-color: var(--c-border, rgb(255 255 255 / 0.08)); color: var(--c-text-1, #fff); }
+  .featured-post--overlay .featured-post__tab[aria-selected='true'] { background: rgb(var(--ink-rgb, 255 255 255) / 0.1); }
+  .featured-post__num { font: 700 0.8125rem var(--font-mono, monospace); color: var(--c-text-3, #737373); padding-top: 0.125rem; }
+  .featured-post__tab[aria-selected='true'] .featured-post__num { color: var(--c-primary-light, #d4a017); }
+  .featured-post__tab-cat { display: block; margin-bottom: 0.125rem; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--c-text-3, #737373); }
+  .featured-post__bar { position: absolute; left: 0; bottom: 0; height: 2px; width: 0; background: var(--c-primary-light, #d4a017); }
+  .featured-post__tab.is-running .featured-post__bar { animation: featured-post-progress var(--fp-dur) linear forwards; }
+  @keyframes featured-post-progress { to { width: 100%; } }
+  .featured-post__pause {
+    align-self: flex-start; min-height: 44px; padding: 0 1rem; border-radius: var(--r-full, 999px); cursor: pointer; font-size: 0.8125rem; font-weight: 600;
+    border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.14); background: rgb(var(--ink-rgb, 255 255 255) / 0.03); color: var(--c-text-1, #fff);
+  }
+  .featured-post :is(button, a):focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  @media (max-width: 820px) {
+    .featured-post { grid-template-columns: 1fr; }
+    .featured-post--side .featured-post__list { flex-direction: row; overflow-x: auto; }
+    .featured-post--side .featured-post__tab { flex: 0 0 min(260px, 75%); }
+  }
+  @media (prefers-reduced-motion: reduce) { .featured-post__panel { animation: none; } }
+</style>

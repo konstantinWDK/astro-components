@@ -1,0 +1,161 @@
+---
+/**
+ * EventCarousel — Upcoming events rail: date block (day + month), photo,
+ * venue, price chip and a "sold out" state.
+ *
+ * @param {Event[]} events - Events: { image, date (ISO), title, venue, price?, soldOut?, href }.
+ * @param {string} title - Section heading.
+ * @param {string} locale - Locale for the date block (e.g. 'en-GB', 'es-ES').
+ * @param {string} variant - Card style (stacked|side|ticket).
+ * @param {string} size - Card width (sm|md|lg).
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: <time datetime> for dates, sold-out state in text, one link
+ * per card stretched over it.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface EventItem { image: string; date: string; title: string; venue: string; price?: string; soldOut?: boolean; href: string }
+interface Props extends HTMLAttributes<'section'> {
+  events?: EventItem[];
+  title?: string;
+  locale?: string;
+  variant?: 'stacked' | 'side' | 'ticket';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  events = [
+    { image: '/images/festival/stage-sol.webp', date: '2027-06-18', title: 'Sonora Opening Night', venue: 'Sol Stage, Valencia', price: 'From €45', href: '#' },
+    { image: '/images/theater/hero.webp', date: '2027-02-04', title: 'Hamlet — new staging', venue: 'Teatro Telón, Madrid', soldOut: true, href: '#' },
+    { image: '/images/tech-event/hero.webp', date: '2027-03-22', title: 'Pulse Tech Summit', venue: 'Fira, Barcelona', price: 'From €290', href: '#' },
+    { image: '/images/winery/story.webp', date: '2027-01-15', title: 'Cellar tasting night', venue: 'Bodega Solera, Rioja', price: '€35', href: '#' },
+    { image: '/images/university/hero.webp', date: '2027-02-27', title: 'Veritas Open Day', venue: 'Main campus', price: 'Free', href: '#' },
+  ],
+  title = 'Upcoming events',
+  locale = 'en-GB',
+  variant = 'stacked',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+const uid = `ev-${Math.random().toString(36).slice(2, 8)}`;
+const parts = (iso: string) => {
+  const d = new Date(`${iso}T12:00:00`);
+  return {
+    day: d.toLocaleDateString(locale, { day: '2-digit' }),
+    month: d.toLocaleDateString(locale, { month: 'short' }).replace('.', ''),
+    weekday: d.toLocaleDateString(locale, { weekday: 'short' }),
+    full: d.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+  };
+};
+---
+
+<section class:list={['event-carousel', `event-carousel--${variant}`, `event-carousel--${size}`, className]} aria-labelledby={uid} data-event-carousel {...rest}>
+  <header class="event-carousel__head">
+    <h2 id={uid} class="event-carousel__heading">{title}</h2>
+    <div class="event-carousel__nav">
+      <button type="button" class="event-carousel__btn" data-dir="-1" aria-label="Previous events">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+      </button>
+      <button type="button" class="event-carousel__btn" data-dir="1" aria-label="Next events">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+      </button>
+    </div>
+  </header>
+  <ul class="event-carousel__track" tabindex="0" aria-label="Events, scroll horizontally">
+    {events.map((e) => {
+      const p = parts(e.date);
+      return (
+        <li class="event-carousel__item">
+          <article class:list={['event-carousel__card', { 'is-sold-out': e.soldOut }]}>
+            <div class="event-carousel__media"><img src={e.image} alt="" loading="lazy" decoding="async" width="560" height="380" /></div>
+            <time class="event-carousel__date" datetime={e.date} aria-label={p.full}>
+              <span class="event-carousel__day">{p.day}</span>
+              <span class="event-carousel__month">{p.month}</span>
+            </time>
+            <div class="event-carousel__body">
+              <p class="event-carousel__weekday" aria-hidden="true">{p.weekday}</p>
+              <h3 class="event-carousel__title"><a href={e.href}>{e.title}</a></h3>
+              <p class="event-carousel__venue">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></svg>
+                {e.venue}
+              </p>
+              <span class="event-carousel__chip">{e.soldOut ? 'Sold out' : e.price}</span>
+            </div>
+          </article>
+        </li>
+      );
+    })}
+  </ul>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-event-carousel]').forEach((root) => {
+    const track = root.querySelector<HTMLElement>('.event-carousel__track');
+    const btns = root.querySelectorAll<HTMLButtonElement>('[data-dir]');
+    if (!track) return;
+    const update = () => {
+      btns[0].disabled = track.scrollLeft <= 2;
+      btns[1].disabled = track.scrollLeft >= track.scrollWidth - track.clientWidth - 2;
+    };
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const step = () => (track.querySelector<HTMLElement>('.event-carousel__item')?.offsetWidth ?? 300) + 16;
+    btns.forEach((b) => b.addEventListener('click', () => track.scrollBy({ left: Number(b.dataset.dir) * step(), behavior: reduce ? 'auto' : 'smooth' })));
+    track.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    update();
+  });
+</script>
+
+<style>
+  .event-carousel { --ev-w: 300px; width: 100%; }
+  .event-carousel--sm { --ev-w: 240px; }
+  .event-carousel--lg { --ev-w: 380px; }
+  .event-carousel--side { --ev-w: 420px; }
+  .event-carousel__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+  .event-carousel__heading { margin: 0; font-size: clamp(1.375rem, 3vw, 2rem); font-weight: 800; letter-spacing: -0.03em; color: var(--c-text-1, #fff); }
+  .event-carousel__nav { display: flex; gap: 0.5rem; }
+  .event-carousel__btn {
+    display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
+    border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.14); background: rgb(var(--ink-rgb, 255 255 255) / 0.03); color: var(--c-text-1, #fff);
+    transition: background 0.2s ease, opacity 0.2s ease;
+  }
+  .event-carousel__btn:hover:not(:disabled) { background: rgb(var(--ink-rgb, 255 255 255) / 0.08); }
+  .event-carousel__btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .event-carousel__track { list-style: none; margin: 0; padding: 0 0 0.5rem; display: grid; grid-auto-flow: column; grid-auto-columns: min(var(--ev-w), 85%); gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .event-carousel__track::-webkit-scrollbar { display: none; }
+  .event-carousel__item { scroll-snap-align: start; }
+  .event-carousel__card { position: relative; display: grid; height: 100%; border-radius: var(--r-lg, 20px); overflow: hidden; background: var(--c-bg-1, #0a0a0a); border: 1px solid var(--c-border, rgb(255 255 255 / 0.08)); transition: transform 0.25s ease, border-color 0.25s ease; }
+  .event-carousel__card:hover { transform: translateY(-3px); border-color: rgb(var(--ink-rgb, 255 255 255) / 0.2); }
+  .event-carousel__media { aspect-ratio: 16 / 10; overflow: hidden; background: var(--c-bg-2, #111); }
+  .event-carousel__media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .event-carousel__card.is-sold-out .event-carousel__media img { filter: grayscale(1) brightness(0.7); }
+  .event-carousel__date {
+    position: absolute; top: 0.75rem; left: 0.75rem; display: flex; flex-direction: column; align-items: center; min-width: 54px; padding: 0.375rem 0.5rem;
+    border-radius: var(--r-md, 14px); background: var(--c-text-1, #fff); color: var(--c-bg, #050505); line-height: 1;
+  }
+  .event-carousel__day { font-size: 1.375rem; font-weight: 850; letter-spacing: -0.03em; }
+  .event-carousel__month { font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin-top: 0.125rem; }
+  .event-carousel__body { display: flex; flex-direction: column; gap: 0.375rem; padding: 1rem 1.125rem 1.125rem; }
+  .event-carousel__weekday { margin: 0; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--c-primary-light, #d4a017); }
+  .event-carousel__title { margin: 0; font-size: 1.125rem; line-height: 1.3; font-weight: 750; }
+  .event-carousel__title a { color: var(--c-text-1, #fff); text-decoration: none; }
+  .event-carousel__title a::after { content: ''; position: absolute; inset: 0; }
+  .event-carousel__venue { display: flex; align-items: center; gap: 0.375rem; margin: 0; font-size: 0.875rem; color: var(--c-text-2, #a3a3a3); }
+  .event-carousel__chip { align-self: flex-start; margin-top: 0.375rem; padding: 0.25rem 0.625rem; border-radius: var(--r-full, 999px); font-size: 0.8125rem; font-weight: 700; background: rgb(var(--ink-rgb, 255 255 255) / 0.08); color: var(--c-text-1, #fff); }
+  .event-carousel__card.is-sold-out .event-carousel__chip { background: color-mix(in srgb, var(--c-danger, #ef4444) 20%, transparent); color: var(--c-danger, #ef4444); }
+  .event-carousel--side .event-carousel__card { grid-template-columns: 42% 1fr; }
+  .event-carousel--side .event-carousel__media { aspect-ratio: auto; height: 100%; min-height: 180px; }
+  .event-carousel--ticket .event-carousel__card { border-style: dashed; }
+  .event-carousel--ticket .event-carousel__body { border-top: 2px dashed rgb(var(--ink-rgb, 255 255 255) / 0.15); position: relative; }
+  .event-carousel--ticket .event-carousel__body::before, .event-carousel--ticket .event-carousel__body::after {
+    content: ''; position: absolute; top: -11px; width: 20px; height: 20px; border-radius: 50%; background: var(--c-bg, #050505);
+  }
+  .event-carousel--ticket .event-carousel__body::before { left: -11px; }
+  .event-carousel--ticket .event-carousel__body::after { right: -11px; }
+  .event-carousel :is(button, ul):focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  .event-carousel__card:has(a:focus-visible) { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 3px; }
+  .event-carousel__title a:focus-visible { outline: none; }
+  @media (prefers-reduced-motion: reduce) { .event-carousel__card { transition: none; } }
+</style>

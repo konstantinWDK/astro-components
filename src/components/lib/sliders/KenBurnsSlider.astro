@@ -1,0 +1,143 @@
+---
+/**
+ * KenBurnsSlider — Cinematic autoplay slideshow: each photo slowly zooms and
+ * pans while a progress bar shows time left. Pause button always visible.
+ *
+ * @param {Slide[]} slides - Slides: { image, title, kicker? }.
+ * @param {string} variant - Text placement (center|left|none).
+ * @param {string} size - Height (sm|md|lg).
+ * @param {number} interval - Time per slide in ms.
+ * @param {string} label - Accessible name of the slideshow.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: pausable autoplay (WCAG 2.2.2), stops on hover/focus,
+ * motion disabled with prefers-reduced-motion, inactive slides inert.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Slide { image: string; title: string; kicker?: string }
+interface Props extends HTMLAttributes<'section'> {
+  slides?: Slide[];
+  variant?: 'center' | 'left' | 'none';
+  size?: 'sm' | 'md' | 'lg';
+  interval?: number;
+  label?: string;
+}
+
+const {
+  slides = [
+    { image: '/images/motocross/hero.webp', kicker: 'Season 26', title: 'Built for the mud' },
+    { image: '/images/bike-workshop/hero.webp', kicker: 'Handmade', title: 'Every frame tells a story' },
+    { image: '/images/gym/hero.webp', kicker: 'Train hard', title: 'Stronger every week' },
+  ],
+  variant = 'center',
+  size = 'md',
+  interval = 7000,
+  label = 'Slideshow',
+  class: className,
+  ...rest
+} = Astro.props;
+---
+
+<section class:list={['kb-slider', `kb-slider--${variant}`, `kb-slider--${size}`, className]} aria-roledescription="carousel" aria-label={label} data-kb-slider data-interval={interval} style={`--kb-dur:${interval}ms`} {...rest}>
+  {slides.map((s, i) => (
+    <div class:list={['kb-slider__slide', `kb-slider__slide--${(i % 3) + 1}`, { 'is-active': i === 0 }]} role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${slides.length}`} inert={i !== 0}>
+      <img class="kb-slider__img" src={s.image} alt="" loading={i === 0 ? 'eager' : 'lazy'} decoding="async" width="1600" height="900" />
+      {variant !== 'none' && (
+        <div class="kb-slider__text">
+          {s.kicker && <p class="kb-slider__kicker">{s.kicker}</p>}
+          <h3 class="kb-slider__title">{s.title}</h3>
+        </div>
+      )}
+    </div>
+  ))}
+  <div class="kb-slider__footer">
+    <button type="button" class="kb-slider__pause" aria-label="Pause slideshow" data-pause>
+      <svg class="kb-slider__i-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+      <svg class="kb-slider__i-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+    </button>
+    <div class="kb-slider__bars" aria-hidden="true">
+      {slides.map((_, i) => <span class:list={['kb-slider__bar', { 'is-active': i === 0 }]}><span></span></span>)}
+    </div>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-kb-slider]').forEach((root) => {
+    const slides = [...root.querySelectorAll<HTMLElement>('.kb-slider__slide')];
+    const bars = [...root.querySelectorAll<HTMLElement>('.kb-slider__bar')];
+    const btn = root.querySelector<HTMLButtonElement>('[data-pause]');
+    const delay = Number(root.dataset.interval) || 7000;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let index = 0;
+    let timer = 0;
+    let playing = !reduce;
+    let hovering = false;
+    const go = (n: number) => {
+      index = (n + slides.length) % slides.length;
+      slides.forEach((s, i) => { s.classList.toggle('is-active', i === index); s.inert = i !== index; });
+      bars.forEach((b, i) => { b.classList.toggle('is-active', i === index); b.classList.toggle('is-done', i < index); });
+    };
+    const tick = () => {
+      window.clearTimeout(timer);
+      const run = playing && !hovering;
+      root.classList.toggle('is-paused', !run);
+      if (run) timer = window.setTimeout(() => { go(index + 1); tick(); }, delay);
+    };
+    btn?.addEventListener('click', () => {
+      playing = !playing;
+      btn.setAttribute('aria-label', playing ? 'Pause slideshow' : 'Play slideshow');
+      btn.classList.toggle('is-play', !playing);
+      tick();
+    });
+    root.addEventListener('mouseenter', () => { hovering = true; tick(); });
+    root.addEventListener('mouseleave', () => { hovering = false; tick(); });
+    root.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') { go(index + 1); tick(); }
+      if (e.key === 'ArrowLeft') { go(index - 1); tick(); }
+    });
+    if (reduce) { btn?.classList.add('is-play'); btn?.setAttribute('aria-label', 'Play slideshow'); }
+    tick();
+  });
+</script>
+
+<style>
+  .kb-slider { --kb-h: clamp(340px, 58vh, 560px); position: relative; isolation: isolate; height: var(--kb-h); border-radius: var(--r-xl, 24px); overflow: hidden; background: var(--c-bg-2, #111); }
+  .kb-slider--sm { --kb-h: clamp(240px, 40vh, 380px); }
+  .kb-slider--lg { --kb-h: clamp(440px, 78vh, 780px); }
+  .kb-slider__slide { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transition: opacity 1.2s ease; }
+  .kb-slider--left .kb-slider__slide { place-items: end start; }
+  .kb-slider__slide.is-active { opacity: 1; z-index: 1; }
+  .kb-slider__slide::after { content: ''; position: absolute; inset: 0; background: color-mix(in srgb, var(--c-bg, #050505) 45%, transparent); }
+  .kb-slider--none .kb-slider__slide::after { display: none; }
+  .kb-slider__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .kb-slider__slide.is-active .kb-slider__img { animation: kb-slider-zoom-1 var(--kb-dur) linear forwards; }
+  .kb-slider__slide--2.is-active .kb-slider__img { animation-name: kb-slider-zoom-2; }
+  .kb-slider__slide--3.is-active .kb-slider__img { animation-name: kb-slider-zoom-3; }
+  .kb-slider.is-paused .kb-slider__img, .kb-slider.is-paused .kb-slider__bar span { animation-play-state: paused !important; }
+  @keyframes kb-slider-zoom-1 { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.15) translate(-2%, -1%); } }
+  @keyframes kb-slider-zoom-2 { from { transform: scale(1.15) translate(2%, 0); } to { transform: scale(1) translate(0, 0); } }
+  @keyframes kb-slider-zoom-3 { from { transform: scale(1.05) translate(0, 2%); } to { transform: scale(1.18) translate(1%, -2%); } }
+  .kb-slider__text { position: relative; z-index: 1; padding: var(--sp-8, 2rem); text-align: center; color: var(--c-text-1, #fff); }
+  .kb-slider--left .kb-slider__text { text-align: left; padding-bottom: 5rem; }
+  .kb-slider__kicker { margin: 0 0 0.5rem; font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--c-primary-light, #d4a017); }
+  .kb-slider__title { margin: 0; font-size: clamp(2rem, 6vw, 4rem); line-height: 1; font-weight: 800; letter-spacing: -0.04em; }
+  .kb-slider__footer { position: absolute; z-index: 2; left: 1.25rem; right: 1.25rem; bottom: 1.25rem; display: flex; align-items: center; gap: 1rem; }
+  .kb-slider__pause {
+    display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; cursor: pointer;
+    border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.2); background: color-mix(in srgb, var(--c-bg, #050505) 55%, transparent); color: var(--c-text-1, #fff); backdrop-filter: blur(8px);
+  }
+  .kb-slider__pause:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  .kb-slider__i-play, .kb-slider__pause.is-play .kb-slider__i-pause { display: none; }
+  .kb-slider__pause.is-play .kb-slider__i-play { display: block; }
+  .kb-slider__bars { flex: 1; display: flex; gap: 6px; }
+  .kb-slider__bar { flex: 1; height: 3px; border-radius: 3px; background: rgb(var(--ink-rgb, 255 255 255) / 0.25); overflow: hidden; }
+  .kb-slider__bar span { display: block; height: 100%; width: 0; background: var(--c-text-1, #fff); }
+  .kb-slider__bar.is-done span { width: 100%; }
+  .kb-slider__bar.is-active span { animation: kb-slider-progress var(--kb-dur) linear forwards; }
+  @keyframes kb-slider-progress { to { width: 100%; } }
+  @media (prefers-reduced-motion: reduce) {
+    .kb-slider__slide { transition: none; }
+    .kb-slider__slide.is-active .kb-slider__img { animation: none; }
+  }
+</style>

@@ -1,0 +1,119 @@
+---
+/**
+ * ParallaxSlider — Horizontal slider where the photo inside each slide moves
+ * slower than the card while you scroll or drag, giving a depth effect.
+ *
+ * @param {Slide[]} slides - Slides: { image, title, meta? }.
+ * @param {string} variant - Card style (tall|wide|square).
+ * @param {string} size - Card width (sm|md|lg).
+ * @param {number} strength - Parallax amount in % (0 disables).
+ * @param {string} label - Accessible name.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: native scroll container (keyboard + touch), parallax is
+ * disabled with prefers-reduced-motion, images are decorative.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Slide { image: string; title: string; meta?: string }
+interface Props extends HTMLAttributes<'section'> {
+  slides?: Slide[];
+  variant?: 'tall' | 'wide' | 'square';
+  size?: 'sm' | 'md' | 'lg';
+  strength?: number;
+  label?: string;
+}
+
+const {
+  slides = [
+    { image: '/images/architecture/hero.webp', title: 'Casa Ladera', meta: 'Residential' },
+    { image: '/images/law-firm/hero.webp', title: 'Fuero offices', meta: 'Interior' },
+    { image: '/images/construction/hero.webp', title: 'Torre Norte', meta: 'Mixed use' },
+    { image: '/images/real-estate/hero.webp', title: 'Villa Mar', meta: 'Residential' },
+    { image: '/images/university/hero.webp', title: 'Veritas Library', meta: 'Public' },
+  ],
+  variant = 'tall',
+  size = 'md',
+  strength = 18,
+  label = 'Projects',
+  class: className,
+  ...rest
+} = Astro.props;
+---
+
+<section class:list={['parallax-slider', `parallax-slider--${variant}`, `parallax-slider--${size}`, className]} aria-label={label} data-parallax-slider data-strength={strength} {...rest}>
+  <ul class="parallax-slider__track" tabindex="0" aria-label={`${label}, scroll horizontally`}>
+    {slides.map((s) => (
+      <li class="parallax-slider__card">
+        <div class="parallax-slider__frame">
+          <img src={s.image} alt="" loading="lazy" decoding="async" width="900" height="1100" />
+        </div>
+        <h3 class="parallax-slider__title">{s.title}</h3>
+        {s.meta && <p class="parallax-slider__meta">{s.meta}</p>}
+      </li>
+    ))}
+  </ul>
+  <div class="parallax-slider__nav">
+    <button type="button" class="parallax-slider__btn" data-dir="-1" aria-label="Scroll back">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+    </button>
+    <button type="button" class="parallax-slider__btn" data-dir="1" aria-label="Scroll forward">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+    </button>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-parallax-slider]').forEach((root) => {
+    const track = root.querySelector<HTMLElement>('.parallax-slider__track');
+    const btns = root.querySelectorAll<HTMLButtonElement>('[data-dir]');
+    if (!track) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const strength = reduce ? 0 : Number(root.dataset.strength) || 0;
+    const imgs = [...root.querySelectorAll<HTMLElement>('.parallax-slider__frame img')];
+    let raf = 0;
+    const paint = () => {
+      raf = 0;
+      const box = track.getBoundingClientRect();
+      const mid = box.left + box.width / 2;
+      imgs.forEach((img) => {
+        const r = img.parentElement!.getBoundingClientRect();
+        const p = (r.left + r.width / 2 - mid) / box.width;
+        img.style.transform = `translateX(${(-p * strength).toFixed(2)}%) scale(${1 + strength / 100})`;
+      });
+      btns[0].disabled = track.scrollLeft <= 2;
+      btns[1].disabled = track.scrollLeft >= track.scrollWidth - track.clientWidth - 2;
+    };
+    const queue = () => { if (!raf) raf = requestAnimationFrame(paint); };
+    btns.forEach((b) => b.addEventListener('click', () => track.scrollBy({ left: Number(b.dataset.dir) * track.clientWidth * 0.6, behavior: reduce ? 'auto' : 'smooth' })));
+    track.addEventListener('scroll', queue, { passive: true });
+    window.addEventListener('resize', queue);
+    paint();
+  });
+</script>
+
+<style>
+  .parallax-slider { --px-w: 300px; --px-ratio: 3 / 4; width: 100%; }
+  .parallax-slider--sm { --px-w: 220px; }
+  .parallax-slider--lg { --px-w: 380px; }
+  .parallax-slider--wide { --px-ratio: 4 / 3; --px-w: 380px; }
+  .parallax-slider--wide.parallax-slider--sm { --px-w: 280px; }
+  .parallax-slider--square { --px-ratio: 1; }
+  .parallax-slider__track { list-style: none; margin: 0; padding: 0 0 1rem; display: flex; gap: 1.25rem; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .parallax-slider__track::-webkit-scrollbar { display: none; }
+  .parallax-slider__track:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 4px; border-radius: 12px; }
+  .parallax-slider__card { flex: 0 0 var(--px-w); scroll-snap-align: start; }
+  .parallax-slider__frame { aspect-ratio: var(--px-ratio); border-radius: var(--r-lg, 20px); overflow: hidden; background: var(--c-bg-2, #111); }
+  .parallax-slider__frame img { width: 100%; height: 100%; object-fit: cover; display: block; will-change: transform; }
+  .parallax-slider__title { margin: 0.875rem 0 0.125rem; font-size: 1.125rem; font-weight: 700; color: var(--c-text-1, #fff); }
+  .parallax-slider__meta { margin: 0; font-size: 0.875rem; color: var(--c-text-2, #a3a3a3); }
+  .parallax-slider__nav { display: flex; gap: 0.5rem; justify-content: flex-end; }
+  .parallax-slider__btn {
+    display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
+    border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.14); background: rgb(var(--ink-rgb, 255 255 255) / 0.03); color: var(--c-text-1, #fff);
+    transition: background 0.2s ease, opacity 0.2s ease;
+  }
+  .parallax-slider__btn:hover:not(:disabled) { background: rgb(var(--ink-rgb, 255 255 255) / 0.08); }
+  .parallax-slider__btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .parallax-slider__btn:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+</style>

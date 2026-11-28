@@ -1,0 +1,140 @@
+---
+/**
+ * PeekCarousel — Center-mode carousel: the active slide sits in the middle
+ * and the previous/next slides peek in from the sides, slightly dimmed.
+ *
+ * @param {Slide[]} slides - Slides: { image, title, text? }.
+ * @param {string} variant - Side treatment (dim|blur|scale).
+ * @param {string} size - Slide width (sm|md|lg).
+ * @param {boolean} loop - Wrap around at the ends.
+ * @param {string} label - Accessible name.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: carousel region, side slides inert, Left/Right keys, swipe,
+ * dot pager with aria-current.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Slide { image: string; title: string; text?: string }
+interface Props extends HTMLAttributes<'section'> {
+  slides?: Slide[];
+  variant?: 'dim' | 'blur' | 'scale';
+  size?: 'sm' | 'md' | 'lg';
+  loop?: boolean;
+  label?: string;
+}
+
+const {
+  slides = [
+    { image: '/images/academy/hero.webp', title: 'UX Foundations', text: '8 weeks · Beginner' },
+    { image: '/images/saas-clinic/hero.webp', title: 'Health tech', text: '6 weeks · Intermediate' },
+    { image: '/images/tech-event/hero.webp', title: 'Public speaking', text: '4 weeks · All levels' },
+    { image: '/images/university/hero.webp', title: 'Research methods', text: '10 weeks · Advanced' },
+  ],
+  variant = 'dim',
+  size = 'md',
+  loop = true,
+  label = 'Courses',
+  class: className,
+  ...rest
+} = Astro.props;
+---
+
+<section class:list={['peek-carousel', `peek-carousel--${variant}`, `peek-carousel--${size}`, className]} aria-roledescription="carousel" aria-label={label} data-peek-carousel data-loop={loop ? '1' : '0'} {...rest}>
+  <div class="peek-carousel__viewport">
+    <div class="peek-carousel__track">
+      {slides.map((s, i) => (
+        <div class:list={['peek-carousel__slide', { 'is-active': i === 0 }]} role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${slides.length}`} inert={i !== 0}>
+          <img src={s.image} alt="" loading="lazy" decoding="async" width="1000" height="625" />
+          <div class="peek-carousel__body">
+            <h3>{s.title}</h3>
+            {s.text && <p>{s.text}</p>}
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+  <div class="peek-carousel__nav">
+    <button type="button" class="peek-carousel__btn" data-dir="-1" aria-label="Previous slide">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+    </button>
+    <div class="peek-carousel__dots">
+      {slides.map((_, i) => <button type="button" class="peek-carousel__dot" aria-label={`Go to slide ${i + 1}`} aria-current={i === 0 ? 'true' : undefined} data-go={i}></button>)}
+    </div>
+    <button type="button" class="peek-carousel__btn" data-dir="1" aria-label="Next slide">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+    </button>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-peek-carousel]').forEach((root) => {
+    const track = root.querySelector<HTMLElement>('.peek-carousel__track');
+    const slides = [...root.querySelectorAll<HTMLElement>('.peek-carousel__slide')];
+    const dots = [...root.querySelectorAll<HTMLButtonElement>('[data-go]')];
+    const prev = root.querySelector<HTMLButtonElement>('[data-dir="-1"]');
+    const next = root.querySelector<HTMLButtonElement>('[data-dir="1"]');
+    const loop = root.dataset.loop === '1';
+    let index = 0;
+    const go = (n: number) => {
+      index = loop ? (n + slides.length) % slides.length : Math.max(0, Math.min(slides.length - 1, n));
+      track?.style.setProperty('--i', String(index));
+      slides.forEach((s, i) => { s.classList.toggle('is-active', i === index); s.inert = i !== index; });
+      dots.forEach((d, i) => d.toggleAttribute('aria-current', i === index));
+      if (!loop && prev && next) { prev.disabled = index === 0; next.disabled = index === slides.length - 1; }
+    };
+    root.querySelectorAll<HTMLButtonElement>('[data-dir]').forEach((b) => b.addEventListener('click', () => go(index + Number(b.dataset.dir))));
+    dots.forEach((d) => d.addEventListener('click', () => go(Number(d.dataset.go))));
+    slides.forEach((s, i) => s.addEventListener('click', () => { if (i !== index) go(i); }));
+    root.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') go(index + 1);
+      if (e.key === 'ArrowLeft') go(index - 1);
+    });
+    let x0 = 0;
+    root.addEventListener('pointerdown', (e) => { x0 = e.clientX; });
+    root.addEventListener('pointerup', (e) => { const dx = e.clientX - x0; if (Math.abs(dx) > 40) go(index + (dx < 0 ? 1 : -1)); });
+    go(0);
+  });
+</script>
+
+<style>
+  .peek-carousel { --pk-w: min(620px, 78%); --pk-gap: 20px; width: 100%; overflow: hidden; touch-action: pan-y; }
+  .peek-carousel--sm { --pk-w: min(440px, 78%); }
+  .peek-carousel--lg { --pk-w: min(860px, 82%); }
+  .peek-carousel__viewport { padding-block: 0.5rem; }
+  .peek-carousel__track {
+    --i: 0;
+    display: flex; gap: var(--pk-gap);
+    transform: translateX(calc(50% - var(--pk-w) / 2 - var(--i) * (var(--pk-w) + var(--pk-gap))));
+    transition: transform 0.55s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .peek-carousel__slide {
+    position: relative; flex: 0 0 var(--pk-w); aspect-ratio: 16 / 10; border-radius: var(--r-xl, 24px); overflow: hidden; background: var(--c-bg-2, #111);
+    transition: opacity 0.45s ease, filter 0.45s ease, transform 0.45s ease; cursor: pointer;
+  }
+  .peek-carousel__slide.is-active { cursor: default; }
+  .peek-carousel--dim .peek-carousel__slide:not(.is-active) { opacity: 0.4; }
+  .peek-carousel--blur .peek-carousel__slide:not(.is-active) { filter: blur(3px) brightness(0.6); }
+  .peek-carousel--scale .peek-carousel__slide:not(.is-active) { transform: scale(0.86); opacity: 0.7; }
+  .peek-carousel__slide img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .peek-carousel__body {
+    position: absolute; inset: auto 0 0; padding: 3rem 1.5rem 1.25rem; color: var(--c-text-1, #fff);
+    background: linear-gradient(to top, color-mix(in srgb, var(--c-bg, #050505) 85%, transparent), transparent);
+  }
+  .peek-carousel__body h3 { margin: 0 0 0.25rem; font-size: clamp(1.25rem, 3vw, 1.75rem); font-weight: 750; letter-spacing: -0.02em; }
+  .peek-carousel__body p { margin: 0; font-size: 0.875rem; color: var(--c-text-2, #a3a3a3); }
+  .peek-carousel__nav { display: flex; align-items: center; justify-content: center; gap: 0.75rem; margin-top: 1rem; }
+  .peek-carousel__dots { display: flex; }
+  .peek-carousel__dot { position: relative; width: 24px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+  .peek-carousel__dot::before { content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; border-radius: 99px; transform: translate(-50%, -50%); background: rgb(var(--ink-rgb, 255 255 255) / 0.3); transition: width 0.3s ease, background 0.3s ease; }
+  .peek-carousel__dot[aria-current='true']::before { width: 20px; background: var(--c-primary-light, #d4a017); }
+  .peek-carousel__btn {
+    display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
+    border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.14); background: rgb(var(--ink-rgb, 255 255 255) / 0.03); color: var(--c-text-1, #fff);
+    transition: background 0.2s ease, opacity 0.2s ease;
+  }
+  .peek-carousel__btn:hover:not(:disabled) { background: rgb(var(--ink-rgb, 255 255 255) / 0.08); }
+  .peek-carousel__btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .peek-carousel :is(button):focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .peek-carousel__track, .peek-carousel__slide { transition: none; } }
+</style>
