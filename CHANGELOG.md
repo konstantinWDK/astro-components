@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-01
+
+### Added
+- **Sliders & Carousels category** (`astro-component-kit/sliders`): 38 components: 17 photo carousels, 14 content and post carousels, and 7 range inputs (including `BeforeAfterSlider`). Each docs page has several live examples.
+- MCP server: `sliders` category, search hints and import path.
+- **Hero images in 17 templates:** hero (and a few editorial) photos generated with Gemini, at most 4 per template. Each section has an optional `image` prop with a default path; `image=""` restores the previous design. The image sits under a scrim tinted with the theme background, so it works in light and dark.
+- `scripts/generate-images.mjs` with per-template manifests in `scripts/image-manifests/`; `GEMINI_API_KEY` documented in `.env.example` (server-side only).
+
+### Changed
+- The CLI (`bin/add.js`) copies the `/images/` files a component references into the project.
+- The package now ships `public/images/`.
+
 ## [0.8.3] - 2026-11-26
 
 ### Added
