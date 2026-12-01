@@ -1,0 +1,57 @@
+---
+// builder/src/pages/canvas.astro
+// The preview frame. The editor POSTs the current page (JSON) here from a form that targets an
+// <iframe>, so this is a regular server-rendered Astro page: real scoped styles, real scripts.
+import '../../../src/styles/global.css';
+import Node from '../components/Node.astro';
+import { sanitizeDoc, type BuilderPage } from '../lib/doc';
+
+export const prerender = false;
+
+let payload: unknown = {};
+if (Astro.request.method === 'POST') {
+  try {
+    const form = await Astro.request.formData();
+    payload = JSON.parse(String(form.get('doc') ?? '{}'));
+  } catch { /* render an empty page */ }
+}
+const doc = sanitizeDoc(payload);
+const requested = (payload as { page?: string })?.page;
+const page: BuilderPage = doc.pages.find((p) => p.id === requested) ?? doc.pages[0];
+const themeCss = Object.entries(doc.theme).map(([k, v]) => `${k}: ${v};`).join(' ');
+const empty = page.nodes.length === 0;
+---
+<!doctype html>
+<html lang="en" data-theme="dark" data-ack-canvas>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Preview</title>
+    <style set:html={`html:root { ${themeCss} }`}></style>
+  </head>
+  <body>
+    {page.nodes.map((node) => <Node node={node} />)}
+    {empty && (
+      <div class="ack-empty">
+        <strong>Empty page</strong>
+        <span>Add a component from the left panel, or drag one here.</span>
+      </div>
+    )}
+    <div id="__ack_overlay" aria-hidden="true"></div>
+    <script src="../scripts/canvas-bridge.ts"></script>
+  </body>
+</html>
+
+<style is:global>
+  ack-node { display: contents; }
+  .ack-empty { min-height: 60vh; display: grid; place-content: center; gap: 6px; text-align: center; color: #8b8b95; font: 14px/1.5 system-ui, sans-serif; }
+  .ack-empty strong { color: #e5e5ea; font-size: 18px; }
+  .ack-error { margin: 8px; padding: 12px 14px; border: 1px dashed #f87171; border-radius: 8px; color: #fca5a5; font: 13px/1.4 ui-monospace, monospace; background: rgba(248,113,113,.08); }
+  #__ack_overlay { position: absolute; inset: 0 auto auto 0; pointer-events: none; z-index: 2147483000; }
+  #__ack_overlay .box { position: absolute; border-radius: 4px; box-sizing: border-box; pointer-events: none; }
+  #__ack_overlay .hover { outline: 1.5px dashed #6aa8ff; outline-offset: -1px; }
+  #__ack_overlay .sel { outline: 2px solid #4f8cff; outline-offset: -1px; background: rgba(79,140,255,.07); }
+  #__ack_overlay .tag { position: absolute; left: -2px; top: -22px; padding: 2px 8px; border-radius: 4px 4px 0 0; background: #4f8cff; color: #fff; font: 600 11px/18px system-ui, sans-serif; white-space: nowrap; }
+  #__ack_overlay .drop { position: absolute; height: 3px; background: #4f8cff; border-radius: 2px; box-shadow: 0 0 0 2px rgba(79,140,255,.25); }
+</style>

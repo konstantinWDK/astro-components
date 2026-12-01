@@ -1,0 +1,43 @@
+---
+// builder/src/components/Node.astro
+// Renders one builder node (and, recursively, its children) with the real library component.
+// Wrapped in <ack-node> (display: contents) so the editor can map clicks back to node ids
+// without changing layout.
+import { bySlug } from '../lib/schema';
+import { loaders } from '../lib/loaders';
+import type { BuilderNode } from '../lib/doc';
+
+interface Props { node: BuilderNode }
+const { node } = Astro.props;
+
+const def = bySlug.get(node.slug);
+const load = def ? loaders[def.file] : undefined;
+const hasSlot = Boolean(node.text || node.children?.length);
+let Comp: any = null;
+let error = '';
+if (load) {
+  try {
+    Comp = (await load()).default;
+  } catch (e) {
+    error = e instanceof Error ? e.message : String(e);
+  }
+} else {
+  error = `Unknown component "${node.slug}"`;
+}
+---
+{Comp ? (
+  <ack-node data-ack-node={node.id} data-ack-slug={node.slug} style="display: contents">
+    {hasSlot ? (
+      <Comp {...node.props}>
+        {node.text}
+        {node.children?.map((child) => <Astro.self node={child} />)}
+      </Comp>
+    ) : (
+      <Comp {...node.props} />
+    )}
+  </ack-node>
+) : (
+  <ack-node data-ack-node={node.id} data-ack-slug={node.slug} style="display: block">
+    <div class="ack-error">⚠ {node.slug}: {error}</div>
+  </ack-node>
+)}
