@@ -1,0 +1,225 @@
+---
+/**
+ * NewComponents — Home-page carousel with the most recently added components.
+ * Each card shows a live (non-interactive) preview; the whole card links to
+ * the component's docs page. Auto-advances, pauses on hover/focus and has a
+ * visible pause button, previous/next buttons and keyboard support.
+ *
+ * @param {string} lang - Active locale (en|es|ru)
+ *
+ * Accessibility: region labelled by its heading, previews are inert and
+ * aria-hidden (the link carries the name), motion respects reduced-motion.
+ */
+import { getComponentBySlug, categories } from '../../data/registry/index';
+import { latestComponents } from '../../data/latest-components';
+import { getLocalizedComponent, getLocalizedCategory } from '../../i18n/catalog';
+import { getLocalizedPath } from '../../i18n/translations';
+import type { Locale } from '../../config/site';
+
+interface Props {
+  lang?: Locale;
+}
+
+const { lang = 'en' } = Astro.props;
+
+const modules = import.meta.glob('../lib/{sliders,forms,data}/*.astro', { eager: true }) as Record<string, any>;
+const byName = new Map<string, any>();
+for (const [path, mod] of Object.entries(modules)) {
+  byName.set(path.split('/').pop()!.replace('.astro', ''), mod.default);
+}
+const pascal = (slug: string) => slug.split('-').map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join('');
+
+const items = latestComponents
+  .map((item) => {
+    const meta = getComponentBySlug(item.slug);
+    const Preview = byName.get(pascal(item.slug));
+    if (!meta || !Preview) return null;
+    const loc = getLocalizedComponent(meta, lang);
+    const cat = categories.find((c) => c.id === meta.category);
+    return {
+      ...item,
+      Preview,
+      name: meta.name,
+      description: loc.description,
+      category: cat ? getLocalizedCategory(cat, lang).name : '',
+    };
+  })
+  .filter((x): x is NonNullable<typeof x> => x !== null);
+
+const copy = {
+  en: { badge: 'Just added', title: 'New components', subtitle: 'The latest additions to the library, newest first. Click a preview to open the component.', prev: 'Previous', next: 'Next', pause: 'Pause autoplay', play: 'Start autoplay', open: 'Open', all: 'Browse all components', region: 'New components carousel' },
+  es: { badge: 'Recién añadidos', title: 'Componentes nuevos', subtitle: 'Las últimas incorporaciones a la librería, las más recientes primero. Haz clic en una vista previa para abrir el componente.', prev: 'Anterior', next: 'Siguiente', pause: 'Pausar reproducción automática', play: 'Iniciar reproducción automática', open: 'Abrir', all: 'Ver todos los componentes', region: 'Carrusel de componentes nuevos' },
+  ru: { badge: 'Только что добавлено', title: 'Новые компоненты', subtitle: 'Последние добавления в библиотеку, сначала самые новые. Нажмите на превью, чтобы открыть компонент.', prev: 'Назад', next: 'Вперёд', pause: 'Остановить автопрокрутку', play: 'Включить автопрокрутку', open: 'Открыть', all: 'Все компоненты', region: 'Карусель новых компонентов' },
+}[lang];
+---
+
+<section class="section new-components" id="new-components" aria-labelledby="new-components-title">
+  <div class="container">
+    <div class="new-components__head">
+      <div>
+        <span class="new-components__badge"><span class="new-components__dot" aria-hidden="true"></span>{copy.badge}</span>
+        <h2 class="section__title new-components__title" id="new-components-title">{copy.title}</h2>
+        <p class="section__subtitle new-components__subtitle">{copy.subtitle}</p>
+      </div>
+      <div class="new-components__controls">
+        <button type="button" class="newc-btn" data-nc-prev aria-label={copy.prev}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <button type="button" class="newc-btn" data-nc-toggle aria-label={copy.pause} data-label-pause={copy.pause} data-label-play={copy.play} aria-pressed="false">
+          <svg class="newc-icon-pause" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+          <svg class="newc-icon-play" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+        <button type="button" class="newc-btn" data-nc-next aria-label={copy.next}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="newc" data-nc role="region" aria-roledescription="carousel" aria-label={copy.region}>
+      <ul class="newc__track" data-nc-track role="list" tabindex="-1">
+        {items.map((it) => (
+          <li class="newc__item">
+            <article class="newc-card">
+              <span class="newc-card__preview" aria-hidden="true" inert>
+                <it.Preview {...(it.props ?? {})} />
+              </span>
+              <span class="newc-card__body">
+                <span class="newc-card__meta">
+                  <span class="newc-card__ver">v{it.version}</span>
+                  <span class="newc-card__cat">{it.category}</span>
+                </span>
+                <span class="newc-card__name">
+                  <a class="newc-card__link" href={getLocalizedPath(`/docs/${it.slug}`, lang)} aria-label={`${copy.open}: ${it.name}`}>{it.name} <span aria-hidden="true">→</span></a>
+                </span>
+                <span class="newc-card__desc">{it.description}</span>
+              </span>
+            </article>
+          </li>
+        ))}
+      </ul>
+    </div>
+
+    <div class="new-components__cta">
+      <a href={getLocalizedPath('/components', lang)} class="btn-primary">
+        {copy.all}
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </a>
+    </div>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-nc]').forEach((root) => {
+    const section = root.closest('.new-components') as HTMLElement;
+    const track = root.querySelector<HTMLElement>('[data-nc-track]')!;
+    const prev = section.querySelector<HTMLButtonElement>('[data-nc-prev]')!;
+    const next = section.querySelector<HTMLButtonElement>('[data-nc-next]')!;
+    const toggle = section.querySelector<HTMLButtonElement>('[data-nc-toggle]')!;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let playing = !reduce;
+    let hovering = false;
+    let timer: number | undefined;
+
+    const step = () => {
+      const first = track.querySelector<HTMLElement>('.newc__item');
+      return first ? first.getBoundingClientRect().width + parseFloat(getComputedStyle(track).columnGap || '0') : 320;
+    };
+    const go = (dir: 1 | -1) => {
+      const max = track.scrollWidth - track.clientWidth;
+      let target = track.scrollLeft + dir * step();
+      if (dir === 1 && track.scrollLeft >= max - 4) target = 0;
+      if (dir === -1 && track.scrollLeft <= 4) target = max;
+      track.scrollTo({ left: target, behavior: reduce ? 'auto' : 'smooth' });
+    };
+    const sync = () => {
+      toggle.setAttribute('aria-pressed', String(!playing));
+      toggle.setAttribute('aria-label', toggle.dataset[playing ? 'labelPause' : 'labelPlay'] || '');
+      toggle.classList.toggle('is-paused', !playing);
+    };
+    const schedule = () => {
+      window.clearInterval(timer);
+      if (playing && !hovering) timer = window.setInterval(() => go(1), 3500);
+    };
+
+    prev.addEventListener('click', () => { go(-1); schedule(); });
+    next.addEventListener('click', () => { go(1); schedule(); });
+    toggle.addEventListener('click', () => { playing = !playing; sync(); schedule(); });
+    root.addEventListener('mouseenter', () => { hovering = true; schedule(); });
+    root.addEventListener('mouseleave', () => { hovering = false; schedule(); });
+    root.addEventListener('focusin', () => { hovering = true; schedule(); });
+    root.addEventListener('focusout', () => { hovering = false; schedule(); });
+    document.addEventListener('visibilitychange', () => { hovering = document.hidden; schedule(); });
+    sync();
+    schedule();
+  });
+</script>
+
+<style>
+  .new-components { padding-top: var(--sp-12, 4rem); padding-bottom: var(--sp-8, 2rem); }
+  .new-components__head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--sp-6); flex-wrap: wrap; margin-bottom: var(--sp-6); }
+  .new-components__badge {
+    display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.8rem; margin-bottom: var(--sp-3);
+    border-radius: 999px; border: 1px solid rgba(234, 179, 8, 0.35); background: rgba(234, 179, 8, 0.1);
+    color: #facc15; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  }
+  .new-components__dot { width: 7px; height: 7px; border-radius: 50%; background: #facc15; box-shadow: 0 0 10px #facc15; animation: newc-pulse 2s ease-in-out infinite; }
+  .new-components__title { margin: 0 0 var(--sp-2); }
+  .new-components__subtitle { margin: 0; max-width: 56ch; }
+  .new-components__controls { display: flex; gap: var(--sp-2); }
+
+  .newc-btn {
+    display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+    border-radius: 50%; border: 1px solid var(--c-border); background: rgba(255, 255, 255, 0.04);
+    color: var(--c-text-1); cursor: pointer; transition: background 0.2s, border-color 0.2s, transform 0.2s;
+  }
+  .newc-btn:hover { background: rgba(255, 255, 255, 0.1); border-color: rgba(234, 179, 8, 0.5); }
+  .newc-btn:active { transform: scale(0.94); }
+  .newc-btn:focus-visible { outline: 2px solid var(--c-primary-light, #818cf8); outline-offset: 2px; }
+  .newc-icon-play { display: none; }
+  .newc-btn.is-paused .newc-icon-play { display: block; }
+  .newc-btn.is-paused .newc-icon-pause { display: none; }
+
+  .newc { position: relative; margin-inline: calc(-1 * var(--sp-2)); }
+  .newc__track {
+    display: flex; gap: var(--sp-4); margin: 0; padding: var(--sp-2) var(--sp-2) var(--sp-4); list-style: none;
+    overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain;
+  }
+  .newc__track::-webkit-scrollbar { display: none; }
+  .newc__item { flex: 0 0 min(340px, 82vw); scroll-snap-align: start; min-width: 0; }
+
+  .newc-card {
+    position: relative; display: flex; flex-direction: column; height: 100%; overflow: hidden; text-decoration: none; color: inherit;
+    border: 1px solid var(--c-border); border-radius: var(--r-lg, 16px);
+    background: rgba(255, 255, 255, 0.03); transition: transform 0.25s, border-color 0.25s, box-shadow 0.25s;
+  }
+  .newc-card__link { color: inherit; text-decoration: none; }
+  /* Stretched link: the whole card (preview included) is clickable */
+  .newc-card__link::after { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: inherit; }
+  .newc-card:hover, .newc-card:focus-within { transform: translateY(-4px); border-color: rgba(234, 179, 8, 0.45); box-shadow: 0 18px 50px -20px rgba(234, 179, 8, 0.35); }
+  .newc-card:has(.newc-card__link:focus-visible) { outline: 2px solid var(--c-primary-light, #818cf8); outline-offset: 3px; }
+
+  .newc-card__preview {
+    display: flex; align-items: center; justify-content: center; height: 230px; padding: var(--sp-3);
+    overflow: hidden; background: rgba(8, 11, 20, 0.6); border-bottom: 1px solid var(--c-border); pointer-events: none;
+  }
+  /* Previews render at ~1.4x the card width and are scaled down so more of each component fits */
+  .newc-card__preview > :global(*) { zoom: 0.72; width: calc(100% / 0.72); max-width: none; flex: none; margin: 0; }
+  .newc-card__body { display: flex; flex-direction: column; gap: 0.35rem; padding: var(--sp-4); }
+  .newc-card__meta { display: flex; align-items: center; gap: var(--sp-2); font-size: 0.75rem; }
+  .newc-card__ver { padding: 0.1rem 0.5rem; border-radius: 999px; background: rgba(234, 179, 8, 0.14); color: #facc15; font-weight: 700; }
+  .newc-card__cat { color: var(--c-text-3, var(--c-text-2)); }
+  .newc-card__name { font-size: 1.05rem; font-weight: 700; color: var(--c-text-1); }
+  .newc-card__desc { font-size: 0.875rem; line-height: 1.5; color: var(--c-text-2); display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+  .new-components__cta { display: flex; justify-content: center; margin-top: var(--sp-4); }
+
+  @keyframes newc-pulse { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) {
+    .new-components__dot { animation: none; }
+    .newc-card { transition: none; }
+    .newc-card__link { color: inherit; text-decoration: none; }
+  /* Stretched link: the whole card (preview included) is clickable */
+  .newc-card__link::after { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: inherit; }
+  .newc-card:hover, .newc-card:focus-within { transform: none; }
+  }
+</style>

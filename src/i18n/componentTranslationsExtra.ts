@@ -2044,4 +2044,158 @@ export const componentTranslationsExtra: Record<string, ComponentTranslation> = 
     es: "Cabecera de página compartida del área de cliente: sobretítulo, título, descripción, enlace de vuelta y acciones.",
     ru: "Общий заголовок страницы клиентской зоны: надзаголовок, заголовок, описание, ссылка назад и действия.",
   },
+
+  // ── Sliders & Carousels (v0.9.0) ─────────────────────────────
+  'hero-slider': {
+    es: "Héroe a ancho completo con fundido entre imágenes, pies de foto, puntos, gesto de deslizar y autoplay pausable.",
+    ru: "Полноэкранный hero с плавной сменой кадров, подписями, точками, свайпом и автопрокруткой с паузой.",
+  },
+  'fade-carousel': {
+    es: "Carrusel de fotos compacto con fundido, etiqueta con pie de foto y contador 01 / 04.",
+    ru: "Компактная фотокарусель с плавной сменой, подписью и счётчиком 01 / 04.",
+  },
+  'thumbnail-gallery-slider': {
+    es: "Foto principal con tira de miniaturas clicables debajo, al lado o sobre la imagen.",
+    ru: "Главное фото с полосой кликабельных миниатюр снизу, сбоку или поверх изображения.",
+  },
+  'ken-burns-slider': {
+    es: "Presentación cinematográfica con zoom y paneo lentos, barras de progreso tipo stories y botón de pausa.",
+    ru: "Кинематографичный слайд-шоу с медленным зумом и панорамой, полосами прогресса как в stories и кнопкой паузы.",
+  },
+  'coverflow-carousel': {
+    es: "Carrusel coverflow 3D: la tarjeta frontal te mira y las vecinas giran en perspectiva.",
+    ru: "3D-карусель coverflow: передняя карточка смотрит на вас, соседние поворачиваются в перспективе.",
+  },
+  'stacked-cards-slider': {
+    es: "Baraja de tarjetas de fotos apiladas: Siguiente manda la de arriba al fondo, con disposiciones en abanico, pila e inclinada.",
+    ru: "Колода стопкой фотокарточек: «Далее» отправляет верхнюю в конец; раскладки веер, стопка и наклон.",
+  },
+  'filmstrip-carousel': {
+    es: "Tira de película de 35 mm con fotogramas, perforaciones, numeración y desplazamiento con imán.",
+    ru: "Киноплёнка 35 мм с кадрами, перфорацией, номерами кадров и прокруткой с привязкой.",
+  },
+  'split-slider': {
+    es: "Slider de dos columnas con foto y texto que se deslizan a la vez; paginador numerado y botón siguiente.",
+    ru: "Слайдер в две колонки: фото и текст сменяются синхронно; нумерованный пейджер и кнопка «Далее».",
+  },
+  'vertical-slider': {
+    es: "Slider vertical con scroll-snap y un carril lateral de puntos, números o líneas.",
+    ru: "Вертикальный слайдер со scroll-snap и боковой рейкой из точек, цифр или линий.",
+  },
+  'fullscreen-slider': {
+    es: "Slider a altura de ventana con títulos enormes, número de diapositiva y línea de progreso; desliza, funde o hace zoom.",
+    ru: "Слайдер на высоту окна с огромными заголовками, номером слайда и линией прогресса; сдвиг, затухание или зум.",
+  },
+  'polaroid-carousel': {
+    es: "Fila de copias instantáneas inclinadas con pies manuscritos que se enderezan al pasar el ratón.",
+    ru: "Ряд наклонённых моментальных снимков с рукописными подписями, которые выравниваются при наведении.",
+  },
+  'parallax-slider': {
+    es: "Slider horizontal de tarjetas donde cada foto se mueve más lento que su tarjeta para dar profundidad.",
+    ru: "Горизонтальный слайдер карточек, где каждое фото движется медленнее карточки — эффект глубины.",
+  },
+  'before-after-slider': {
+    es: "Comparador de imágenes arrastrable sobre un input range nativo (accesible con teclado).",
+    ru: "Сравнение изображений перетаскиванием на нативном input range (управление с клавиатуры).",
+  },
+  'lightbox-carousel': {
+    es: "Cuadrícula de fotos que abre un carrusel a pantalla completa en un diálogo nativo, con teclas, gesto y pies de foto.",
+    ru: "Сетка фото, открывающая полноэкранную карусель в нативном диалоге: клавиши, свайп и подписи.",
+  },
+  'peek-carousel': {
+    es: "Carrusel en modo centro: la diapositiva activa queda en medio y las vecinas asoman atenuadas, desenfocadas o reducidas.",
+    ru: "Карусель с центральным слайдом: активный по центру, соседние выглядывают приглушёнными, размытыми или уменьшенными.",
+  },
+  'infinite-marquee-gallery': {
+    es: "Marquesina infinita de fotos en una a tres filas que corren en sentidos opuestos, con botón de pausa.",
+    ru: "Бесконечная лента фото в одну–три строки, идущих в противоположные стороны, с кнопкой паузы.",
+  },
+  'masonry-carousel': {
+    es: "Tablero masonry horizontal: columnas de fotos con alturas alternas que se desplazan hacia el lado.",
+    ru: "Горизонтальная masonry-доска: колонки фото разной высоты, прокручиваемые вбок.",
+  },
+  'post-carousel': {
+    es: "Carril de tarjetas de entradas con portada, categoría, extracto, autor y tiempo de lectura; en tarjeta, superpuesto o minimal.",
+    ru: "Лента карточек статей с обложкой, категорией, анонсом, автором и временем чтения; карточка, оверлей или минимализм.",
+  },
+  'featured-post-slider': {
+    es: "Artículo destacado grande y una lista de titulares (tablist) que lo cambia, con autoplay y barras de progreso opcionales.",
+    ru: "Крупная главная статья и список заголовков (tablist), который её меняет; автопрокрутка и полосы прогресса по желанию.",
+  },
+  'news-ticker': {
+    es: "Barra de última hora con insignia en vivo y titulares que se desplazan, giran uno a uno o se quedan fijos; pausable.",
+    ru: "Лента срочных новостей с «живым» бейджем и заголовками, которые бегут, переворачиваются по одному или стоят на месте; с паузой.",
+  },
+  'story-carousel': {
+    es: "Anillos de historias estilo Instagram que abren un visor a pantalla completa con progreso segmentado, zonas táctiles y pausa.",
+    ru: "Кольца историй как в Instagram, открывающие полноэкранный просмотр с сегментным прогрессом, зонами касания и паузой.",
+  },
+  'category-post-rail': {
+    es: "Carril de entradas con chips de filtro por categoría (píldoras, subrayado o segmentado) y contador de resultados en vivo.",
+    ru: "Лента статей с чипами-фильтрами по категориям (таблетки, подчёркивание или сегменты) и живым счётчиком результатов.",
+  },
+  'magazine-slider': {
+    es: "Slider de portadas editoriales con titular serif cursivo gigante, número de edición y foto enmarcada.",
+    ru: "Редакционный слайдер обложек с огромным курсивным засечным заголовком, номером выпуска и фото в рамке.",
+  },
+  'timeline-carousel': {
+    es: "Línea de tiempo horizontal con marcadores de año (tablist) y un panel con foto para cada hito.",
+    ru: "Горизонтальная лента времени с метками годов (tablist) и панелью с фото для каждого события.",
+  },
+  'quote-slider': {
+    es: "Un testimonio grande a la vez con botones de avatar para cambiar de persona; centrado, a la izquierda o en tarjeta.",
+    ru: "Один крупный отзыв за раз и кнопки-аватары для смены автора; по центру, слева или карточкой.",
+  },
+  'video-card-carousel': {
+    es: "Carril de miniaturas de vídeo con icono de reproducción, insignia de duración y canal; reproductor integrado opcional en un diálogo nativo.",
+    ru: "Лента превью видео со значком воспроизведения, длительностью и каналом; встроенный плеер в нативном диалоге по желанию.",
+  },
+  'product-carousel': {
+    es: "Carril de productos con insignia, valoración, precio rebajado y botón de añadir al carrito que emite product-carousel:add.",
+    ru: "Лента товаров с бейджем, рейтингом, ценой со скидкой и кнопкой «В корзину», вызывающей product-carousel:add.",
+  },
+  'logo-carousel': {
+    es: "Banda «Confían en nosotros» con logos de socios: marquesina infinita, cuadrícula estática o desvanecida; wordmarks o tus imágenes.",
+    ru: "Лента «Нам доверяют» с логотипами партнёров: бесконечная строка, статичная сетка или плавное затухание; текстовые знаки или ваши изображения.",
+  },
+  'team-carousel': {
+    es: "Carril de miembros del equipo con foto, cargo, bio que sube al pasar el ratón o enfocar, y enlaces sociales.",
+    ru: "Лента участников команды с фото, должностью, био, выезжающей при наведении или фокусе, и ссылками на соцсети.",
+  },
+  'event-carousel': {
+    es: "Carril de próximos eventos con bloque de fecha, lugar, precio y estado agotado; fechas localizables.",
+    ru: "Лента ближайших событий с блоком даты, местом, ценой и статусом «распродано»; даты с локализацией.",
+  },
+  'onboarding-slider': {
+    es: "Pasos de bienvenida de una app con puntos, Omitir, Atrás y Empezar; emite onboarding:finish.",
+    ru: "Шаги онбординга приложения с точками, «Пропустить», «Назад» и «Начать»; вызывает onboarding:finish.",
+  },
+  'range-slider': {
+    es: "Control de rango con pista rellena, burbuja de valor flotante, marcas y prefijo/sufijo; nativo y listo para formularios.",
+    ru: "Ползунок диапазона с заполненной дорожкой, плавающим значением, делениями и префиксом/суффиксом; нативный, для форм.",
+  },
+  'dual-range-slider': {
+    es: "Rango mínimo/máximo en una pista con tramo resaltado y campos numéricos sincronizados; los tiradores no se cruzan.",
+    ru: "Диапазон мин/макс на одной дорожке с выделенным отрезком и синхронными числовыми полями; ползунки не пересекаются.",
+  },
+  'stepped-slider': {
+    es: "Slider que se ajusta a paradas con nombre (planes, plazas, velocidades) con etiquetas clicables y línea de detalle.",
+    ru: "Слайдер с остановками-названиями (тарифы, места, скорости), кликабельными подписями и строкой с описанием.",
+  },
+  'vertical-range-slider': {
+    es: "Faders verticales para volumen o un banco de ecualizador; estilos fader, píldora o medidor LED.",
+    ru: "Вертикальные фейдеры для громкости или банка эквалайзера; стили фейдер, таблетка или LED-индикатор.",
+  },
+  'gradient-value-slider': {
+    es: "Slider sobre un degradado cuyo tirador toma el color de debajo, más una palabra de zona (nunca solo color).",
+    ru: "Слайдер на градиенте: ползунок принимает цвет под ним, плюс слово-зона (не только цвет).",
+  },
+  'satisfaction-slider': {
+    es: "Slider NPS / opinión de 0 a 10 con una cara SVG que pasa de triste a feliz y una palabra para cada nota.",
+    ru: "Слайдер NPS / отзыва от 0 до 10 с SVG-лицом, которое меняется от грустного к счастливому, и словом для каждой оценки.",
+  },
+  'knob-slider': {
+    es: "Dial giratorio (role=\"slider\") que arrastras, desplazas o mueves con el teclado; estilos arco, muesca o punteado.",
+    ru: "Поворотный регулятор (role=\"slider\"): тяните, прокручивайте или двигайте с клавиатуры; стили дуга, метка или точки.",
+  },
 };

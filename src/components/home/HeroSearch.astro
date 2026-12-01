@@ -1,0 +1,340 @@
+---
+/**
+ * HeroSearch — Component finder for the home hero.
+ *
+ * A search field that opens a two-column panel: categories on the left and,
+ * for the selected category (or the search matches), the list of components
+ * on the right. Every row links to the component's docs page.
+ *
+ * @param {string} lang - Active locale (en|es|ru)
+ *
+ * Accessibility: combobox input with aria-expanded/aria-controls, categories
+ * as a tablist, results as a list of links. Keyboard: Ctrl/Cmd+K or "/" focuses
+ * the field, ArrowDown/Up move through results, ArrowLeft/Right switch column,
+ * Escape closes. Respects reduced motion.
+ */
+import { categories, components } from '../../data/registry/index';
+import { getLocalizedCategory } from '../../i18n/catalog';
+import { getLocalizedPath } from '../../i18n/translations';
+import type { Locale } from '../../config/site';
+
+interface Props {
+  lang?: Locale;
+}
+
+const { lang = 'en' } = Astro.props;
+
+const cats = categories
+  .map((c) => ({
+    id: c.id,
+    name: getLocalizedCategory(c, lang).name,
+    icon: c.icon,
+    count: components.filter((x) => x.category === c.id).length,
+  }))
+  .filter((c) => c.count > 0);
+
+// Compact index shipped to the browser: slug, name, category, searchable text.
+const index = components.map((c) => ({
+  s: c.slug,
+  n: c.name,
+  c: c.category,
+  t: `${c.slug.replace(/-/g, ' ')} ${(c.tags ?? []).join(' ')}`.toLowerCase(),
+}));
+
+const copy = {
+  en: { placeholder: 'Search 700+ components…', label: 'Search components', panel: 'Component finder', categories: 'Categories', all: 'All results', results: 'Components', empty: 'No components match', hint: 'to search', open: 'Open', in: 'in', clear: 'Clear search', matches: (n: number) => `${n} results` },
+  es: { placeholder: 'Busca entre más de 700 componentes…', label: 'Buscar componentes', panel: 'Buscador de componentes', categories: 'Categorías', all: 'Todos los resultados', results: 'Componentes', empty: 'Ningún componente coincide', hint: 'para buscar', open: 'Abrir', in: 'en', clear: 'Borrar búsqueda', matches: (n: number) => `${n} resultados` },
+  ru: { placeholder: 'Поиск среди 700+ компонентов…', label: 'Поиск компонентов', panel: 'Поиск компонентов', categories: 'Категории', all: 'Все результаты', results: 'Компоненты', empty: 'Ничего не найдено', hint: 'для поиска', open: 'Открыть', in: 'в', clear: 'Очистить поиск', matches: (n: number) => `Найдено: ${n}` },
+}[lang];
+
+const config = {
+  docs: getLocalizedPath('/docs/', lang),
+  sections: getLocalizedPath('/sections/', lang),
+  all: copy.all,
+  empty: copy.empty,
+  open: copy.open,
+  inCat: copy.in,
+  matchesWord: { en: 'results', es: 'resultados', ru: 'найдено' }[lang],
+};
+---
+
+<div class="hsearch" data-hsearch data-config={JSON.stringify(config)}>
+  <div class="hsearch__field">
+    <svg class="hsearch__icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+    <input
+      class="hsearch__input"
+      type="search"
+      role="combobox"
+      aria-expanded="false"
+      aria-controls="hsearch-panel"
+      aria-haspopup="dialog"
+      aria-autocomplete="list"
+      aria-label={copy.label}
+      placeholder={copy.placeholder}
+      autocomplete="off"
+      spellcheck="false"
+      data-hsearch-input
+    />
+    <kbd class="hsearch__kbd" aria-hidden="true">Ctrl K</kbd>
+  </div>
+
+  <div class="hsearch__panel" id="hsearch-panel" role="dialog" aria-label={copy.panel} hidden data-hsearch-panel>
+    <nav class="hsearch__cats" aria-label={copy.categories}>
+      <ul role="tablist" aria-orientation="vertical" data-hsearch-cats>
+        <li role="presentation" data-hsearch-allitem hidden>
+          <button type="button" role="tab" class="hsearch__cat" data-cat="__all" aria-selected="false" tabindex="-1">
+            <span class="hsearch__cat-name">{copy.all}</span>
+            <span class="hsearch__cat-count" data-count></span>
+          </button>
+        </li>
+        {cats.map((c, i) => (
+          <li role="presentation">
+            <button type="button" role="tab" class="hsearch__cat" data-cat={c.id} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>
+              <span class="hsearch__cat-icon" aria-hidden="true" set:html={c.icon}></span>
+              <span class="hsearch__cat-name">{c.name}</span>
+              <span class="hsearch__cat-count" data-count data-total={c.count}>{c.count}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </nav>
+    <div class="hsearch__results" role="tabpanel">
+      <div class="hsearch__results-head"><span data-hsearch-title>{copy.results}</span></div>
+      <ul class="hsearch__list" data-hsearch-list role="list"></ul>
+    </div>
+  </div>
+
+  <script is:inline type="application/json" data-hsearch-index set:html={JSON.stringify(index)} />
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-hsearch]').forEach((root) => {
+    const cfg = JSON.parse(root.dataset.config || '{}');
+    type Item = { s: string; n: string; c: string; t: string };
+    const data: Item[] = JSON.parse(root.querySelector('[data-hsearch-index]')!.textContent || '[]');
+    const input = root.querySelector<HTMLInputElement>('[data-hsearch-input]')!;
+    const panel = root.querySelector<HTMLElement>('[data-hsearch-panel]')!;
+    const list = root.querySelector<HTMLElement>('[data-hsearch-list]')!;
+    const title = root.querySelector<HTMLElement>('[data-hsearch-title]')!;
+    const catButtons = [...root.querySelectorAll<HTMLButtonElement>('.hsearch__cat')];
+    const allItem = root.querySelector<HTMLElement>('[data-hsearch-allitem]')!;
+    const catNames = new Map(catButtons.map((b) => [b.dataset.cat!, b.querySelector('.hsearch__cat-name')!.textContent!]));
+    let active = catButtons.find((b) => b.getAttribute('aria-selected') === 'true')?.dataset.cat || catButtons[1]?.dataset.cat || '';
+    let query = '';
+
+    const hrefFor = (i: Item) => (i.c === 'sections' ? cfg.sections : cfg.docs) + i.s + '/';
+    const matches = (q: string) => {
+      const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+      return data
+        .map((i) => {
+          const name = i.n.toLowerCase();
+          if (!words.every((w) => name.includes(w) || i.t.includes(w))) return null;
+          const score = (name.startsWith(words[0]) ? 0 : name.includes(words[0]) ? 1 : 2);
+          return { i, score };
+        })
+        .filter((x): x is { i: Item; score: number } => !!x)
+        .sort((a, b) => a.score - b.score || a.i.n.localeCompare(b.i.n))
+        .map((x) => x.i);
+    };
+
+    const render = () => {
+      const searching = query.trim().length > 0;
+      const found = searching ? matches(query) : [];
+      allItem.hidden = !searching;
+      // Counts: per-category matches while searching, totals otherwise.
+      catButtons.forEach((b) => {
+        const id = b.dataset.cat!;
+        const count = b.querySelector<HTMLElement>('[data-count]')!;
+        if (id === '__all') { count.textContent = String(found.length); return; }
+        const n = searching ? found.filter((f) => f.c === id).length : Number(count.dataset.total);
+        count.textContent = String(n);
+        (b.parentElement as HTMLElement).hidden = searching && n === 0;
+      });
+      if (searching && active !== '__all' && !found.some((f) => f.c === active)) active = '__all';
+      if (!searching && active === '__all') active = catButtons.find((b) => b.dataset.cat !== '__all')!.dataset.cat!;
+      if (searching && !active) active = '__all';
+      catButtons.forEach((b) => {
+        const on = b.dataset.cat === active;
+        b.setAttribute('aria-selected', String(on));
+        b.tabIndex = on ? 0 : -1;
+      });
+      const rows = searching ? (active === '__all' ? found : found.filter((f) => f.c === active)) : data.filter((d) => d.c === active);
+      title.textContent = searching ? `${rows.length} ${cfg.matchesWord}` : (catNames.get(active) || '');
+      list.replaceChildren();
+      if (rows.length === 0) {
+        const li = document.createElement('li');
+        li.className = 'hsearch__empty';
+        li.textContent = cfg.empty;
+        list.append(li);
+        return;
+      }
+      const frag = document.createDocumentFragment();
+      rows.slice(0, 300).forEach((r) => {
+        const li = document.createElement('li');
+        const a = document.createElement('a');
+        a.href = hrefFor(r);
+        a.className = 'hsearch__item';
+        const name = document.createElement('span');
+        name.className = 'hsearch__item-name';
+        name.textContent = r.n;
+        a.append(name);
+        if (searching && active === '__all') {
+          const cat = document.createElement('span');
+          cat.className = 'hsearch__item-cat';
+          cat.textContent = catNames.get(r.c) || '';
+          a.append(cat);
+        }
+        li.append(a);
+        frag.append(li);
+      });
+      list.append(frag);
+    };
+
+    const open = () => {
+      if (!panel.hidden) return;
+      panel.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+      render();
+      // Bring the whole panel into view when it opens below the fold.
+      requestAnimationFrame(() => {
+        const overflow = panel.getBoundingClientRect().bottom - window.innerHeight + 16;
+        if (overflow > 0) window.scrollBy({ top: overflow, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      });
+    };
+    const close = () => {
+      panel.hidden = true;
+      input.setAttribute('aria-expanded', 'false');
+    };
+
+    input.addEventListener('focus', open);
+    input.addEventListener('click', open);
+    input.addEventListener('input', () => {
+      const wasEmpty = query.trim() === '';
+      query = input.value;
+      if (wasEmpty && query.trim()) active = '__all';
+      open();
+      render();
+    });
+    document.addEventListener('pointerdown', (e) => { if (!root.contains(e.target as Node)) close(); });
+
+    catButtons.forEach((b) => b.addEventListener('click', () => { active = b.dataset.cat!; render(); }));
+
+    const items = () => [...list.querySelectorAll<HTMLAnchorElement>('.hsearch__item')];
+    const visibleCats = () => catButtons.filter((b) => !(b.parentElement as HTMLElement).hidden);
+
+    root.addEventListener('keydown', (e) => {
+      const t = e.target as HTMLElement;
+      if (e.key === 'Escape') {
+        if (!panel.hidden) { e.preventDefault(); close(); input.focus(); }
+        return;
+      }
+      if (t === input) {
+        if (e.key === 'ArrowDown') { e.preventDefault(); open(); (items()[0] ?? visibleCats()[0])?.focus(); }
+        if (e.key === 'Enter' && query.trim()) { const first = items()[0]; if (first) { e.preventDefault(); first.click(); } }
+        return;
+      }
+      if (t.classList.contains('hsearch__cat')) {
+        const cats = visibleCats();
+        const i = cats.indexOf(t as HTMLButtonElement);
+        if (e.key === 'ArrowDown') { e.preventDefault(); cats[Math.min(i + 1, cats.length - 1)]?.focus(); }
+        if (e.key === 'ArrowUp') { e.preventDefault(); if (i === 0) input.focus(); else cats[i - 1]?.focus(); }
+        if (e.key === 'ArrowRight') { e.preventDefault(); items()[0]?.focus(); }
+        if (e.key === 'Enter' || e.key === ' ') { /* click handler selects it */ }
+      } else if (t.classList.contains('hsearch__item')) {
+        const rows = items();
+        const i = rows.indexOf(t as HTMLAnchorElement);
+        if (e.key === 'ArrowDown') { e.preventDefault(); rows[Math.min(i + 1, rows.length - 1)]?.focus(); }
+        if (e.key === 'ArrowUp') { e.preventDefault(); if (i === 0) input.focus(); else rows[i - 1]?.focus(); }
+        if (e.key === 'ArrowLeft') { e.preventDefault(); (catButtons.find((b) => b.dataset.cat === active) ?? visibleCats()[0])?.focus(); }
+      }
+    });
+
+    // Global shortcuts: Ctrl/Cmd+K, or "/" outside form fields.
+    document.addEventListener('keydown', (e) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target as HTMLElement)?.isContentEditable;
+      if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !typing)) {
+        e.preventDefault();
+        input.focus();
+        input.select();
+      }
+    });
+  });
+</script>
+
+<style>
+  .hsearch { position: relative; width: min(560px, 100%); margin-inline: auto; z-index: 40; }
+  .hsearch__field {
+    position: relative; display: flex; align-items: center;
+    border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px;
+    background: rgba(10, 12, 22, 0.78); backdrop-filter: blur(16px);
+    box-shadow: 0 10px 40px -12px rgba(0, 0, 0, 0.7);
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .hsearch__field:focus-within { border-color: rgba(234, 179, 8, 0.6); box-shadow: 0 10px 40px -12px rgba(0, 0, 0, 0.7), 0 0 0 3px rgba(234, 179, 8, 0.18); }
+  .hsearch__icon { position: absolute; left: 1rem; color: var(--c-text-2); pointer-events: none; }
+  .hsearch__input {
+    flex: 1; min-width: 0; height: 48px; padding: 0 4.5rem 0 2.9rem;
+    border: 0; background: transparent; color: var(--c-text-1);
+    font: inherit; font-size: 1rem; outline: none;
+  }
+  .hsearch__input::placeholder { color: var(--c-text-3, var(--c-text-2)); }
+  .hsearch__input::-webkit-search-cancel-button { appearance: none; }
+  .hsearch__kbd {
+    position: absolute; right: 0.9rem; padding: 0.15rem 0.45rem; border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.06);
+    color: var(--c-text-2); font: 600 0.7rem/1.2 var(--font-mono, ui-monospace, monospace);
+  }
+
+  .hsearch__panel {
+    position: absolute; top: calc(100% + 10px); left: 50%; translate: -50% 0;
+    width: min(760px, 94vw); height: min(420px, 62vh);
+    display: grid; grid-template-columns: 230px minmax(0, 1fr);
+    border: 1px solid var(--c-border); border-radius: var(--r-lg, 16px); overflow: hidden;
+    background: rgb(10, 13, 24); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.85);
+    text-align: left; animation: hsearch-in 0.16s ease-out;
+  }
+  .hsearch__panel[hidden] { display: none; }
+
+  .hsearch__cats { border-right: 1px solid var(--c-border); overflow-y: auto; padding: var(--sp-2); background: rgba(255, 255, 255, 0.02); }
+  .hsearch__cats ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  .hsearch__cat {
+    display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: 40px; padding: 0.4rem 0.6rem;
+    border: 0; border-radius: var(--r-sm); background: transparent; color: var(--c-text-2);
+    font: inherit; font-size: 0.875rem; font-weight: 500; text-align: left; cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .hsearch__cat:hover { background: rgba(255, 255, 255, 0.06); color: var(--c-text-1); }
+  .hsearch__cat[aria-selected='true'] { background: rgba(234, 179, 8, 0.14); color: #facc15; font-weight: 700; }
+  .hsearch__cat:focus-visible, .hsearch__item:focus-visible { outline: 2px solid var(--c-primary-light, #818cf8); outline-offset: -2px; }
+  .hsearch__cat-icon { display: inline-flex; width: 18px; height: 18px; flex: none; align-items: center; justify-content: center; color: var(--c-primary-light, #818cf8); }
+  .hsearch__cat-icon :global(svg) { width: 15px; height: 15px; }
+  .hsearch__cat-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hsearch__cat-count { padding: 0 0.45rem; border-radius: 999px; background: rgba(255, 255, 255, 0.07); color: var(--c-text-3, var(--c-text-2)); font-size: 0.72rem; font-weight: 600; }
+
+  .hsearch__results { display: flex; flex-direction: column; min-width: 0; }
+  .hsearch__results-head { padding: 0.75rem var(--sp-4); border-bottom: 1px solid var(--c-border); color: var(--c-text-1); font-size: 0.85rem; font-weight: 700; }
+  .hsearch__list { flex: 1; margin: 0; padding: var(--sp-2); list-style: none; overflow-y: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 2px; }
+  .hsearch__item {
+    display: flex; flex-direction: column; justify-content: center; gap: 1px; min-height: 40px; padding: 0.4rem 0.7rem;
+    border-radius: var(--r-sm); color: var(--c-text-1); text-decoration: none; font-size: 0.875rem;
+    transition: background 0.15s;
+  }
+  .hsearch__item:hover { background: rgba(255, 255, 255, 0.07); }
+  .hsearch__item-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hsearch__item-cat { color: var(--c-text-3, var(--c-text-2)); font-size: 0.72rem; }
+  .hsearch__empty { grid-column: 1 / -1; padding: var(--sp-6); color: var(--c-text-2); text-align: center; }
+
+  @keyframes hsearch-in { from { opacity: 0; translate: -50% -6px; } to { opacity: 1; translate: -50% 0; } }
+  @media (prefers-reduced-motion: reduce) { .hsearch__panel { animation: none; } }
+
+  @media (max-width: 640px) {
+    .hsearch__panel { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); height: min(480px, 70vh); }
+    .hsearch__cats { border-right: 0; border-bottom: 1px solid var(--c-border); overflow-x: auto; overflow-y: hidden; padding: var(--sp-2); }
+    .hsearch__cats ul { flex-direction: row; gap: var(--sp-1); }
+    .hsearch__cat { width: auto; white-space: nowrap; }
+    .hsearch__cat-icon { display: none; }
+    .hsearch__list { grid-template-columns: 1fr; }
+    .hsearch__kbd { display: none; }
+  }
+</style>
