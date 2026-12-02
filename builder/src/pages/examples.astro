@@ -1,0 +1,146 @@
+---
+// builder/src/pages/examples.astro
+// Gallery of ready-made pages. Each card previews the first screen of the example (rendered by
+// the same /canvas the editor uses) and opens it in the editor with /?example=<id>.
+import '../styles/ui.css';
+import Brand from '../components/Brand.astro';
+import { examples, EXAMPLE_TAGS } from '../data/examples';
+
+export const prerender = false;
+
+const docs = Object.fromEntries(examples.map((e) => [e.id, e.doc]));
+const json = JSON.stringify(docs).replace(/</g, '\\u003c');
+const count = (tag: string) => examples.filter((e) => e.tag === tag).length;
+---
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>Examples — Astro Components Builder</title>
+  </head>
+  <body>
+    <header class="bar">
+      <Brand />
+      <a class="btn" href="/">← Back to editor</a>
+    </header>
+
+    <main class="wrap">
+      <section class="intro">
+        <h1>Start from an example</h1>
+        <p>Pick a finished page, open it in the builder and change anything: swap components, edit text and props, retheme it, then export a ready-to-install Astro project.</p>
+      </section>
+
+      <div class="filters" role="group" aria-label="Filter examples">
+        <button type="button" class="chip is-active" data-tag="">All <span>{examples.length}</span></button>
+        {EXAMPLE_TAGS.filter((t) => count(t) > 0).map((t) => (
+          <button type="button" class="chip" data-tag={t}>{t} <span>{count(t)}</span></button>
+        ))}
+        <a class="chip chip--blank" href="/?example=blank">Start blank</a>
+      </div>
+
+      <ul class="grid" role="list">
+        {examples.map((e) => (
+          <li class="card" data-tag={e.tag} data-id={e.id}>
+            <a class="card__thumb" href={`/?example=${e.id}`} aria-label={`Open ${e.name} in the editor`}>
+              <div class="thumb__stage"><iframe title={`${e.name} preview`} name={`thumb-${e.id}`} tabindex="-1" aria-hidden="true" loading="lazy"></iframe></div>
+              <span class="thumb__loading">Loading preview…</span>
+            </a>
+            <div class="card__body">
+              <div class="card__meta"><span class="tag">{e.tag}</span><span>{e.components} sections{e.pages > 1 ? ` · ${e.pages} pages` : ''}</span></div>
+              <h2>{e.name}</h2>
+              <p>{e.description}</p>
+              <a class="btn btn--primary btn--sm" href={`/?example=${e.id}`}>Use this example</a>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </main>
+
+    <form id="thumb-form" method="post" action="/canvas" target="" hidden><input type="hidden" name="doc" /></form>
+    <script is:inline type="application/json" id="example-docs" set:html={json}></script>
+
+    <script>
+      const docs: Record<string, unknown> = JSON.parse(document.getElementById('example-docs')!.textContent || '{}');
+      const form = document.getElementById('thumb-form') as HTMLFormElement;
+      const field = form.elements.namedItem('doc') as HTMLInputElement;
+      const cards = [...document.querySelectorAll<HTMLElement>('.card')];
+
+      // Filter chips
+      const chips = [...document.querySelectorAll<HTMLButtonElement>('.chip[data-tag]')];
+      for (const chip of chips) chip.addEventListener('click', () => {
+        for (const c of chips) c.classList.toggle('is-active', c === chip);
+        for (const card of cards) card.hidden = Boolean(chip.dataset.tag) && card.dataset.tag !== chip.dataset.tag;
+        queue.length = 0;
+        for (const card of cards) if (!card.hidden && !card.dataset.loaded) observer.observe(card);
+      });
+
+      // Scale the 1280px-wide preview to the card width
+      const W = 1280;
+      const fit = (card: HTMLElement) => {
+        const thumb = card.querySelector<HTMLElement>('.card__thumb')!;
+        card.style.setProperty('--scale', String(thumb.clientWidth / W));
+      };
+      const ro = new ResizeObserver((entries) => { for (const e of entries) fit(e.target.closest('.card') as HTMLElement); });
+      for (const card of cards) ro.observe(card.querySelector('.card__thumb')!);
+
+      // Load previews lazily, one at a time (each is a full server render)
+      const queue: HTMLElement[] = [];
+      let busy = false;
+      function next() {
+        if (busy) return;
+        const card = queue.shift();
+        if (!card) return;
+        busy = true;
+        const frame = card.querySelector('iframe') as HTMLIFrameElement;
+        const done = () => { card.dataset.loaded = '1'; card.classList.add('is-loaded'); busy = false; next(); };
+        frame.addEventListener('load', done, { once: true });
+        setTimeout(() => { if (busy && !card.dataset.loaded) done(); }, 30000);
+        field.value = JSON.stringify(docs[card.dataset.id!]);
+        form.target = frame.name;
+        form.submit();
+      }
+      const observer = new IntersectionObserver((entries) => {
+        for (const e of entries) {
+          const card = e.target as HTMLElement;
+          if (!e.isIntersecting || card.dataset.loaded) continue;
+          observer.unobserve(card);
+          queue.push(card);
+        }
+        next();
+      }, { rootMargin: '200px' });
+      for (const card of cards) observer.observe(card);
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: var(--top); padding: 0 20px; background: var(--bg-1); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 40px 20px 80px; }
+  .intro h1 { margin: 0 0 8px; font-size: clamp(26px, 4vw, 38px); letter-spacing: -.02em; }
+  .intro p { margin: 0; max-width: 62ch; color: var(--text-2); font-size: 16px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 28px 0 24px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line-2); background: transparent; color: var(--text-2); font-size: 13px; font-weight: 600; text-decoration: none; }
+  .chip span { color: var(--text-3); font-weight: 500; }
+  .chip:hover { color: var(--text); border-color: var(--text-3); }
+  .chip.is-active { background: var(--accent); border-color: var(--accent); color: #1a1300; }
+  .chip.is-active span { color: rgba(26,19,0,.7); }
+  .chip--blank { margin-left: auto; border-style: dashed; }
+  .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 22px; }
+  .card { display: flex; flex-direction: column; overflow: hidden; background: var(--bg-1); border: 1px solid var(--line); border-radius: 14px; transition: border-color .2s, transform .2s; }
+  .card[hidden] { display: none; }
+  .card:hover { border-color: rgba(212,160,23,.5); transform: translateY(-2px); }
+  .card__thumb { position: relative; display: block; aspect-ratio: 16 / 10; overflow: hidden; background: linear-gradient(135deg, #14141a, #0b0b0e); border-bottom: 1px solid var(--line); }
+  .thumb__stage { position: absolute; inset: 0 auto auto 0; width: 1280px; height: 800px; transform-origin: 0 0; transform: scale(var(--scale, .27)); opacity: 0; transition: opacity .4s; pointer-events: none; }
+  .is-loaded .thumb__stage { opacity: 1; }
+  .thumb__stage iframe { width: 100%; height: 100%; border: 0; background: #050505; }
+  .thumb__loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-3); font-size: 12px; }
+  .is-loaded .thumb__loading { display: none; }
+  .card__body { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px 18px 18px; flex: 1; }
+  .card__meta { display: flex; align-items: center; gap: 10px; color: var(--text-3); font-size: 12px; }
+  .tag { padding: 2px 8px; border-radius: 999px; background: rgba(212,160,23,.12); color: var(--accent); font-weight: 700; font-size: 11px; }
+  .card h2 { margin: 2px 0 0; font-size: 17px; }
+  .card p { margin: 0 0 10px; color: var(--text-2); font-size: 13.5px; flex: 1; }
+</style>

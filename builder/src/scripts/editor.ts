@@ -37,7 +37,19 @@ const CATEGORY_LABELS: Record<string, string> = {
   buttons: 'Buttons', forms: 'Forms', cards: 'Cards', feedback: 'Feedback', navigation: 'Navigation',
   layout: 'Layout', overlays: 'Overlays', data: 'Data', typography: 'Typography',
 };
-const CATEGORY_ORDER = Object.keys(CATEGORY_LABELS);
+const PAGE_SIZE = 120;
+const CATEGORY_GROUPS: { title: string; ids: string[] }[] = [
+  { title: 'Page sections', ids: ['sections'] },
+  { title: 'UI building blocks', ids: ['buttons', 'forms', 'cards', 'navigation', 'layout', 'overlays', 'feedback', 'typography', 'sliders', 'data'] },
+  { title: 'Apps & data', ids: ['app', 'charts', 'ecommerce'] },
+];
+const GENERIC_SECTIONS = ['hero', 'features', 'pricing', 'testimonials', 'cta', 'faq', 'stats', 'team', 'contact', 'logos', 'content', 'footer'];
+const SUB_LABELS: Record<string, string> = {
+  cta: 'Call to action', faq: 'FAQ', logos: 'Logo clouds', commerce: 'Editorial shop', agency: 'Digital agency', portfolio: 'Developer portfolio',
+  toys: 'Toy store', healthcare: 'Medical', 'real-estate': 'Real estate', fintech: 'Digital bank', law: 'Law firm', winery: 'Winery',
+  perfumery: 'Perfumery', fishing: 'Fishing shop', motocross: 'Motocross shop', theater: 'Theater', food: 'Food delivery',
+};
+const subLabel = (k: string) => SUB_LABELS[k] ?? (k.charAt(0).toUpperCase() + k.slice(1).replace(/-/g, ' '));
 const THEME_TOKENS: { key: string; label: string }[] = [
   { key: '--c-primary', label: 'Primary' },
   { key: '--c-primary-light', label: 'Primary (light)' },
@@ -56,6 +68,8 @@ let doc: BuilderDoc = emptyDoc();
 let pageId = 'p1';
 let selectedId: string | null = null;
 let category = 'sections';
+let sub = ''; // sectionCategory filter while category === 'sections' ('' = all)
+let cap = PAGE_SIZE;
 let query = '';
 
 const past: string[] = [];
@@ -150,14 +164,16 @@ function addComponent(slug: string, at?: { list: BuilderNode[]; index: number })
   mutate(() => insertNode(node, target!));
   select(node.id, { reveal: true });
 }
-function removeSelected() {
-  if (!selectedId) return;
-  const loc = locate(selectedId);
+function removeNode(id: string) {
+  const loc = locate(id);
   if (!loc) return;
+  const wasSelected = selectedId !== null && contains(loc.node, selectedId);
   const next = loc.list[loc.index + 1] ?? loc.list[loc.index - 1] ?? loc.parent ?? null;
   mutate(() => loc.list.splice(loc.index, 1));
-  select(next?.id ?? null);
+  if (wasSelected) select(next?.id ?? null);
+  else postToFrame({ type: 'select', id: selectedId });
 }
+function removeSelected() { if (selectedId) removeNode(selectedId); }
 function duplicateSelected() {
   if (!selectedId) return;
   const loc = locate(selectedId);
@@ -252,16 +268,76 @@ addEventListener('message', (e: MessageEvent) => {
 
 // ── palette ──────────────────────────────────────────────────────────────────────────────────
 const paletteEl = $('#palette');
-const chipsEl = $('#chips');
 let dragging: { kind: 'new'; slug: string } | { kind: 'move'; id: string } | null = null;
 const shield = $('#drop-shield');
 
-function renderChips() {
-  chipsEl.replaceChildren(
-    ...CATEGORY_ORDER.filter((c) => schema.components.some((x) => x.category === c)).map((c) =>
-      h('button', { class: 'chip' + (c === category && !query ? ' is-active' : ''), type: 'button', role: 'tab', 'aria-selected': String(c === category && !query), onclick: () => { category = c; query = ''; ($('#search') as HTMLInputElement).value = ''; renderChips(); renderPalette(); } }, CATEGORY_LABELS[c]),
-    ),
+interface PickerOpt { value: string; label: string; count: number }
+interface PickerGroup { title?: string; opts: PickerOpt[] }
+function makePicker(host: HTMLElement, label: string, groups: PickerGroup[], value: string, onPick: (v: string) => void) {
+  const all = groups.flatMap((g) => g.opts);
+  const cur = all.find((o) => o.value === value) ?? all[0];
+  const uidp = host.id + '-list';
+  const wasOpen = host.classList.contains('is-open');
+  const panel = h('div', { class: 'picker__panel', id: uidp, role: 'listbox', 'aria-label': label, hidden: !wasOpen });
+  for (const g of groups) {
+    if (g.title) panel.append(h('div', { class: 'picker__group', role: 'presentation' }, g.title));
+    for (const o of g.opts) {
+      panel.append(h('button', { class: 'picker__opt', type: 'button', role: 'option', 'aria-selected': String(o.value === cur.value), 'data-value': o.value, onclick: () => { host.classList.remove('is-open'); onPick(o.value); } },
+        h('span', {}, o.label), h('small', {}, String(o.count))));
+    }
+  }
+  const btn = h('button', { class: 'picker__btn', type: 'button', 'aria-haspopup': 'listbox', 'aria-expanded': String(wasOpen), 'aria-controls': uidp,
+    onclick: () => { const open = !host.classList.contains('is-open'); closePickers(); if (open) { host.classList.add('is-open'); panel.hidden = false; btn.setAttribute('aria-expanded', 'true'); (panel.querySelector('[aria-selected="true"]') as HTMLElement | null)?.scrollIntoView({ block: 'nearest' }); } },
+  },
+    h('span', { class: 'picker__txt' }, h('span', { class: 'picker__lbl' }, label), h('span', { class: 'picker__val' }, cur.label)),
+    h('span', { class: 'picker__count' }, String(cur.count)),
+    h('span', { class: 'picker__chev', html: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>', 'aria-hidden': 'true' }),
   );
+  panel.addEventListener('keydown', (e) => {
+    const opts = [...panel.querySelectorAll<HTMLElement>('.picker__opt')];
+    const i = opts.indexOf(document.activeElement as HTMLElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); opts[Math.min(i + 1, opts.length - 1)]?.focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); opts[Math.max(i - 1, 0)]?.focus(); }
+  });
+  host.replaceChildren(btn, panel);
+}
+function closePickers() {
+  document.querySelectorAll<HTMLElement>('.picker.is-open').forEach((p) => {
+    p.classList.remove('is-open');
+    p.querySelector('.picker__panel')?.setAttribute('hidden', '');
+    p.querySelector('.picker__btn')?.setAttribute('aria-expanded', 'false');
+  });
+}
+document.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('.picker')) closePickers(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  const open = document.querySelector<HTMLElement>('.picker.is-open');
+  if (open) { closePickers(); (open.querySelector('.picker__btn') as HTMLElement).focus(); e.stopPropagation(); }
+}, true);
+
+function renderPickers() {
+  const countOf = (pred: (c: ComponentSchema) => boolean) => schema.components.filter(pred).length;
+  const present = new Set(schema.components.map((c) => c.category));
+  makePicker($('#picker-cat'), 'Category',
+    CATEGORY_GROUPS.map((g) => ({ title: g.title, opts: g.ids.filter((id) => present.has(id)).map((id) => ({ value: id, label: CATEGORY_LABELS[id] ?? id, count: countOf((c) => c.category === id) })) })).filter((g) => g.opts.length),
+    category,
+    (v) => { category = v; sub = ''; query = ''; cap = PAGE_SIZE; ($('#search') as HTMLInputElement).value = ''; renderPickers(); renderPalette(); });
+
+  const subHost = $('#picker-sub');
+  subHost.hidden = category !== 'sections';
+  if (category === 'sections') {
+    const keys = [...new Set(schema.components.filter((c) => c.category === 'sections').map((c) => c.sectionCategory ?? ''))].filter(Boolean);
+    const opt = (k: string): PickerOpt => ({ value: k, label: subLabel(k), count: countOf((c) => c.category === 'sections' && c.sectionCategory === k) });
+    makePicker(subHost, 'Section type',
+      [
+        { opts: [{ value: '', label: 'All sections', count: countOf((c) => c.category === 'sections') }] },
+        { title: 'Page blocks', opts: GENERIC_SECTIONS.filter((k) => keys.includes(k)).map(opt) },
+        { title: 'Industry kits', opts: keys.filter((k) => !GENERIC_SECTIONS.includes(k)).sort((a, b) => subLabel(a).localeCompare(subLabel(b))).map(opt) },
+      ],
+      sub,
+      (v) => { sub = v; query = ''; cap = PAGE_SIZE; ($('#search') as HTMLInputElement).value = ''; renderPickers(); renderPalette(); });
+  }
+  $('#pickers').classList.toggle('is-muted', Boolean(query.trim()));
 }
 function paletteItem(c: ComponentSchema): HTMLElement {
   return h('div', {
@@ -281,19 +357,18 @@ function renderPalette() {
   if (q) {
     const words = q.split(/\s+/);
     list = list.filter((c) => { const hay = `${c.name} ${c.slug} ${c.tags.join(' ')} ${c.description}`.toLowerCase(); return words.every((w) => hay.includes(w)); });
-  } else list = list.filter((c) => c.category === category);
+  } else list = list.filter((c) => c.category === category && (!sub || c.sectionCategory === sub));
 
-  const CAP = 150;
-  const shown = list.slice(0, CAP);
+  const shown = list.slice(0, cap);
   const out: HTMLElement[] = [];
   if (!shown.length) out.push(h('div', { class: 'empty-note' }, 'No components match.'));
   let group = '';
   for (const c of shown) {
-    const g = q ? CATEGORY_LABELS[c.category] ?? c.category : c.sectionCategory ? c.sectionCategory.replace(/-/g, ' ') : '';
+    const g = q ? CATEGORY_LABELS[c.category] ?? c.category : c.sectionCategory && !sub ? subLabel(c.sectionCategory) : '';
     if (g !== group) { group = g; if (g) out.push(h('div', { class: 'group-title' }, g)); }
     out.push(paletteItem(c));
   }
-  if (list.length > CAP) out.push(h('div', { class: 'empty-note' }, `Showing ${CAP} of ${list.length}. Refine your search.`));
+  if (list.length > cap) out.push(h('button', { class: 'btn btn--sm more-btn', type: 'button', onclick: () => { cap += PAGE_SIZE; renderPalette(); } }, `Show more (${list.length - cap} left)`));
   paletteEl.replaceChildren(...out);
 }
 function endDrag() {
@@ -371,6 +446,12 @@ function layerRow(node: BuilderNode): HTMLElement {
     h('span', { class: 'grip', html: ICON.grip, 'aria-hidden': 'true' }),
     h('span', { class: 'row__name' }, def?.name ?? node.slug),
     node.children?.length ? h('span', { class: 'row__slug' }, String(node.children.length)) : null,
+    h('button', {
+      class: 'row__del', type: 'button', title: `Delete ${def?.name ?? node.slug}`, 'aria-label': `Delete ${def?.name ?? node.slug}`, draggable: 'false',
+      onclick: (e: Event) => { e.stopPropagation(); removeNode(node.id); },
+      onkeydown: (e: Event) => e.stopPropagation(),
+      html: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    }),
   );
   return row;
 }
@@ -463,7 +544,7 @@ function renderProps() {
   if (!loc) {
     propsEl.replaceChildren(
       h('div', { class: 'empty-note' }, nodesEmpty() ? 'Your page is empty.' : 'Select a component on the canvas or in Layers to edit it.'),
-      ...(nodesEmpty() ? [h('button', { class: 'btn btn--primary', type: 'button', style: 'margin:0 auto;display:flex', onclick: openPresets }, 'Start from a recipe')] : []),
+      ...(nodesEmpty() ? [h('a', { class: 'btn btn--primary', href: '/examples', style: 'margin:0 auto;display:flex;width:max-content' }, 'Browse examples')] : []),
     );
     return;
   }
@@ -577,27 +658,26 @@ function themeDialog() {
 }
 $('#theme-btn').addEventListener('click', themeDialog);
 
-// ── recipes (starting points) ────────────────────────────────────────────────────────────────
-const RECIPES: { name: string; desc: string; match: string[] }[] = [
-  { name: 'Landing page', desc: 'Hero, features, pricing, FAQ and a closing call to action.', match: ['hero', 'feature', 'pricing', 'faq', 'cta'] },
-  { name: 'Product launch', desc: 'Hero, logo cloud, features, testimonials and CTA.', match: ['hero', 'logo', 'feature', 'testimonial', 'cta'] },
-  { name: 'Portfolio', desc: 'Hero, projects grid, about, testimonials and contact.', match: ['hero', 'project', 'about', 'testimonial', 'contact'] },
-];
-function pickBySection(word: string, used: Set<string>): ComponentSchema | undefined {
-  return schema.components.find((c) => c.category === 'sections' && !used.has(c.slug) && (c.sectionCategory ?? '').includes(word)) ??
-    schema.components.find((c) => c.category === 'sections' && !used.has(c.slug) && `${c.slug} ${c.tags.join(' ')}`.includes(word));
-}
-function openPresets() {
-  openDialog('Start from a recipe', [
-    h('div', { class: 'presets' }, ...RECIPES.map((r) => h('button', { class: 'preset', type: 'button', onclick: () => {
-      const used = new Set<string>();
-      const nodes = r.match.map((w) => pickBySection(w, used)).filter((c): c is ComponentSchema => Boolean(c)).map((c) => { used.add(c.slug); return newNode(c.slug); });
-      if (!nodes.length) { toast('No matching sections found', true); return; }
-      mutate(() => { page().nodes.push(...nodes); });
-      dialog.close();
-      select(nodes[0].id);
-    } }, h('strong', {}, r.name), h('span', {}, r.desc)))),
-  ]);
+// ── examples (starting points) ───────────────────────────────────────────────────────────────
+/** `/?example=<id>` loads a ready-made page from /examples (`blank` starts from an empty project). */
+async function loadExampleFromUrl() {
+  const id = new URLSearchParams(location.search).get('example');
+  if (!id) return;
+  history.replaceState(null, '', location.pathname);
+  const hasWork = doc.pages.some((p) => p.nodes.length > 0);
+  if (hasWork && !confirm('Replace your current project with this example? You can undo this with Ctrl+Z.')) return;
+  let next: BuilderDoc | null = emptyDoc();
+  if (id !== 'blank') {
+    try {
+      const list: { id: string; doc: unknown }[] = await (await fetch('/api/examples')).json();
+      next = normalizeDoc(list.find((e) => e.id === id)?.doc);
+    } catch { next = null; }
+    if (!next) { toast('Could not load that example', true); return; }
+  }
+  const loaded = next;
+  mutate(() => { doc = loaded; pageId = doc.pages[0].id; selectedId = null; }, { delay: 0 });
+  ($('#doc-name') as HTMLInputElement).value = doc.name;
+  toast(id === 'blank' ? 'Started a blank project' : `Loaded “${doc.name}” — edit anything, then Export.`);
 }
 
 // ── devices, tabs, search ────────────────────────────────────────────────────────────────────
@@ -617,7 +697,7 @@ function showTab(which: 'props' | 'layers') {
 $('#tab-props').addEventListener('click', () => showTab('props'));
 $('#tab-layers').addEventListener('click', () => showTab('layers'));
 let searchTimer = 0;
-$('#search').addEventListener('input', (e) => { clearTimeout(searchTimer); const v = (e.target as HTMLInputElement).value; searchTimer = window.setTimeout(() => { query = v; renderChips(); renderPalette(); }, 120); });
+$('#search').addEventListener('input', (e) => { clearTimeout(searchTimer); const v = (e.target as HTMLInputElement).value; searchTimer = window.setTimeout(() => { query = v; cap = PAGE_SIZE; renderPickers(); renderPalette(); }, 120); });
 
 // ── save / open / export ─────────────────────────────────────────────────────────────────────
 function download(blob: Blob, name: string) {
@@ -685,7 +765,7 @@ async function boot() {
     const restored = stored && normalizeDoc(stored.doc);
     if (restored) { doc = restored; pageId = doc.pages.some((p) => p.id === stored.pageId) ? stored.pageId : doc.pages[0].id; }
   } catch { /* corrupt storage: start fresh */ }
-  renderChips();
+  renderPickers();
   renderPalette();
   renderPages();
   renderLayers();
@@ -693,5 +773,6 @@ async function boot() {
   $('#undo').setAttribute('disabled', '');
   $('#redo').setAttribute('disabled', '');
   renderNow();
+  await loadExampleFromUrl();
 }
 boot();
