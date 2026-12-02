@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-02
+
+### Changed
+- **Template readability and touch targets:** minimum text size raised to 12px across the templates, and small buttons, cards and footer links enlarged for touch.
+- README: documents all 29 templates with their import paths (it still said 5).
+
+### Fixed
+- Horizontal overflow on mobile in the University programs tabs, the editorial newsletter section, the restaurant tasting menu and the dental before/after grid.
+
 ## [0.9.0] - 2026-12-01
 
 ### Added

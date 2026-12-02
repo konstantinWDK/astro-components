@@ -24,7 +24,7 @@
 ## ✨ Features
 
 - 🤖 **Official MCP Server & AI development** — connect Cursor, Claude, Codex, Lovable, or any MCP client (`https://mcp.astrocomponents.dev/sse` or `npx astro-component-kit mcp install <client>`)
-- 🛍️ **Multi-page production templates** — 5 complete templates (E-commerce Store, Editorial Boutique, SaaS Hotel, Marketing Agency, Developer Portfolio) with state management, cart persistence, 3D sections and live previews
+- 🛍️ **Multi-page production templates** — 29 complete templates (stores, SaaS apps, agencies, clinics, gyms, fintech, law, hospitality, events, education and more) with state management, cart persistence, 3D sections, hero images and live previews
 - 🎨 **Dark & Light theme** — dark mode first with official `[data-theme="light"]` support, adaptive tokens, and glassmorphism
 - ⚡ **Full-page sections** — 41+ production-ready landing sections (Heroes, Bento Grids, Pricing Matrices, Testimonials, CTAs, FAQs, Teams, Footers)
 - 📈 **Zero-dependency SVG charts** — 41 pure-SVG data visualization components rendered at build time with keyboard tooltips and data table fallbacks
@@ -177,7 +177,7 @@ Add this endpoint to your editor's MCP settings (`claude_desktop_config.json`, C
 | `get_component` | Detailed component metadata, TypeScript `Props`, import statements, and usage code |
 | `get_component_code` | Raw `.astro` source code ready to inject into your project |
 | `list_categories` | Overview of all 13 component categories with item counts |
-| `list_templates` | Overview of the multi-page production templates (Nova Store, Forma Studio, The Lobby, Volta, Keycap, Kapow, Pulso, NULL/SECTOR) |
+| `list_templates` | Overview of the multi-page production templates (all 29, from Nova Store and Forma Studio to Veritas University) |
 | `get_template` | Complete template architecture, pages, store configuration, and routing guide |
 | `get_design_tokens` | CSS tokens, color variables, spacing scale, and dark/light theme setup |
 | `get_library_info` | High-level overview, active version, total counts, and quickstart guide |
@@ -186,7 +186,7 @@ Add this endpoint to your editor's MCP settings (`claude_desktop_config.json`, C
 
 ## 📚 Component & Section Library
 
-**700+ components & full-page sections** across 13 categories plus 5 complete templates:
+**700+ components & full-page sections** across 13 categories plus 29 complete templates:
 
 | Category | Components | Description |
 |----------|:----------:|-------------|
@@ -327,6 +327,42 @@ import { CyberHomePage } from 'astro-component-kit/templates/cyberpunk';
 - **Pages included:** `CyberHomePage`, `CyberProtocolPage`, `CyberPricingPage`, `CyberManifestoPage`, `CyberLogsPage`, `CyberTerminalPage` and `CyberLayout`.
 - **Sections:** 13 `Cyber*` sections in Sections → Cyberpunk & Brutalist.
 - **Import path:** `astro-component-kit/templates/cyberpunk`
+
+### All templates
+
+Every template has live previews at [astrocomponents.dev/templates](https://astrocomponents.dev/templates/) and its own import path.
+
+| Template | Pages | Import path |
+|----------|:-----:|-------------|
+| E-commerce Store | 4 | `astro-component-kit/templates/ecommerce` |
+| E-commerce 2 · Editorial | 5 | `astro-component-kit/templates/ecommerce-editorial` |
+| SaaS · Hotel management | 8 | `astro-component-kit/templates/saas-hotel` |
+| Marketing Agency | 8 | `astro-component-kit/templates/agency` |
+| Developer Portfolio | 6 | `astro-component-kit/templates/portfolio` |
+| Toy Store · Action figures | 6 | `astro-component-kit/templates/toy-store` |
+| SaaS · Medical consultations | 11 | `astro-component-kit/templates/saas-clinic` |
+| Cyberpunk · Futuristic brutalist | 6 | `astro-component-kit/templates/cyberpunk` |
+| Dental Clinic & Practice OS | 11 | `astro-component-kit/templates/dental` |
+| Muvr · Logistics, Removals & Van Fleet | 11 | `astro-component-kit/templates/moving` |
+| BiteFlow · Food Delivery & Kitchen OS | 11 | `astro-component-kit/templates/food-delivery` |
+| Strukto · Construction, Developments & Site OS | 11 | `astro-component-kit/templates/construction` |
+| Nido · Real Estate Agency & CRM | 9 | `astro-component-kit/templates/real-estate` |
+| Forja · Gym & Member Area | 9 | `astro-component-kit/templates/gym` |
+| Lumen · Online Academy & Studio | 9 | `astro-component-kit/templates/academy` |
+| Sonora · Music Festival & Tickets | 6 | `astro-component-kit/templates/festival` |
+| Cobre · Neobank & Account Area | 9 | `astro-component-kit/templates/fintech` |
+| Fuero · Law Firm & Client Portal | 9 | `astro-component-kit/templates/law-firm` |
+| Solera · Winery & Wine Club | 9 | `astro-component-kit/templates/winery` |
+| Umbra · Niche Perfumery | 8 | `astro-component-kit/templates/perfumery` |
+| Lumbre · Fire-cooking Restaurant | 8 | `astro-component-kit/templates/restaurant` |
+| Cota · Architecture Studio | 8 | `astro-component-kit/templates/architecture` |
+| Telón · Theatre Tickets | 8 | `astro-component-kit/templates/theater` |
+| Corcho · Fishing Shop | 9 | `astro-component-kit/templates/fishing` |
+| Barro · Motocross Shop | 9 | `astro-component-kit/templates/motocross` |
+| Nexo · AI Agents Workspace | 6 | `astro-component-kit/templates/ai-agents` |
+| Biela · Custom Bicycle Workshop | 6 | `astro-component-kit/templates/bike-workshop` |
+| Pulse Tech Summit | 5 | `astro-component-kit/templates/tech-event` |
+| Veritas University & Higher Education | 5 | `astro-component-kit/templates/university` |
 
 ---
 
