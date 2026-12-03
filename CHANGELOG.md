@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-03
+
+### Added
+- **22 new primitives**, each with several live examples on its docs page:
+  - Buttons: `ButtonGroup`, `ToggleButton`, `ThemeToggle`.
+  - Forms: `InputGroup`, `FormField`, `SwatchGroup`.
+  - Overlays: `AlertDialog`, `HoverCard`, `DropdownMenu`.
+  - Feedback: `AnnouncementBanner`, `AttachmentList`.
+  - Data: `Avatar`, `ListItem`, `PriceTag`, `Collapsible`, `VideoPlayer`.
+  - Navigation: `TableOfContents`.
+  - Layout: `AspectRatio`, `Separator`, `ResizablePanels`, `Marquee`.
+  - Typography: `CodeSnippet`.
+- **4 new sections:** `LinkInBioSection`, `DocsArticleSection`, `ContentSplitSection`, `ServicesCardsSection`.
+- **New template, Tessera UI · Component Library Site** (`astro-component-kit/templates/component-library`). Five pages:
+  - a landing page whose hero is built from real components;
+  - a catalogue with ⌘K search;
+  - a component docs page with a props table and scroll-spy index;
+  - pricing with a monthly/yearly switch;
+  - a filterable changelog.
+- MCP: notes on the new primitives and their events, the `component-library` template slug, and new import examples.
+
+### Changed
+- Active and selected states no longer use a one-sided accent bar. Navigation, the TOCs in the docs, blog and install pages, vertical tabs, quotes, toasts, schedule cards and callouts now use a tinted background or a full thin border (about 60 components).
+- Docs: live previews paint above the following sections, so menus and hover cards are no longer hidden.
+
+### Fixed
+- `FormField` showed a stray `0` and blocked typing when `maxlength` was 0.
+
 ## [0.9.1] - 2026-12-02
 
 ### Changed

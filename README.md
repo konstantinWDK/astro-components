@@ -24,7 +24,7 @@
 ## ✨ Features
 
 - 🤖 **Official MCP Server & AI development** — connect Cursor, Claude, Codex, Lovable, or any MCP client (`https://mcp.astrocomponents.dev/sse` or `npx astro-component-kit mcp install <client>`)
-- 🛍️ **Multi-page production templates** — 29 complete templates (stores, SaaS apps, agencies, clinics, gyms, fintech, law, hospitality, events, education and more) with state management, cart persistence, 3D sections, hero images and live previews
+- 🛍️ **Multi-page production templates** — 30 complete templates (stores, SaaS apps, agencies, clinics, gyms, fintech, law, hospitality, events, education and more) with state management, cart persistence, 3D sections, hero images and live previews
 - 🎨 **Dark & Light theme** — dark mode first with official `[data-theme="light"]` support, adaptive tokens, and glassmorphism
 - ⚡ **Full-page sections** — 41+ production-ready landing sections (Heroes, Bento Grids, Pricing Matrices, Testimonials, CTAs, FAQs, Teams, Footers)
 - 📈 **Zero-dependency SVG charts** — 41 pure-SVG data visualization components rendered at build time with keyboard tooltips and data table fallbacks
@@ -186,7 +186,7 @@ Add this endpoint to your editor's MCP settings (`claude_desktop_config.json`, C
 
 ## 📚 Component & Section Library
 
-**700+ components & full-page sections** across 13 categories plus 29 complete templates:
+**700+ components & full-page sections** across 13 categories plus 30 complete templates:
 
 | Category | Components | Description |
 |----------|:----------:|-------------|
@@ -363,6 +363,7 @@ Every template has live previews at [astrocomponents.dev/templates](https://astr
 | Biela · Custom Bicycle Workshop | 6 | `astro-component-kit/templates/bike-workshop` |
 | Pulse Tech Summit | 5 | `astro-component-kit/templates/tech-event` |
 | Veritas University & Higher Education | 5 | `astro-component-kit/templates/university` |
+| Tessera UI · Component Library Site | 5 | `astro-component-kit/templates/component-library` |
 
 ---
 
