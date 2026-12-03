@@ -1,0 +1,195 @@
+---
+/**
+ * FireworksButton — Button that bursts into a ring of coloured sparks when clicked.
+ * A tiny script spawns the sparks; their motion is pure CSS driven by custom properties.
+ *
+ * The click event is untouched, so it works with forms, links and your own listeners.
+ * Renders an `<a>` when `href` is set, otherwise a `<button>`.
+ *
+ * Accessibility: sparks live in an `aria-hidden` layer with `pointer-events: none`;
+ * `prefers-reduced-motion` skips the burst entirely; 2px focus ring.
+ *
+ * @param {string} href - If set, renders an <a> instead of a <button>.
+ * @param {'button'|'submit'|'reset'} type - Native button type. Default 'button'.
+ * @param {'primary'|'secondary'|'ghost'} variant - Visual style. Default 'primary'.
+ * @param {'sm'|'md'|'lg'} size - Size. Default 'md'.
+ * @param {number} sparks - Number of sparks per burst (6–40). Default 18.
+ * @param {boolean} disabled - Disables the button. Default false.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends Omit<HTMLAttributes<'button'>, 'type' | 'class'> {
+  class?: string;
+  target?: HTMLAttributes<'a'>['target'];
+  rel?: string;
+  href?: string;
+  type?: 'button' | 'submit' | 'reset';
+  variant?: 'primary' | 'secondary' | 'ghost';
+  size?: 'sm' | 'md' | 'lg';
+  sparks?: number;
+  disabled?: boolean;
+}
+
+const {
+  href,
+  type = 'button',
+  variant = 'primary',
+  size = 'md',
+  sparks = 18,
+  disabled = false,
+  class: classAttr,
+  target,
+  rel,
+  ...rest
+} = Astro.props;
+
+const Tag = href ? 'a' : 'button';
+const count = Math.max(6, Math.min(40, Math.round(sparks)));
+---
+
+<Tag
+  {...rest}
+  href={disabled ? undefined : href}
+  type={href ? undefined : type}
+  disabled={!href && disabled ? true : undefined}
+  aria-disabled={disabled ? 'true' : undefined}
+  target={href ? target : undefined}
+  rel={href ? rel : undefined}
+  data-fireworks
+  data-sparks={count}
+  class:list={['fw-btn', `fw-btn--${variant}`, `fw-btn--${size}`, classAttr]}
+>
+  <span class="fw-btn__burst" aria-hidden="true"></span>
+  <span class="fw-btn__label"><slot /></span>
+</Tag>
+
+<style>
+  .fw-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border: 1px solid transparent;
+    border-radius: var(--r-lg, 12px);
+    font-family: var(--font-sans, inherit);
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    transition: transform 0.2s ease, box-shadow 0.3s ease, background 0.2s ease;
+  }
+
+  .fw-btn--primary {
+    background: var(--c-primary);
+    color: var(--c-on-primary);
+  }
+
+  .fw-btn--secondary {
+    background: var(--c-bg-2);
+    color: var(--c-text-1);
+    border-color: var(--c-border);
+  }
+
+  .fw-btn--ghost {
+    background: transparent;
+    color: var(--c-primary-light);
+    border-color: color-mix(in srgb, var(--c-primary-light) 45%, transparent);
+  }
+
+  .fw-btn--sm { min-height: 36px; padding: 0 1.1rem; font-size: 0.85rem; }
+  .fw-btn--md { min-height: 46px; padding: 0 1.6rem; font-size: 1rem; }
+  .fw-btn--lg { min-height: 56px; padding: 0 2.2rem; font-size: 1.12rem; }
+
+  .fw-btn:hover:not(:disabled, [aria-disabled='true']) {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 22px color-mix(in srgb, var(--c-primary-light) 28%, transparent);
+  }
+
+  .fw-btn:active:not(:disabled, [aria-disabled='true']) {
+    transform: scale(0.97);
+  }
+
+  .fw-btn:focus-visible {
+    outline: 2px solid var(--c-primary-light);
+    outline-offset: 3px;
+  }
+
+  .fw-btn:disabled,
+  .fw-btn[aria-disabled='true'] {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .fw-btn__label {
+    position: relative;
+    z-index: 1;
+  }
+
+  .fw-btn__burst {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  /* Sparks are created at runtime, so they need :global(). */
+  .fw-btn__burst :global(.fw-btn__spark) {
+    position: absolute;
+    left: var(--fx, 50%);
+    top: var(--fy, 50%);
+    width: var(--sz, 6px);
+    height: var(--sz, 6px);
+    margin: calc(var(--sz, 6px) / -2) 0 0 calc(var(--sz, 6px) / -2);
+    border-radius: 50%;
+    background: var(--spark-color);
+    animation: fw-spark 0.75s cubic-bezier(0.1, 0.7, 0.3, 1) forwards;
+  }
+
+  .fw-btn__burst :global(.fw-btn__spark--1) { --spark-color: var(--c-primary-light); }
+  .fw-btn__burst :global(.fw-btn__spark--2) { --spark-color: var(--c-accent); }
+  .fw-btn__burst :global(.fw-btn__spark--3) { --spark-color: var(--c-success); }
+  .fw-btn__burst :global(.fw-btn__spark--4) { --spark-color: var(--c-danger); }
+
+  @keyframes fw-spark {
+    0% { transform: translate(0, 0) scale(1); opacity: 1; }
+    100% { transform: translate(var(--dx), var(--dy)) scale(0.2); opacity: 0; }
+  }
+</style>
+
+<script>
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  document.querySelectorAll<HTMLElement>('[data-fireworks]').forEach((btn) => {
+    if (btn.dataset.fireworksReady) return;
+    btn.dataset.fireworksReady = 'true';
+
+    const burst = btn.querySelector<HTMLElement>('.fw-btn__burst');
+    const total = Number(btn.dataset.sparks) || 18;
+
+    btn.addEventListener('click', (e) => {
+      if (reduce || !burst || btn.getAttribute('aria-disabled') === 'true') return;
+
+      const rect = btn.getBoundingClientRect();
+      // Keyboard clicks have no coordinates: burst from the centre.
+      const x = e.detail === 0 ? rect.width / 2 : e.clientX - rect.left;
+      const y = e.detail === 0 ? rect.height / 2 : e.clientY - rect.top;
+
+      for (let i = 0; i < total; i++) {
+        const angle = (i / total) * Math.PI * 2 + Math.random() * 0.4;
+        const dist = 36 + Math.random() * 44;
+        const spark = document.createElement('span');
+        spark.className = `fw-btn__spark fw-btn__spark--${(i % 4) + 1}`;
+        spark.style.setProperty('--fx', `${x}px`);
+        spark.style.setProperty('--fy', `${y}px`);
+        spark.style.setProperty('--dx', `${(Math.cos(angle) * dist).toFixed(1)}px`);
+        spark.style.setProperty('--dy', `${(Math.sin(angle) * dist).toFixed(1)}px`);
+        spark.style.setProperty('--sz', `${(4 + Math.random() * 4).toFixed(1)}px`);
+        spark.addEventListener('animationend', () => spark.remove(), { once: true });
+        burst.appendChild(spark);
+      }
+    });
+  });
+</script>

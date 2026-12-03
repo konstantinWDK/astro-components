@@ -307,4 +307,46 @@ import { ThemeToggle } from 'astro-component-kit';
 <ThemeToggle />
 <ThemeToggle variant="segmented" />`,
   },
+  {
+    slug: 'jelly-button',
+    name: 'Jelly Button',
+    description: 'Squishy glossy button that squashes on press and wobbles back with an elastic overshoot. Pure CSS.',
+    category: 'buttons',
+    tags: ["button","jelly","squishy","css"],
+    featured: true,
+    code: source('buttons/JellyButton.astro'),
+    usage: `---
+import { JellyButton } from 'astro-component-kit/buttons';
+---
+
+<JellyButton variant="primary">Press me</JellyButton>`,
+  },
+  {
+    slug: 'fireworks-button',
+    name: 'Fireworks Button',
+    description: 'Button that bursts into a ring of coloured sparks on click.',
+    category: 'buttons',
+    tags: ["button","particles","celebrate","click"],
+    featured: true,
+    code: source('buttons/FireworksButton.astro'),
+    usage: `---
+import { FireworksButton } from 'astro-component-kit/buttons';
+---
+
+<FireworksButton sparks={18}>Celebrate</FireworksButton>`,
+  },
+  {
+    slug: 'hold-to-confirm-button',
+    name: 'Hold To Confirm Button',
+    description: 'Destructive-action guard: press and hold (pointer, Space or Enter) until the fill completes, then emits a confirm event.',
+    category: 'buttons',
+    tags: ["button","confirm","hold","danger"],
+    featured: true,
+    code: source('buttons/HoldToConfirmButton.astro'),
+    usage: `---
+import { HoldToConfirmButton } from 'astro-component-kit/buttons';
+---
+
+<HoldToConfirmButton holdMs={1200} doneLabel="Deleted">Hold to delete</HoldToConfirmButton>`,
+  },
 ];

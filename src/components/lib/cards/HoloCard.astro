@@ -1,0 +1,234 @@
+---
+/**
+ * HoloCard — Collectible-style card with a holographic foil that shifts colour and glare as
+ * the pointer moves, with a subtle 3D tilt. A tiny script only updates CSS variables.
+ *
+ * The foil uses the theme's status/brand tokens as its spectrum, so it follows your palette.
+ * Renders an `<a>` when `href` is set, otherwise a `<div>`.
+ *
+ * Accessibility: foil and glare are decorative pseudo-elements; text sits above them at
+ * full contrast; focus ring is a 2px outline; `prefers-reduced-motion` disables the tilt and
+ * the pointer tracking (the foil stays static).
+ *
+ * @param {string} title - Card heading. Default 'Holo card'.
+ * @param {string} subtitle - Supporting line under the heading.
+ * @param {string} label - Small uppercase label shown above the heading (e.g. a rarity).
+ * @param {string} href - Makes the whole card a link.
+ * @param {'neutral'|'primary'|'accent'} variant - Dominant foil colour.
+ * @param {'sm'|'md'|'lg'} size - Internal padding.
+ * @param {2|3|4|5|6} headingLevel - Heading element level. Default 3.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  title?: string;
+  subtitle?: string;
+  label?: string;
+  href?: string;
+  variant?: 'neutral' | 'primary' | 'accent';
+  size?: 'sm' | 'md' | 'lg';
+  headingLevel?: 2 | 3 | 4 | 5 | 6;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'div'>, keyof OwnProps | 'class'> & {
+  class?: string;
+};
+
+const {
+  title = 'Holo card',
+  subtitle = 'Tilt it. The foil follows the light.',
+  label = 'Rare',
+  href,
+  variant = 'neutral',
+  size = 'md',
+  headingLevel = 3,
+  class: classAttr,
+  ...rest
+} = Astro.props;
+
+const Tag = (href ? 'a' : 'div') as 'a';
+const Heading = `h${headingLevel}` as 'h3';
+---
+
+<Tag
+  {...rest}
+  href={href}
+  data-holo-card
+  class:list={['holo', `holo--${variant}`, `holo--${size}`, classAttr]}
+>
+  <span class="holo__foil" aria-hidden="true"></span>
+  <span class="holo__glare" aria-hidden="true"></span>
+
+  <div class="holo__content">
+    {label && <p class="holo__label">{label}</p>}
+    {title && (
+      <div class="holo__header">
+        <Heading class="holo__title">{title}</Heading>
+        {subtitle && <p class="holo__subtitle">{subtitle}</p>}
+      </div>
+    )}
+    <slot />
+  </div>
+</Tag>
+
+<style>
+  .holo {
+    --holo-mx: 50%;
+    --holo-my: 40%;
+    --holo-rx: 0deg;
+    --holo-ry: 0deg;
+    --holo-o: 0;
+    --holo-c1: var(--c-danger);
+    --holo-c2: var(--c-warning);
+    --holo-c3: var(--c-success);
+    --holo-c4: var(--c-primary-light);
+    --holo-c5: var(--c-accent);
+    position: relative;
+    display: block;
+    max-width: 320px;
+    min-height: 200px;
+    box-sizing: border-box;
+    overflow: hidden;
+    isolation: isolate;
+    color: inherit;
+    text-decoration: none;
+    border-radius: var(--r-xl, 20px);
+    border: 1px solid var(--c-border);
+    background: linear-gradient(150deg, var(--c-bg-2), var(--c-bg-1));
+    transform: perspective(900px) rotateX(var(--holo-rx)) rotateY(var(--holo-ry));
+    transition: transform 0.18s ease-out, box-shadow 0.3s ease;
+    box-shadow: 0 16px 36px color-mix(in srgb, var(--c-bg) 60%, transparent);
+    will-change: transform;
+  }
+
+  .holo--primary { --holo-c1: var(--c-primary); --holo-c3: var(--c-primary-light); --holo-c5: var(--c-warning); }
+  .holo--accent { --holo-c1: var(--c-accent); --holo-c2: var(--c-success); --holo-c4: var(--c-accent); }
+
+  .holo--sm { padding: var(--sp-4, 1rem); }
+  .holo--md { padding: var(--sp-6, 1.5rem); }
+  .holo--lg { padding: var(--sp-8, 2rem); }
+
+  .holo:hover {
+    box-shadow:
+      0 24px 50px color-mix(in srgb, var(--c-bg) 70%, transparent),
+      0 0 28px color-mix(in srgb, var(--c-primary-light) 22%, transparent);
+  }
+
+  .holo:focus-visible {
+    outline: 2px solid var(--c-primary-light);
+    outline-offset: 3px;
+  }
+
+  /* Rainbow foil: slides with the pointer. */
+  .holo__foil {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background:
+      repeating-linear-gradient(
+        115deg,
+        var(--holo-c1) 0%,
+        var(--holo-c2) 8%,
+        var(--holo-c3) 16%,
+        var(--holo-c4) 24%,
+        var(--holo-c5) 32%,
+        var(--holo-c1) 40%
+      );
+    background-size: 220% 220%;
+    background-position: var(--holo-mx) var(--holo-my);
+    mix-blend-mode: overlay;
+    opacity: calc(0.28 + var(--holo-o) * 0.32);
+    transition: opacity 0.3s ease;
+  }
+
+  /* Glare: a bright spot under the pointer. */
+  .holo__glare {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: radial-gradient(circle at var(--holo-mx) var(--holo-my), color-mix(in srgb, var(--c-text-1) 38%, transparent), transparent 55%);
+    mix-blend-mode: soft-light;
+    opacity: var(--holo-o);
+    transition: opacity 0.3s ease;
+  }
+
+  .holo__content {
+    position: relative;
+    z-index: 1;
+  }
+
+  .holo__label {
+    display: inline-block;
+    margin: 0 0 var(--sp-3, 0.75rem);
+    padding: 0.2rem 0.65rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--c-text-1);
+    border: 1px solid color-mix(in srgb, var(--c-text-1) 35%, transparent);
+    border-radius: var(--r-full, 999px);
+    background: color-mix(in srgb, var(--c-bg) 45%, transparent);
+  }
+
+  .holo__header {
+    margin-bottom: var(--sp-3, 0.75rem);
+  }
+
+  .holo__title {
+    margin: 0 0 0.25rem;
+    font-size: 1.3rem;
+    font-weight: 800;
+    color: var(--c-text-1);
+    text-shadow: 0 1px 10px color-mix(in srgb, var(--c-bg) 70%, transparent);
+  }
+
+  .holo__subtitle {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: var(--c-text-1);
+    opacity: 0.85;
+    text-shadow: 0 1px 10px color-mix(in srgb, var(--c-bg) 70%, transparent);
+  }
+
+  @media (hover: none) {
+    .holo { --holo-o: 0.4; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .holo {
+      transform: none;
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const MAX_TILT = 12; // degrees
+
+  document.querySelectorAll<HTMLElement>('[data-holo-card]').forEach((card) => {
+    if (reduce || card.dataset.holoReady) return;
+    card.dataset.holoReady = 'true';
+
+    card.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
+      const rect = card.getBoundingClientRect();
+      const px = (e.clientX - rect.left) / rect.width;
+      const py = (e.clientY - rect.top) / rect.height;
+      card.style.setProperty('--holo-mx', `${(px * 100).toFixed(1)}%`);
+      card.style.setProperty('--holo-my', `${(py * 100).toFixed(1)}%`);
+      card.style.setProperty('--holo-ry', `${((px - 0.5) * MAX_TILT * 2).toFixed(2)}deg`);
+      card.style.setProperty('--holo-rx', `${((0.5 - py) * MAX_TILT * 2).toFixed(2)}deg`);
+      card.style.setProperty('--holo-o', '1');
+    });
+
+    card.addEventListener('pointerleave', () => {
+      ['--holo-mx', '--holo-my', '--holo-rx', '--holo-ry', '--holo-o'].forEach((v) => card.style.removeProperty(v));
+    });
+  });
+</script>

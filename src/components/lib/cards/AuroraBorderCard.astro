@@ -1,0 +1,155 @@
+---
+/**
+ * AuroraBorderCard — Card with a slowly rotating aurora gradient running around its border,
+ * plus a soft blurred glow underneath. Pure CSS (uses `@property` for the angle animation;
+ * browsers without it show a static gradient border).
+ *
+ * Accessibility: the border and glow are decorative pseudo-elements (no extra DOM);
+ * `prefers-reduced-motion` stops the rotation. The border is a full ring, not a side accent.
+ *
+ * @param {string} title - Card heading. Default 'Aurora border'.
+ * @param {string} subtitle - Supporting line under the heading.
+ * @param {'neutral'|'primary'|'accent'} variant - Colour set of the aurora.
+ * @param {'sm'|'md'|'lg'} size - Internal padding.
+ * @param {number} duration - Seconds per full rotation. Default 6.
+ * @param {2|3|4|5|6} headingLevel - Heading element level. Default 3.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  title?: string;
+  subtitle?: string;
+  variant?: 'neutral' | 'primary' | 'accent';
+  size?: 'sm' | 'md' | 'lg';
+  duration?: number;
+  headingLevel?: 2 | 3 | 4 | 5 | 6;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'div'>, keyof OwnProps | 'class'> & {
+  class?: string;
+};
+
+const {
+  title = 'Aurora border',
+  subtitle = 'A living gradient ring with a soft glow beneath the card.',
+  variant = 'neutral',
+  size = 'md',
+  duration = 6,
+  headingLevel = 3,
+  class: classAttr,
+  ...rest
+} = Astro.props;
+
+const Heading = `h${headingLevel}` as 'h3';
+---
+
+<div
+  {...rest}
+  class:list={['aurora-card', `aurora-card--${variant}`, `aurora-card--${size}`, classAttr]}
+  style={`--aurora-speed:${Math.max(1, duration)}s`}
+>
+  <div class="aurora-card__body">
+    {title && (
+      <div class="aurora-card__header">
+        <Heading class="aurora-card__title">{title}</Heading>
+        {subtitle && <p class="aurora-card__subtitle">{subtitle}</p>}
+      </div>
+    )}
+    <slot />
+  </div>
+</div>
+
+<style>
+  @property --aurora-angle {
+    syntax: '<angle>';
+    inherits: false;
+    initial-value: 0deg;
+  }
+
+  .aurora-card {
+    --aurora-c1: var(--c-primary-light);
+    --aurora-c2: var(--c-accent);
+    --aurora-c3: var(--c-success);
+    --aurora-gradient: conic-gradient(
+      from var(--aurora-angle),
+      transparent 0%,
+      var(--aurora-c1) 18%,
+      var(--aurora-c2) 36%,
+      var(--aurora-c3) 54%,
+      transparent 72%
+    );
+    position: relative;
+    max-width: 380px;
+    box-sizing: border-box;
+    isolation: isolate;
+    padding: 1.5px;
+    border-radius: var(--r-xl, 20px);
+    animation: aurora-card-spin var(--aurora-speed, 6s) linear infinite;
+  }
+
+  .aurora-card--primary { --aurora-c1: var(--c-primary); --aurora-c2: var(--c-primary-light); --aurora-c3: var(--c-accent); }
+  .aurora-card--accent { --aurora-c1: var(--c-accent); --aurora-c2: var(--c-success); --aurora-c3: var(--c-primary-light); }
+
+  .aurora-card__body {
+    position: relative;
+    z-index: 1;
+    border-radius: calc(var(--r-xl, 20px) - 1.5px);
+    background: var(--c-bg-1);
+  }
+
+  .aurora-card--sm .aurora-card__body { padding: var(--sp-4, 1rem); }
+  .aurora-card--md .aurora-card__body { padding: var(--sp-6, 1.5rem); }
+  .aurora-card--lg .aurora-card__body { padding: var(--sp-8, 2rem); }
+
+  /* The ring: the gradient shows through the 1.5px gap around the opaque body. */
+  .aurora-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    background: var(--aurora-gradient), var(--c-border);
+  }
+
+  /* The glow: the same gradient, blurred and sitting behind the card. */
+  .aurora-card::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--aurora-gradient);
+    filter: blur(22px);
+    opacity: 0.35;
+  }
+
+  @keyframes aurora-card-spin {
+    to { --aurora-angle: 360deg; }
+  }
+
+  .aurora-card__header {
+    margin-bottom: var(--sp-3, 0.75rem);
+  }
+
+  .aurora-card__title {
+    margin: 0 0 0.25rem;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--c-text-1);
+  }
+
+  .aurora-card__subtitle {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: var(--c-text-2);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .aurora-card {
+      animation: none;
+      --aurora-angle: 35deg;
+    }
+  }
+</style>

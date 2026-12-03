@@ -1,0 +1,162 @@
+---
+/**
+ * JellyButton — Squishy, glossy button that squashes on press and wobbles back with an
+ * elastic overshoot. Pure CSS (no JS, no dependencies).
+ *
+ * Renders an `<a>` when `href` is set, otherwise a `<button>`. A disabled link drops `href`
+ * and sets `aria-disabled="true"`.
+ *
+ * Accessibility: native button/link semantics, 2px focus ring, ≥ 44px touch height on md/lg,
+ * `prefers-reduced-motion` removes the squash and wobble.
+ *
+ * @param {string} href - If set, renders an <a> instead of a <button>.
+ * @param {'button'|'submit'|'reset'} type - Native button type. Default 'button'.
+ * @param {'primary'|'secondary'|'ghost'|'danger'} variant - Visual style. Default 'primary'.
+ * @param {'sm'|'md'|'lg'} size - Size. Default 'md'.
+ * @param {boolean} disabled - Disables the button. Default false.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends Omit<HTMLAttributes<'button'>, 'type' | 'class'> {
+  class?: string;
+  target?: HTMLAttributes<'a'>['target'];
+  rel?: string;
+  href?: string;
+  type?: 'button' | 'submit' | 'reset';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  size?: 'sm' | 'md' | 'lg';
+  disabled?: boolean;
+}
+
+const {
+  href,
+  type = 'button',
+  variant = 'primary',
+  size = 'md',
+  disabled = false,
+  class: classAttr,
+  target,
+  rel,
+  ...rest
+} = Astro.props;
+
+const Tag = href ? 'a' : 'button';
+---
+
+<Tag
+  {...rest}
+  href={disabled ? undefined : href}
+  type={href ? undefined : type}
+  disabled={!href && disabled ? true : undefined}
+  aria-disabled={disabled ? 'true' : undefined}
+  target={href ? target : undefined}
+  rel={href ? rel : undefined}
+  class:list={['jelly-btn', `jelly-btn--${variant}`, `jelly-btn--${size}`, classAttr]}
+>
+  <span class="jelly-btn__shine" aria-hidden="true"></span>
+  <span class="jelly-btn__label"><slot /></span>
+</Tag>
+
+<style>
+  .jelly-btn {
+    --jelly-bg: var(--c-primary);
+    --jelly-text: var(--c-on-primary);
+    --jelly-edge: var(--c-primary-light);
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border: 1px solid color-mix(in srgb, var(--jelly-edge) 70%, transparent);
+    border-radius: var(--r-full, 9999px);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--jelly-bg) 82%, var(--c-text-1)) 0%, var(--jelly-bg) 55%);
+    color: var(--jelly-text);
+    font-family: var(--font-sans, inherit);
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    box-shadow:
+      inset 0 -4px 8px color-mix(in srgb, var(--c-bg) 28%, transparent),
+      inset 0 2px 3px color-mix(in srgb, var(--c-text-1) 35%, transparent),
+      0 6px 0 color-mix(in srgb, var(--jelly-bg) 55%, var(--c-bg)),
+      0 12px 20px color-mix(in srgb, var(--c-bg) 55%, transparent);
+    /* Release: springy overshoot back to the resting shape. */
+    transition: transform 0.55s cubic-bezier(0.34, 2.2, 0.5, 1), box-shadow 0.55s cubic-bezier(0.34, 2.2, 0.5, 1);
+  }
+
+  .jelly-btn--secondary {
+    --jelly-bg: var(--c-bg-2);
+    --jelly-text: var(--c-text-1);
+    --jelly-edge: var(--c-border);
+  }
+
+  .jelly-btn--ghost {
+    --jelly-bg: var(--c-bg-1);
+    --jelly-text: var(--c-primary-light);
+    --jelly-edge: var(--c-primary-light);
+  }
+
+  .jelly-btn--danger {
+    --jelly-bg: var(--c-danger);
+    --jelly-text: var(--c-on-primary);
+    --jelly-edge: var(--c-danger);
+  }
+
+  .jelly-btn--sm { min-height: 36px; padding: 0 1.25rem; font-size: 0.85rem; }
+  .jelly-btn--md { min-height: 46px; padding: 0 1.8rem; font-size: 1rem; }
+  .jelly-btn--lg { min-height: 56px; padding: 0 2.4rem; font-size: 1.15rem; }
+
+  .jelly-btn__shine {
+    position: absolute;
+    top: 12%;
+    left: 10%;
+    right: 10%;
+    height: 32%;
+    border-radius: var(--r-full, 9999px);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c-text-1) 45%, transparent), transparent);
+    pointer-events: none;
+  }
+
+  .jelly-btn__label {
+    position: relative;
+  }
+
+  .jelly-btn:hover:not(:disabled, [aria-disabled='true']) {
+    transform: translateY(-2px) scale(1.03, 1.02);
+  }
+
+  /* Press: squash down and stretch wide, shadow collapses. */
+  .jelly-btn:active:not(:disabled, [aria-disabled='true']) {
+    transform: translateY(5px) scale(1.07, 0.88);
+    transition-duration: 0.08s;
+    box-shadow:
+      inset 0 -2px 6px color-mix(in srgb, var(--c-bg) 28%, transparent),
+      inset 0 2px 3px color-mix(in srgb, var(--c-text-1) 30%, transparent),
+      0 1px 0 color-mix(in srgb, var(--jelly-bg) 55%, var(--c-bg)),
+      0 4px 8px color-mix(in srgb, var(--c-bg) 55%, transparent);
+  }
+
+  .jelly-btn:focus-visible {
+    outline: 2px solid var(--c-text-1);
+    outline-offset: 4px;
+  }
+
+  .jelly-btn:disabled,
+  .jelly-btn[aria-disabled='true'] {
+    opacity: 0.5;
+    cursor: not-allowed;
+    filter: grayscale(0.8);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .jelly-btn,
+    .jelly-btn:hover:not(:disabled, [aria-disabled='true']),
+    .jelly-btn:active:not(:disabled, [aria-disabled='true']) {
+      transition: none;
+      transform: none;
+    }
+  }
+</style>

@@ -27,3 +27,6 @@ export { default as ThreeDPushButton } from './ThreeDPushButton.astro';
 export { default as ButtonGroup } from './ButtonGroup.astro';
 export { default as ToggleButton } from './ToggleButton.astro';
 export { default as ThemeToggle } from './ThemeToggle.astro';
+export { default as JellyButton } from './JellyButton.astro';
+export { default as FireworksButton } from './FireworksButton.astro';
+export { default as HoldToConfirmButton } from './HoldToConfirmButton.astro';

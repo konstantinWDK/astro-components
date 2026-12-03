@@ -1,0 +1,138 @@
+---
+/**
+ * HourglassLoader — SVG hourglass whose sand drains from the top bulb to the bottom one,
+ * then flips over and repeats. Pure CSS animation on inline SVG (no JS, no dependencies).
+ *
+ * Accessibility: `role="status"` with a visually hidden label (`label`); the SVG is
+ * `aria-hidden`; `prefers-reduced-motion` shows a static, half-run hourglass.
+ *
+ * @param {string} label - Accessible loading text. Default 'Loading'.
+ * @param {'neutral'|'primary'|'accent'} variant - Colour of glass and sand. Default 'primary'.
+ * @param {'sm'|'md'|'lg'} size - 28px / 48px / 72px wide. Default 'md'.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  label?: string;
+  variant?: 'neutral' | 'primary' | 'accent';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'div'>, keyof OwnProps | 'class' | 'role'> & {
+  class?: string;
+};
+
+const { label = 'Loading', variant = 'primary', size = 'md', class: classAttr, ...rest } = Astro.props;
+---
+
+<div {...rest} role="status" class:list={['hourglass', `hourglass--${variant}`, `hourglass--${size}`, classAttr]}>
+  <svg class="hourglass__svg" viewBox="0 0 48 72" fill="none" aria-hidden="true" focusable="false">
+    <g class="hourglass__sand hourglass__sand--top"><polygon points="15,9 33,9 30,22 24,31 18,22" /></g>
+    <g class="hourglass__sand hourglass__sand--bottom"><polygon points="13,66 35,66 31,58 24,50 17,58" /></g>
+    <line class="hourglass__stream" x1="24" y1="33" x2="24" y2="66" />
+    <path
+      class="hourglass__glass"
+      d="M8 4h32M8 68h32M12 4c0 18 10 26 12 32-2 6-12 14-12 32M36 4c0 18-10 26-12 32 2 6 12 14 12 32"
+    />
+  </svg>
+  <span class="hourglass__label">{label}</span>
+</div>
+
+<style>
+  .hourglass {
+    --hg-color: var(--c-primary-light);
+    --hg-width: 48px;
+    display: inline-block;
+    line-height: 0;
+  }
+
+  .hourglass--neutral { --hg-color: var(--c-text-2); }
+  .hourglass--accent { --hg-color: var(--c-accent); }
+
+  .hourglass--sm { --hg-width: 28px; }
+  .hourglass--md { --hg-width: 48px; }
+  .hourglass--lg { --hg-width: 72px; }
+
+  .hourglass__svg {
+    display: block;
+    width: var(--hg-width);
+    height: auto;
+    overflow: visible;
+    animation: hourglass-flip 3.6s ease-in-out infinite;
+  }
+
+  .hourglass__glass {
+    stroke: var(--hg-color);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .hourglass__sand polygon {
+    fill: var(--hg-color);
+    opacity: 0.85;
+  }
+
+  .hourglass__sand {
+    transform-box: fill-box;
+    transform-origin: bottom;
+  }
+
+  .hourglass__sand--top { animation: hourglass-drain 3.6s linear infinite; }
+  .hourglass__sand--bottom { animation: hourglass-fill 3.6s linear infinite; }
+
+  .hourglass__stream {
+    stroke: var(--hg-color);
+    stroke-width: 1.5;
+    stroke-dasharray: 3 3;
+    animation: hourglass-stream 3.6s linear infinite, hourglass-dash 0.4s linear infinite;
+  }
+
+  /* Sand falls during the first 82% of the cycle; the last 18% is the flip. */
+  @keyframes hourglass-drain {
+    0% { transform: scaleY(1); }
+    82%, 100% { transform: scaleY(0); }
+  }
+
+  @keyframes hourglass-fill {
+    0% { transform: scaleY(0); }
+    82%, 100% { transform: scaleY(1); }
+  }
+
+  @keyframes hourglass-stream {
+    0%, 3% { opacity: 0; }
+    6%, 78% { opacity: 1; }
+    82%, 100% { opacity: 0; }
+  }
+
+  @keyframes hourglass-dash {
+    to { stroke-dashoffset: -6; }
+  }
+
+  /* After the flip the picture equals the start state, so the loop is seamless. */
+  @keyframes hourglass-flip {
+    0%, 84% { transform: rotate(0deg); }
+    100% { transform: rotate(180deg); }
+  }
+
+  .hourglass__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hourglass__svg,
+    .hourglass__sand,
+    .hourglass__stream {
+      animation: none;
+    }
+    .hourglass__sand--top { transform: scaleY(0.5); }
+    .hourglass__sand--bottom { transform: scaleY(0.5); }
+    .hourglass__stream { opacity: 0; }
+  }
+</style>

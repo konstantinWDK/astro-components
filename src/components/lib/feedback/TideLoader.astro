@@ -1,0 +1,110 @@
+---
+/**
+ * TideLoader — Circular loader where two layered waves rise and fall inside a ring, like
+ * water tide in a glass. Pure CSS (no JS, no dependencies).
+ *
+ * Accessibility: `role="status"` with a visually hidden label (`label`); the visuals are
+ * `aria-hidden`; `prefers-reduced-motion` freezes the water at mid level.
+ *
+ * @param {string} label - Accessible loading text. Default 'Loading'.
+ * @param {'neutral'|'primary'|'accent'} variant - Water colour. Default 'primary'.
+ * @param {'sm'|'md'|'lg'} size - 32px / 56px / 88px. Default 'md'.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  label?: string;
+  variant?: 'neutral' | 'primary' | 'accent';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'div'>, keyof OwnProps | 'class' | 'role'> & {
+  class?: string;
+};
+
+const { label = 'Loading', variant = 'primary', size = 'md', class: classAttr, ...rest } = Astro.props;
+---
+
+<div {...rest} role="status" class:list={['tide', `tide--${variant}`, `tide--${size}`, classAttr]}>
+  <span class="tide__glass" aria-hidden="true">
+    <span class="tide__level tide__level--back"><span class="tide__wave"></span></span>
+    <span class="tide__level tide__level--front"><span class="tide__wave"></span></span>
+  </span>
+  <span class="tide__label">{label}</span>
+</div>
+
+<style>
+  .tide {
+    --tide-color: var(--c-primary-light);
+    --tide-size: 56px;
+    display: inline-block;
+    line-height: 0;
+  }
+
+  .tide--neutral { --tide-color: var(--c-text-2); }
+  .tide--accent { --tide-color: var(--c-accent); }
+
+  .tide--sm { --tide-size: 32px; }
+  .tide--md { --tide-size: 56px; }
+  .tide--lg { --tide-size: 88px; }
+
+  .tide__glass {
+    position: relative;
+    display: block;
+    width: var(--tide-size);
+    height: var(--tide-size);
+    overflow: hidden;
+    border-radius: 50%;
+    border: 2px solid var(--tide-color);
+    background: color-mix(in srgb, var(--tide-color) 8%, transparent);
+  }
+
+  .tide__level {
+    position: absolute;
+    inset: 0;
+    animation: tide-rise 3.4s ease-in-out infinite alternate;
+  }
+
+  .tide__level--back { opacity: 0.4; animation-duration: 4.2s; animation-delay: -1s; }
+  .tide__level--front { opacity: 0.85; }
+
+  .tide__wave {
+    position: absolute;
+    left: -50%;
+    top: 0;
+    width: 200%;
+    height: 200%;
+    border-radius: 42%;
+    background: var(--tide-color);
+    animation: tide-spin 5s linear infinite;
+  }
+
+  .tide__level--back .tide__wave { animation-duration: 7s; animation-direction: reverse; border-radius: 38%; }
+
+  @keyframes tide-rise {
+    from { transform: translateY(78%); }
+    to { transform: translateY(26%); }
+  }
+
+  @keyframes tide-spin {
+    to { transform: rotate(360deg); }
+  }
+
+  .tide__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tide__level,
+    .tide__wave {
+      animation: none;
+    }
+    .tide__level { transform: translateY(50%); }
+  }
+</style>

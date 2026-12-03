@@ -1,0 +1,176 @@
+---
+/**
+ * RainGlassCard — Frosted glass pane covered in water droplets, some of which slowly
+ * slide down the surface. Pure CSS (no JS, no dependencies).
+ *
+ * Droplet positions are derived from a fixed seed, so the markup is identical on every build.
+ * The droplet layer is decorative and sits behind the content.
+ *
+ * Accessibility: droplets are `aria-hidden`; text keeps ≥ 4.5:1 contrast on the frosted
+ * surface; `prefers-reduced-motion` freezes the droplets in place.
+ *
+ * @param {string} title - Card heading. Default 'Rainy window'.
+ * @param {string} subtitle - Supporting line under the heading.
+ * @param {'neutral'|'primary'|'accent'} variant - Tint of the droplet highlights and glow.
+ * @param {'sm'|'md'|'lg'} size - Internal padding.
+ * @param {number} drops - Number of droplets (0–40). Default 14.
+ * @param {2|3|4|5|6} headingLevel - Heading element level. Default 3.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  title?: string;
+  subtitle?: string;
+  variant?: 'neutral' | 'primary' | 'accent';
+  size?: 'sm' | 'md' | 'lg';
+  drops?: number;
+  headingLevel?: 2 | 3 | 4 | 5 | 6;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'div'>, keyof OwnProps | 'class'> & {
+  class?: string;
+};
+
+const {
+  title = 'Rainy window',
+  subtitle = 'Condensation, droplets and a soft frosted blur.',
+  variant = 'neutral',
+  size = 'md',
+  drops = 14,
+  headingLevel = 3,
+  class: classAttr,
+  ...rest
+} = Astro.props;
+
+const Heading = `h${headingLevel}` as 'h3';
+
+// Deterministic pseudo-random: the server output never changes between builds.
+const rand = (i: number, salt: number) => {
+  const x = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+const count = Math.max(0, Math.min(40, Math.round(drops)));
+const beads = Array.from({ length: count }, (_, i) => ({
+  left: Math.round(rand(i, 1) * 94),
+  top: Math.round(rand(i, 2) * 90),
+  size: 5 + Math.round(rand(i, 3) * 9),
+  delay: (rand(i, 4) * 9).toFixed(2),
+  duration: (7 + rand(i, 5) * 8).toFixed(2),
+  slide: 40 + Math.round(rand(i, 6) * 80),
+  slides: rand(i, 7) > 0.55,
+}));
+---
+
+<div {...rest} class:list={['rain-glass', `rain-glass--${variant}`, `rain-glass--${size}`, classAttr]}>
+  <div class="rain-glass__drops" aria-hidden="true">
+    {beads.map((b) => (
+      <span
+        class:list={['rain-glass__drop', { 'rain-glass__drop--slide': b.slides }]}
+        style={`--l:${b.left}%;--t:${b.top}%;--s:${b.size}px;--d:-${b.delay}s;--du:${b.duration}s;--y:${b.slide}px`}
+      ></span>
+    ))}
+  </div>
+
+  <div class="rain-glass__content">
+    {title && (
+      <div class="rain-glass__header">
+        <Heading class="rain-glass__title">{title}</Heading>
+        {subtitle && <p class="rain-glass__subtitle">{subtitle}</p>}
+      </div>
+    )}
+    <slot />
+  </div>
+</div>
+
+<style>
+  .rain-glass {
+    --rain-tint: var(--c-text-1);
+    position: relative;
+    max-width: 380px;
+    box-sizing: border-box;
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: var(--r-xl, 20px);
+    border: 1px solid var(--c-border);
+    background:
+      linear-gradient(160deg, color-mix(in srgb, var(--c-text-1) 11%, transparent), color-mix(in srgb, var(--c-text-1) 3%, transparent) 60%),
+      color-mix(in srgb, var(--c-bg-1) 55%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(1.3);
+    backdrop-filter: blur(18px) saturate(1.3);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--c-text-1) 22%, transparent),
+      0 24px 48px color-mix(in srgb, var(--c-bg) 60%, transparent);
+  }
+
+  .rain-glass--primary { --rain-tint: var(--c-primary-light); }
+  .rain-glass--accent { --rain-tint: var(--c-accent); }
+
+  .rain-glass--sm { padding: var(--sp-4, 1rem); }
+  .rain-glass--md { padding: var(--sp-6, 1.5rem); }
+  .rain-glass--lg { padding: var(--sp-8, 2rem); }
+
+  .rain-glass__drops {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .rain-glass__drop {
+    position: absolute;
+    left: var(--l);
+    top: var(--t);
+    width: var(--s);
+    height: calc(var(--s) * 1.25);
+    border-radius: 50% 50% 55% 55% / 45% 45% 60% 60%;
+    background:
+      radial-gradient(circle at 34% 28%, color-mix(in srgb, var(--rain-tint) 85%, transparent) 0 14%, transparent 30%),
+      radial-gradient(circle at 50% 62%, transparent 52%, color-mix(in srgb, var(--rain-tint) 28%, transparent) 100%),
+      color-mix(in srgb, var(--rain-tint) 7%, transparent);
+    box-shadow:
+      inset 0 -1px 2px color-mix(in srgb, var(--rain-tint) 30%, transparent),
+      0 2px 5px color-mix(in srgb, var(--c-bg) 55%, transparent);
+  }
+
+  .rain-glass__drop--slide {
+    animation: rain-glass-slide var(--du) cubic-bezier(0.45, 0, 0.8, 0.6) var(--d) infinite;
+  }
+
+  @keyframes rain-glass-slide {
+    0% { transform: translateY(0); opacity: 0; }
+    8% { opacity: 1; }
+    70% { opacity: 1; }
+    100% { transform: translateY(var(--y)); opacity: 0; }
+  }
+
+  .rain-glass__content {
+    position: relative;
+    z-index: 1;
+  }
+
+  .rain-glass__header {
+    margin-bottom: var(--sp-3, 0.75rem);
+  }
+
+  .rain-glass__title {
+    margin: 0 0 0.25rem;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--c-text-1);
+  }
+
+  .rain-glass__subtitle {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: var(--c-text-2);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rain-glass__drop--slide {
+      animation: none;
+    }
+  }
+</style>

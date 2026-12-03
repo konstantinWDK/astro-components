@@ -1,0 +1,111 @@
+---
+/**
+ * ChompLoader — A round muncher chewing along a trail of dots that scrolls toward it.
+ * Pure CSS: the mouth angle is animated through a registered `@property`
+ * (browsers without it show a half-open mouth).
+ *
+ * Accessibility: `role="status"` with a visually hidden label (`label`); the visuals are
+ * `aria-hidden`; `prefers-reduced-motion` stops the chewing and the trail.
+ *
+ * @param {string} label - Accessible loading text. Default 'Loading'.
+ * @param {'neutral'|'primary'|'accent'} variant - Colour. Default 'primary'.
+ * @param {'sm'|'md'|'lg'} size - Muncher 24px / 40px / 60px. Default 'md'.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  label?: string;
+  variant?: 'neutral' | 'primary' | 'accent';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'div'>, keyof OwnProps | 'class' | 'role'> & {
+  class?: string;
+};
+
+const { label = 'Loading', variant = 'primary', size = 'md', class: classAttr, ...rest } = Astro.props;
+---
+
+<div {...rest} role="status" class:list={['chomp', `chomp--${variant}`, `chomp--${size}`, classAttr]}>
+  <span class="chomp__scene" aria-hidden="true">
+    <span class="chomp__body"></span>
+    <span class="chomp__trail"></span>
+  </span>
+  <span class="chomp__label">{label}</span>
+</div>
+
+<style>
+  @property --chomp-mouth {
+    syntax: '<angle>';
+    inherits: false;
+    initial-value: 22deg;
+  }
+
+  .chomp {
+    --chomp-color: var(--c-primary-light);
+    --chomp-size: 40px;
+    display: inline-block;
+    line-height: 0;
+  }
+
+  .chomp--neutral { --chomp-color: var(--c-text-2); }
+  .chomp--accent { --chomp-color: var(--c-accent); }
+
+  .chomp--sm { --chomp-size: 24px; }
+  .chomp--md { --chomp-size: 40px; }
+  .chomp--lg { --chomp-size: 60px; }
+
+  .chomp__scene {
+    display: flex;
+    align-items: center;
+    height: var(--chomp-size);
+  }
+
+  .chomp__body {
+    flex: none;
+    width: var(--chomp-size);
+    height: var(--chomp-size);
+    border-radius: 50%;
+    /* Mouth opens to the right (90deg on a conic gradient starting at the top). */
+    background: conic-gradient(
+      var(--chomp-color) 0 calc(90deg - var(--chomp-mouth)),
+      transparent calc(90deg - var(--chomp-mouth)) calc(90deg + var(--chomp-mouth)),
+      var(--chomp-color) calc(90deg + var(--chomp-mouth)) 360deg
+    );
+    animation: chomp-bite 0.38s ease-in-out infinite alternate;
+  }
+
+  .chomp__trail {
+    width: calc(var(--chomp-size) * 2);
+    height: calc(var(--chomp-size) * 0.3);
+    --dot: calc(var(--chomp-size) * 0.7);
+    background: radial-gradient(circle, var(--chomp-color) 0 24%, transparent 26%) 0 50% / var(--dot) 100% repeat-x;
+    animation: chomp-trail 0.76s linear infinite;
+  }
+
+  @keyframes chomp-bite {
+    from { --chomp-mouth: 3deg; }
+    to { --chomp-mouth: 40deg; }
+  }
+
+  @keyframes chomp-trail {
+    to { background-position-x: calc(var(--chomp-size) * -0.7); }
+  }
+
+  .chomp__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .chomp__body,
+    .chomp__trail {
+      animation: none;
+    }
+  }
+</style>

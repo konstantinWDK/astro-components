@@ -1,0 +1,179 @@
+---
+/**
+ * SpotlightCard — Card with a soft light that follows the pointer, brightening both the
+ * surface and the border under the cursor. A tiny script only updates two CSS variables.
+ *
+ * Renders an `<a>` when `href` is set, otherwise a `<div>`. Touch devices (no hover) show a
+ * static, centred glow. Keyboard focus lights the card as well.
+ *
+ * Accessibility: glow layers are pseudo-elements; focus ring is a 2px outline;
+ * `prefers-reduced-motion` keeps the glow centred instead of tracking the pointer.
+ *
+ * @param {string} title - Card heading. Default 'Spotlight card'.
+ * @param {string} subtitle - Supporting line under the heading.
+ * @param {string} href - Makes the whole card a link.
+ * @param {'neutral'|'primary'|'accent'} variant - Colour of the light.
+ * @param {'sm'|'md'|'lg'} size - Internal padding.
+ * @param {2|3|4|5|6} headingLevel - Heading element level. Default 3.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  title?: string;
+  subtitle?: string;
+  href?: string;
+  variant?: 'neutral' | 'primary' | 'accent';
+  size?: 'sm' | 'md' | 'lg';
+  headingLevel?: 2 | 3 | 4 | 5 | 6;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'div'>, keyof OwnProps | 'class'> & {
+  class?: string;
+};
+
+const {
+  title = 'Spotlight card',
+  subtitle = 'Move your cursor across the surface.',
+  href,
+  variant = 'neutral',
+  size = 'md',
+  headingLevel = 3,
+  class: classAttr,
+  ...rest
+} = Astro.props;
+
+const Tag = (href ? 'a' : 'div') as 'a';
+const Heading = `h${headingLevel}` as 'h3';
+---
+
+<Tag
+  {...rest}
+  href={href}
+  data-spotlight-card
+  class:list={['spotlight', `spotlight--${variant}`, `spotlight--${size}`, { 'spotlight--link': !!href }, classAttr]}
+>
+  <div class="spotlight__content">
+    {title && (
+      <div class="spotlight__header">
+        <Heading class="spotlight__title">{title}</Heading>
+        {subtitle && <p class="spotlight__subtitle">{subtitle}</p>}
+      </div>
+    )}
+    <slot />
+  </div>
+</Tag>
+
+<style>
+  .spotlight {
+    --spot-color: var(--c-text-1);
+    --spot-x: 50%;
+    --spot-y: 50%;
+    --spot-o: 0;
+    position: relative;
+    display: block;
+    max-width: 380px;
+    box-sizing: border-box;
+    overflow: hidden;
+    isolation: isolate;
+    color: inherit;
+    text-decoration: none;
+    border-radius: var(--r-xl, 20px);
+    border: 1px solid var(--c-border);
+    background: var(--c-bg-1);
+    transition: border-color 0.3s ease;
+  }
+
+  .spotlight--primary { --spot-color: var(--c-primary-light); }
+  .spotlight--accent { --spot-color: var(--c-accent); }
+
+  .spotlight--sm { padding: var(--sp-4, 1rem); }
+  .spotlight--md { padding: var(--sp-6, 1.5rem); }
+  .spotlight--lg { padding: var(--sp-8, 2rem); }
+
+  /* Surface light. */
+  .spotlight::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: radial-gradient(380px circle at var(--spot-x) var(--spot-y), color-mix(in srgb, var(--spot-color) 14%, transparent), transparent 65%);
+    opacity: var(--spot-o);
+    transition: opacity 0.3s ease;
+  }
+
+  /* Border light: the same spot, clipped to the 1px border area. */
+  .spotlight::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    padding: 1px;
+    border-radius: inherit;
+    background: radial-gradient(240px circle at var(--spot-x) var(--spot-y), var(--spot-color), transparent 70%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    opacity: var(--spot-o);
+    transition: opacity 0.3s ease;
+  }
+
+  .spotlight--link:hover { border-color: color-mix(in srgb, var(--spot-color) 30%, var(--c-border)); }
+
+  .spotlight:focus-visible {
+    outline: 2px solid var(--c-primary-light);
+    outline-offset: 3px;
+  }
+
+  .spotlight__content {
+    position: relative;
+    z-index: 1;
+  }
+
+  .spotlight__header {
+    margin-bottom: var(--sp-3, 0.75rem);
+  }
+
+  .spotlight__title {
+    margin: 0 0 0.25rem;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--c-text-1);
+  }
+
+  .spotlight__subtitle {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: var(--c-text-2);
+  }
+
+  /* No hover (touch): keep a gentle static glow. */
+  @media (hover: none) {
+    .spotlight { --spot-o: 0.55; }
+  }
+</style>
+
+<script>
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  document.querySelectorAll<HTMLElement>('[data-spotlight-card]').forEach((card) => {
+    if (card.dataset.spotlightReady) return;
+    card.dataset.spotlightReady = 'true';
+
+    card.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
+      const rect = card.getBoundingClientRect();
+      if (!reduce) {
+        card.style.setProperty('--spot-x', `${e.clientX - rect.left}px`);
+        card.style.setProperty('--spot-y', `${e.clientY - rect.top}px`);
+      }
+      card.style.setProperty('--spot-o', '1');
+    });
+    card.addEventListener('pointerleave', () => card.style.removeProperty('--spot-o'));
+    card.addEventListener('focusin', () => card.style.setProperty('--spot-o', '0.7'));
+    card.addEventListener('focusout', () => card.style.removeProperty('--spot-o'));
+  });
+</script>

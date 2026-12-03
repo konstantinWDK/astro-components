@@ -1,0 +1,217 @@
+---
+/**
+ * FlipCard — Two-sided card that flips in 3D to reveal its back. Works with a real toggle
+ * button (keyboard + screen reader friendly); optionally also flips on hover.
+ *
+ * Both faces share one grid cell, so the card is as tall as its tallest face. The hidden
+ * face is made `inert` so its contents cannot be focused or read.
+ *
+ * Slots: `front`, `back` (defaults are built from the title props).
+ *
+ * Accessibility: toggle is a `<button>` with `aria-pressed` and an `aria-label`; focus ring is
+ * 2px; `prefers-reduced-motion` swaps faces instantly with no rotation.
+ *
+ * @param {string} frontTitle - Heading on the front face. Default 'Front side'.
+ * @param {string} frontText - Text on the front face.
+ * @param {string} backTitle - Heading on the back face. Default 'Back side'.
+ * @param {string} backText - Text on the back face.
+ * @param {string} toggleLabel - Accessible name of the flip button. Default 'Flip card'.
+ * @param {'click'|'hover'} trigger - 'hover' also flips on pointer hover (devices with hover). Default 'click'.
+ * @param {'neutral'|'primary'|'accent'} variant - Colour of the back face.
+ * @param {'sm'|'md'|'lg'} size - Internal padding of each face.
+ * @param {boolean} flipped - Start flipped. Default false.
+ * @param {2|3|4|5|6} headingLevel - Heading element level. Default 3.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  frontTitle?: string;
+  frontText?: string;
+  backTitle?: string;
+  backText?: string;
+  toggleLabel?: string;
+  trigger?: 'click' | 'hover';
+  variant?: 'neutral' | 'primary' | 'accent';
+  size?: 'sm' | 'md' | 'lg';
+  flipped?: boolean;
+  headingLevel?: 2 | 3 | 4 | 5 | 6;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'div'>, keyof OwnProps | 'class'> & {
+  class?: string;
+};
+
+const {
+  frontTitle = 'Front side',
+  frontText = 'Press the button, or hover, to see what is on the other side.',
+  backTitle = 'Back side',
+  backText = 'Extra details, specs or actions live here.',
+  toggleLabel = 'Flip card',
+  trigger = 'click',
+  variant = 'neutral',
+  size = 'md',
+  flipped = false,
+  headingLevel = 3,
+  class: classAttr,
+  ...rest
+} = Astro.props;
+
+const Heading = `h${headingLevel}` as 'h3';
+---
+
+<div
+  {...rest}
+  data-flip-card
+  data-flipped={flipped ? 'true' : 'false'}
+  class:list={['flip', `flip--${variant}`, `flip--${size}`, { 'flip--hover': trigger === 'hover' }, classAttr]}
+>
+  <div class="flip__inner">
+    <div class="flip__face flip__face--front" data-face="front" inert={flipped}>
+      <slot name="front">
+        <Heading class="flip__title">{frontTitle}</Heading>
+        <p class="flip__text">{frontText}</p>
+      </slot>
+    </div>
+    <div class="flip__face flip__face--back" data-face="back" inert={!flipped}>
+      <slot name="back">
+        <Heading class="flip__title">{backTitle}</Heading>
+        <p class="flip__text">{backText}</p>
+      </slot>
+    </div>
+  </div>
+
+  <button type="button" class="flip__toggle" aria-pressed={flipped ? 'true' : 'false'} aria-label={toggleLabel}>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M21 12a9 9 0 0 0-15.5-6.2L3 8" />
+      <path d="M3 3v5h5" />
+      <path d="M3 12a9 9 0 0 0 15.5 6.2L21 16" />
+      <path d="M21 21v-5h-5" />
+    </svg>
+  </button>
+</div>
+
+<style>
+  .flip {
+    --flip-back: var(--c-bg-2);
+    --flip-edge: var(--c-border);
+    position: relative;
+    max-width: 340px;
+    perspective: 1200px;
+  }
+
+  .flip--primary { --flip-back: color-mix(in srgb, var(--c-primary) 22%, var(--c-bg-1)); --flip-edge: color-mix(in srgb, var(--c-primary-light) 45%, transparent); }
+  .flip--accent { --flip-back: color-mix(in srgb, var(--c-accent) 14%, var(--c-bg-1)); --flip-edge: color-mix(in srgb, var(--c-accent) 40%, transparent); }
+
+  .flip__inner {
+    display: grid;
+    transform-style: preserve-3d;
+    transition: transform 0.7s cubic-bezier(0.34, 1.2, 0.5, 1);
+  }
+
+  .flip[data-flipped='true'] .flip__inner {
+    transform: rotateY(180deg);
+  }
+
+  @media (hover: hover) {
+    .flip--hover:hover .flip__inner {
+      transform: rotateY(180deg);
+    }
+    .flip--hover[data-flipped='true']:hover .flip__inner {
+      transform: rotateY(0deg);
+    }
+  }
+
+  .flip__face {
+    grid-area: 1 / 1;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 200px;
+    border-radius: var(--r-xl, 20px);
+    border: 1px solid var(--c-border);
+    background: var(--c-bg-1);
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+    box-shadow: 0 14px 32px color-mix(in srgb, var(--c-bg) 55%, transparent);
+  }
+
+  .flip__face--back {
+    transform: rotateY(180deg);
+    background: var(--flip-back);
+    border-color: var(--flip-edge);
+  }
+
+  .flip--sm .flip__face { padding: var(--sp-4, 1rem); }
+  .flip--md .flip__face { padding: var(--sp-6, 1.5rem); }
+  .flip--lg .flip__face { padding: var(--sp-8, 2rem); }
+
+  .flip__title {
+    margin: 0 0 0.35rem;
+    padding-inline-end: 2.75rem;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--c-text-1);
+  }
+
+  .flip__text {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.55;
+    color: var(--c-text-2);
+  }
+
+  .flip__toggle {
+    position: absolute;
+    top: var(--sp-3, 0.75rem);
+    right: var(--sp-3, 0.75rem);
+    z-index: 2;
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    cursor: pointer;
+    color: var(--c-text-1);
+    border: 1px solid var(--c-border);
+    border-radius: var(--r-full, 999px);
+    background: color-mix(in srgb, var(--c-text-1) 8%, transparent);
+    transition: background 0.2s ease, transform 0.2s ease;
+  }
+
+  .flip__toggle:hover {
+    background: color-mix(in srgb, var(--c-text-1) 16%, transparent);
+  }
+
+  .flip__toggle:active { transform: scale(0.94); }
+
+  .flip__toggle:focus-visible {
+    outline: 2px solid var(--c-primary-light);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .flip__inner { transition: none; }
+    .flip__toggle { transition: none; }
+  }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-flip-card]').forEach((card) => {
+    if (card.dataset.flipReady) return;
+    card.dataset.flipReady = 'true';
+
+    const toggle = card.querySelector<HTMLButtonElement>('.flip__toggle');
+    const front = card.querySelector<HTMLElement>('[data-face="front"]');
+    const back = card.querySelector<HTMLElement>('[data-face="back"]');
+
+    toggle?.addEventListener('click', () => {
+      const next = card.dataset.flipped !== 'true';
+      card.dataset.flipped = String(next);
+      toggle.setAttribute('aria-pressed', String(next));
+      if (front) front.inert = next;
+      if (back) back.inert = !next;
+    });
+  });
+</script>

@@ -1,0 +1,206 @@
+---
+/**
+ * HoldToConfirmButton — Destructive-action guard: the user must press and hold (pointer,
+ * Space or Enter) until a progress fill completes. Releasing early cancels.
+ *
+ * On completion it dispatches a bubbling `confirm` CustomEvent on the button and briefly shows
+ * `doneLabel`. Listen with `button.addEventListener('confirm', …)`.
+ *
+ * Accessibility: real `<button>`; hint text is read by screen readers ("hold to confirm");
+ * completion is announced through an `aria-live` region; keyboard hold works with Space and
+ * Enter; `prefers-reduced-motion` keeps the fill but drops the other transitions.
+ *
+ * @param {string} doneLabel - Label shown after confirming. Default 'Done'.
+ * @param {string} hint - Screen-reader hint. Default 'Press and hold to confirm'.
+ * @param {number} holdMs - Hold time in milliseconds (300–5000). Default 1200.
+ * @param {'danger'|'primary'|'secondary'} variant - Visual style. Default 'danger'.
+ * @param {'sm'|'md'|'lg'} size - Size. Default 'md'.
+ * @param {boolean} disabled - Disables the button. Default false.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends Omit<HTMLAttributes<'button'>, 'type' | 'class'> {
+  class?: string;
+  doneLabel?: string;
+  hint?: string;
+  holdMs?: number;
+  variant?: 'danger' | 'primary' | 'secondary';
+  size?: 'sm' | 'md' | 'lg';
+  disabled?: boolean;
+}
+
+const {
+  doneLabel = 'Done',
+  hint = 'Press and hold to confirm',
+  holdMs = 1200,
+  variant = 'danger',
+  size = 'md',
+  disabled = false,
+  class: classAttr,
+  ...rest
+} = Astro.props;
+
+const duration = Math.max(300, Math.min(5000, holdMs));
+---
+
+<button
+  {...rest}
+  type="button"
+  disabled={disabled ? true : undefined}
+  data-hold-confirm
+  data-done-label={doneLabel}
+  style={`--hold-ms:${duration}ms`}
+  class:list={['hold-btn', `hold-btn--${variant}`, `hold-btn--${size}`, classAttr]}
+>
+  <span class="hold-btn__fill" aria-hidden="true"></span>
+  <span class="hold-btn__label"><slot>Hold to delete</slot></span>
+  <span class="hold-btn__hint">{hint}</span>
+  <span class="hold-btn__live" role="status" aria-live="polite"></span>
+</button>
+
+<style>
+  .hold-btn {
+    --hold-color: var(--c-danger);
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--hold-color) 60%, transparent);
+    border-radius: var(--r-lg, 12px);
+    background: color-mix(in srgb, var(--hold-color) 10%, var(--c-bg-1));
+    color: var(--c-text-1);
+    font-family: var(--font-sans, inherit);
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    touch-action: none;
+    transition: transform 0.15s ease, border-color 0.2s ease;
+  }
+
+  .hold-btn--primary { --hold-color: var(--c-primary-light); }
+  .hold-btn--secondary { --hold-color: var(--c-text-2); }
+
+  .hold-btn--sm { min-height: 36px; padding: 0 1.1rem; font-size: 0.85rem; }
+  .hold-btn--md { min-height: 46px; padding: 0 1.6rem; font-size: 1rem; }
+  .hold-btn--lg { min-height: 56px; padding: 0 2.2rem; font-size: 1.12rem; }
+
+  .hold-btn__fill {
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--hold-color) 55%, transparent);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.25s ease-out;
+    pointer-events: none;
+  }
+
+  /* While holding, the fill grows linearly over the hold duration. */
+  .hold-btn[data-holding='true'] .hold-btn__fill {
+    transform: scaleX(1);
+    transition: transform var(--hold-ms) linear;
+  }
+
+  .hold-btn[data-holding='true'] { transform: scale(0.98); }
+
+  .hold-btn[data-done='true'] {
+    border-color: var(--c-success);
+  }
+
+  .hold-btn[data-done='true'] .hold-btn__fill {
+    background: color-mix(in srgb, var(--c-success) 45%, transparent);
+    transform: scaleX(1);
+    transition: none;
+  }
+
+  .hold-btn__label {
+    position: relative;
+  }
+
+  .hold-btn:focus-visible {
+    outline: 2px solid var(--c-text-1);
+    outline-offset: 3px;
+  }
+
+  .hold-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  /* Visually hidden helpers. */
+  .hold-btn__hint,
+  .hold-btn__live {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hold-btn { transition: none; }
+    .hold-btn[data-holding='true'] { transform: none; }
+  }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-hold-confirm]').forEach((btn) => {
+    if (btn.dataset.holdReady) return;
+    btn.dataset.holdReady = 'true';
+
+    const label = btn.querySelector<HTMLElement>('.hold-btn__label');
+    const live = btn.querySelector<HTMLElement>('.hold-btn__live');
+    const holdMs = parseInt(getComputedStyle(btn).getPropertyValue('--hold-ms'), 10) || 1200;
+    const original = label?.innerHTML ?? '';
+    let timer: number | undefined;
+    let resetTimer: number | undefined;
+
+    const start = () => {
+      if (btn.disabled || btn.dataset.done === 'true' || btn.dataset.holding === 'true') return;
+      btn.dataset.holding = 'true';
+      timer = window.setTimeout(complete, holdMs);
+    };
+
+    const cancel = () => {
+      window.clearTimeout(timer);
+      if (btn.dataset.done !== 'true') delete btn.dataset.holding;
+    };
+
+    const complete = () => {
+      delete btn.dataset.holding;
+      btn.dataset.done = 'true';
+      if (label) label.textContent = btn.dataset.doneLabel ?? 'Done';
+      if (live) live.textContent = btn.dataset.doneLabel ?? 'Done';
+      btn.dispatchEvent(new CustomEvent('confirm', { bubbles: true }));
+      resetTimer = window.setTimeout(() => {
+        delete btn.dataset.done;
+        if (label) label.innerHTML = original;
+        if (live) live.textContent = '';
+      }, 1800);
+    };
+
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      btn.setPointerCapture?.(e.pointerId);
+      start();
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => btn.addEventListener(t, cancel));
+
+    btn.addEventListener('keydown', (e) => {
+      if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+        e.preventDefault();
+        start();
+      }
+    });
+    btn.addEventListener('keyup', (e) => {
+      if (e.key === ' ' || e.key === 'Enter') cancel();
+    });
+    btn.addEventListener('blur', cancel);
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('pagehide', () => window.clearTimeout(resetTimer), { once: true });
+  });
+</script>

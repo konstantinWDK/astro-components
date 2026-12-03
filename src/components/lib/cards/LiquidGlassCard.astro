@@ -1,0 +1,196 @@
+---
+/**
+ * LiquidGlassCard — A glass panel that refracts what is behind it, like a lens of liquid.
+ *
+ * Uses an SVG turbulence/displacement filter inside `backdrop-filter`. Only Chromium-based
+ * browsers can apply SVG filters to a backdrop; every other browser gracefully falls back to
+ * a standard frosted blur, so the card always stays readable.
+ *
+ * The card ships with its own drifting colour orbs (`backdrop`) so the refraction is visible
+ * out of the box. Turn them off when the card sits over your own image or gradient.
+ *
+ * Accessibility: the SVG filter and orbs are `aria-hidden`; `prefers-reduced-motion` stops
+ * the orbs; text uses the theme tokens on a tinted glass surface.
+ *
+ * @param {string} title - Card heading. Default 'Liquid glass'.
+ * @param {string} subtitle - Supporting line under the heading.
+ * @param {'neutral'|'primary'|'accent'} variant - Tint of the glass and orbs.
+ * @param {'sm'|'md'|'lg'} size - Internal padding.
+ * @param {boolean} backdrop - Render the built-in drifting orbs behind the glass. Default true.
+ * @param {number} refraction - Displacement strength in px (0–80). Default 36.
+ * @param {2|3|4|5|6} headingLevel - Heading element level. Default 3.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  title?: string;
+  subtitle?: string;
+  variant?: 'neutral' | 'primary' | 'accent';
+  size?: 'sm' | 'md' | 'lg';
+  backdrop?: boolean;
+  refraction?: number;
+  headingLevel?: 2 | 3 | 4 | 5 | 6;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'div'>, keyof OwnProps | 'class'> & {
+  class?: string;
+};
+
+const {
+  title = 'Liquid glass',
+  subtitle = 'The scene behind the panel bends as if seen through water.',
+  variant = 'neutral',
+  size = 'md',
+  backdrop = true,
+  refraction = 36,
+  headingLevel = 3,
+  class: classAttr,
+  ...rest
+} = Astro.props;
+
+const Heading = `h${headingLevel}` as 'h3';
+const filterId = `liquid-${crypto.randomUUID().slice(0, 8)}`;
+const scale = Math.max(0, Math.min(80, refraction));
+---
+
+<div
+  {...rest}
+  class:list={['liquid-glass', `liquid-glass--${variant}`, `liquid-glass--${size}`, classAttr]}
+  style={`--lg-refract:url(#${filterId}) blur(1.5px) saturate(1.5) brightness(1.08)`}
+>
+  <svg class="liquid-glass__defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <filter id={filterId} x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012 0.02" numOctaves="2" seed="3" result="noise" />
+      <feGaussianBlur in="noise" stdDeviation="2" result="soft" />
+      <feDisplacementMap in="SourceGraphic" in2="soft" scale={scale} xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+  </svg>
+
+  {backdrop && (
+    <div class="liquid-glass__orbs" aria-hidden="true">
+      <span class="liquid-glass__orb liquid-glass__orb--a"></span>
+      <span class="liquid-glass__orb liquid-glass__orb--b"></span>
+      <span class="liquid-glass__orb liquid-glass__orb--c"></span>
+    </div>
+  )}
+
+  <div class="liquid-glass__pane">
+    {title && (
+      <div class="liquid-glass__header">
+        <Heading class="liquid-glass__title">{title}</Heading>
+        {subtitle && <p class="liquid-glass__subtitle">{subtitle}</p>}
+      </div>
+    )}
+    <slot />
+  </div>
+</div>
+
+<style>
+  .liquid-glass {
+    --lg-c1: var(--c-primary-light);
+    --lg-c2: var(--c-accent);
+    --lg-c3: var(--c-success);
+    position: relative;
+    display: grid;
+    place-items: center;
+    max-width: 440px;
+    min-height: 240px;
+    box-sizing: border-box;
+    padding: var(--sp-8, 2rem);
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: var(--r-xl, 20px);
+    background: var(--c-bg-1);
+    border: 1px solid var(--c-border);
+  }
+
+  .liquid-glass--primary { --lg-c1: var(--c-primary); --lg-c2: var(--c-primary-light); --lg-c3: var(--c-accent); }
+  .liquid-glass--accent { --lg-c1: var(--c-accent); --lg-c2: var(--c-success); --lg-c3: var(--c-primary-light); }
+
+  .liquid-glass__defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+  }
+
+  .liquid-glass__orbs {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .liquid-glass__orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(2px);
+    opacity: 0.85;
+    animation: liquid-glass-drift 14s ease-in-out infinite alternate;
+  }
+
+  .liquid-glass__orb--a { width: 140px; height: 140px; left: 6%; top: 8%; background: var(--lg-c1); }
+  .liquid-glass__orb--b { width: 110px; height: 110px; right: 8%; top: 38%; background: var(--lg-c2); animation-delay: -5s; }
+  .liquid-glass__orb--c { width: 90px; height: 90px; left: 36%; bottom: 4%; background: var(--lg-c3); animation-delay: -9s; }
+
+  @keyframes liquid-glass-drift {
+    from { transform: translate(0, 0) scale(1); }
+    to { transform: translate(34px, -22px) scale(1.12); }
+  }
+
+  .liquid-glass__pane {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    box-sizing: border-box;
+    border-radius: calc(var(--r-xl, 20px) - 4px);
+    background: color-mix(in srgb, var(--c-text-1) 7%, transparent);
+    border: 1px solid color-mix(in srgb, var(--c-text-1) 22%, transparent);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--c-text-1) 40%, transparent),
+      inset 0 -10px 24px color-mix(in srgb, var(--c-text-1) 6%, transparent),
+      0 18px 40px color-mix(in srgb, var(--c-bg) 55%, transparent);
+    /* Fallback: plain frosted blur (Firefox, Safari). */
+    -webkit-backdrop-filter: blur(14px) saturate(1.5);
+    backdrop-filter: blur(14px) saturate(1.5);
+  }
+
+  .liquid-glass--sm .liquid-glass__pane { padding: var(--sp-4, 1rem); }
+  .liquid-glass--md .liquid-glass__pane { padding: var(--sp-6, 1.5rem); }
+  .liquid-glass--lg .liquid-glass__pane { padding: var(--sp-8, 2rem); }
+
+  /* Chromium only: refract the backdrop through the SVG displacement filter. */
+  @supports (-webkit-app-region: none) {
+    .liquid-glass__pane {
+      backdrop-filter: var(--lg-refract);
+    }
+  }
+
+  .liquid-glass__header {
+    margin-bottom: var(--sp-3, 0.75rem);
+  }
+
+  .liquid-glass__title {
+    margin: 0 0 0.25rem;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--c-text-1);
+    text-shadow: 0 1px 8px color-mix(in srgb, var(--c-bg) 60%, transparent);
+  }
+
+  .liquid-glass__subtitle {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: var(--c-text-1);
+    opacity: 0.85;
+    text-shadow: 0 1px 8px color-mix(in srgb, var(--c-bg) 60%, transparent);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .liquid-glass__orb {
+      animation: none;
+    }
+  }
+</style>

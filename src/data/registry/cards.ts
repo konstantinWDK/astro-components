@@ -253,4 +253,88 @@ import { PricingCard } from 'astro-component-kit';
     code: source('cards/StatsTrendCard.astro'),
     usage: `<StatsTrendCard title="Active Subscriptions" value="14,290" change="+12.8%" isPositive={true} subtitle="Compared to previous 30 days" />`,
   },
+  {
+    slug: 'rain-glass-card',
+    name: 'Rain Glass Card',
+    description: 'Frosted glass pane covered in water droplets that slowly slide down. Pure CSS.',
+    category: 'cards',
+    tags: ["card","glass","rain","css"],
+    featured: true,
+    code: source('cards/RainGlassCard.astro'),
+    usage: `---
+import { RainGlassCard } from 'astro-component-kit/cards';
+---
+
+<RainGlassCard title="Rainy window" subtitle="Condensation and soft blur." drops={14} />`,
+  },
+  {
+    slug: 'liquid-glass-card',
+    name: 'Liquid Glass Card',
+    description: 'Glass panel that refracts what is behind it through an SVG displacement filter, with a frosted-blur fallback.',
+    category: 'cards',
+    tags: ["card","glass","liquid","svg"],
+    featured: true,
+    code: source('cards/LiquidGlassCard.astro'),
+    usage: `---
+import { LiquidGlassCard } from 'astro-component-kit/cards';
+---
+
+<LiquidGlassCard title="Liquid glass" refraction={36} />`,
+  },
+  {
+    slug: 'aurora-border-card',
+    name: 'Aurora Border Card',
+    description: 'Card with a rotating aurora gradient ring and a soft glow underneath.',
+    category: 'cards',
+    tags: ["card","aurora","border","gradient"],
+    featured: true,
+    code: source('cards/AuroraBorderCard.astro'),
+    usage: `---
+import { AuroraBorderCard } from 'astro-component-kit/cards';
+---
+
+<AuroraBorderCard title="Aurora border" variant="primary" duration={6} />`,
+  },
+  {
+    slug: 'spotlight-card',
+    name: 'Spotlight Card',
+    description: 'Card whose surface and border light up under the pointer. Renders a link when href is set.',
+    category: 'cards',
+    tags: ["card","spotlight","hover","glow"],
+    featured: true,
+    code: source('cards/SpotlightCard.astro'),
+    usage: `---
+import { SpotlightCard } from 'astro-component-kit/cards';
+---
+
+<SpotlightCard title="Spotlight card" href="/docs" />`,
+  },
+  {
+    slug: 'holo-card',
+    name: 'Holo Card',
+    description: 'Collectible-style card with a holographic foil, glare and 3D tilt that follow the pointer.',
+    category: 'cards',
+    tags: ["card","holographic","tilt","foil"],
+    featured: true,
+    code: source('cards/HoloCard.astro'),
+    usage: `---
+import { HoloCard } from 'astro-component-kit/cards';
+---
+
+<HoloCard label="Rare" title="Holo card" subtitle="Tilt it." />`,
+  },
+  {
+    slug: 'flip-card',
+    name: 'Flip Card',
+    description: 'Two-sided 3D flip card with an accessible toggle button and optional hover flip.',
+    category: 'cards',
+    tags: ["card","flip","3d","interactive"],
+    featured: true,
+    code: source('cards/FlipCard.astro'),
+    usage: `---
+import { FlipCard } from 'astro-component-kit/cards';
+---
+
+<FlipCard frontTitle="Front" backTitle="Back" trigger="hover" />`,
+  },
 ];

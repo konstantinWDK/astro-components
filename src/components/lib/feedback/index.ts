@@ -25,3 +25,6 @@ export { default as ProgressRingCounter } from './ProgressRingCounter.astro';
 export { default as ToastNotificationGroup } from './ToastNotificationGroup.astro';
 export { default as AnnouncementBanner } from './AnnouncementBanner.astro';
 export { default as AttachmentList } from './AttachmentList.astro';
+export { default as TideLoader } from './TideLoader.astro';
+export { default as HourglassLoader } from './HourglassLoader.astro';
+export { default as ChompLoader } from './ChompLoader.astro';

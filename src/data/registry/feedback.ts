@@ -292,4 +292,46 @@ import { AttachmentList } from 'astro-component-kit';
 
 <AttachmentList files={[{ name: 'brief.pdf', size: '2.4 MB', type: 'PDF', progress: 64 }]} />`,
   },
+  {
+    slug: 'tide-loader',
+    name: 'Tide Loader',
+    description: 'Circular loader with two layered waves rising and falling inside a ring. Pure CSS.',
+    category: 'feedback',
+    tags: ["loader","spinner","water","css"],
+    featured: true,
+    code: source('feedback/TideLoader.astro'),
+    usage: `---
+import { TideLoader } from 'astro-component-kit/feedback';
+---
+
+<TideLoader size="md" label="Loading" />`,
+  },
+  {
+    slug: 'hourglass-loader',
+    name: 'Hourglass Loader',
+    description: 'SVG hourglass that drains its sand, flips over and repeats.',
+    category: 'feedback',
+    tags: ["loader","hourglass","svg","waiting"],
+    featured: true,
+    code: source('feedback/HourglassLoader.astro'),
+    usage: `---
+import { HourglassLoader } from 'astro-component-kit/feedback';
+---
+
+<HourglassLoader size="md" />`,
+  },
+  {
+    slug: 'chomp-loader',
+    name: 'Chomp Loader',
+    description: 'A round muncher chewing along a scrolling trail of dots.',
+    category: 'feedback',
+    tags: ["loader","playful","retro","css"],
+    featured: true,
+    code: source('feedback/ChompLoader.astro'),
+    usage: `---
+import { ChompLoader } from 'astro-component-kit/feedback';
+---
+
+<ChompLoader size="md" />`,
+  },
 ];
