@@ -224,4 +224,18 @@ export const typography: ComponentDoc[] = [
     code: source('typography/HackerDecodeText.astro'),
     usage: `<HackerDecodeText text="CYBERNETIC_INTERFACE_INITIALIZED" speed={40} />`,
   },
+  {
+    slug: 'code-snippet',
+    name: 'Code Snippet',
+    description: "Syntax-highlighted code with Astro's built-in Shiki: file tabs, language badge, line numbers, highlighted lines and a copy button.",
+    category: 'typography',
+    tags: ["typography", "code", "syntax", "copy", "docs"],
+    featured: true,
+    code: source('typography/CodeSnippet.astro'),
+    usage: `---
+import { CodeSnippet } from 'astro-component-kit';
+---
+
+<CodeSnippet code="npm install astro-component-kit" lang="bash" filename="Terminal" variant="terminal" lineNumbers={false} highlight={[]} />`,
+  },
 ];

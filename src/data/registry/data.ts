@@ -224,4 +224,79 @@ export const data: ComponentDoc[] = [
     code: source('data/SortableTable.astro'),
     usage: `<SortableTable caption="Projects" sortKey="budget" sortDir="desc" columns={[{ key: 'name', label: 'Project', sortable: true }, { key: 'budget', label: 'Budget', sortable: true, align: 'end' }]} rows={[{ name: 'Atlas', budget: 18400 }, { name: 'Docs', budget: 5600 }]} />`,
   },
+  {
+    slug: 'avatar',
+    name: 'Avatar',
+    description: "User picture with an initials fallback coloured from the name, presence dot, ring and corner badge in five sizes.",
+    category: 'data',
+    tags: ["data", "avatar", "user", "presence"],
+    featured: true,
+    code: source('data/Avatar.astro'),
+    usage: `---
+import { Avatar } from 'astro-component-kit';
+---
+
+<Avatar name="Marta Ruiz" status="online" />
+<Avatar name="Leo Park" src="/me.jpg" size="lg" variant="primary" badge={3} />`,
+  },
+  {
+    slug: 'list-item',
+    name: 'List Item',
+    description: "Row for settings, inboxes and directories with media, title, description, meta and a trailing action, or a whole-row link.",
+    category: 'data',
+    tags: ["data", "list", "item", "row", "settings"],
+    featured: true,
+    code: source('data/ListItem.astro'),
+    usage: `---
+import { ListItem } from 'astro-component-kit';
+---
+
+<ListItem title="Two-factor authentication" action="Enable" />
+<ListItem title="Billing" description="Visa ending 4242" icon="card" href="/billing" />`,
+  },
+  {
+    slug: 'price-tag',
+    name: 'Price Tag',
+    description: "Locale-aware price with currency, compare-at price and discount badge, billing period and a note, read correctly by screen readers.",
+    category: 'data',
+    tags: ["data", "price", "currency", "ecommerce", "pricing"],
+    featured: true,
+    code: source('data/PriceTag.astro'),
+    usage: `---
+import { PriceTag } from 'astro-component-kit';
+---
+
+<PriceTag amount={79} compareAt={99} period="month" />
+<PriceTag amount={24.5} currency="USD" locale="en-US" period="" from />`,
+  },
+  {
+    slug: 'collapsible',
+    name: 'Collapsible',
+    description: "Single show/hide region on native details/summary with different open and closed labels and a smooth height animation.",
+    category: 'data',
+    tags: ["data", "collapsible", "disclosure", "details"],
+    featured: true,
+    code: source('data/Collapsible.astro'),
+    usage: `---
+import { Collapsible } from 'astro-component-kit';
+---
+
+<Collapsible title="Show build settings" openTitle="Hide build settings">
+  <p>Build command: npm run build</p>
+</Collapsible>`,
+  },
+  {
+    slug: 'video-player',
+    name: 'Video Player',
+    description: "Native video with a themeable control bar: big play button, seek bar, speed, mute, fullscreen, captions and keyboard shortcuts.",
+    category: 'data',
+    tags: ["data", "video", "player", "media", "controls"],
+    featured: true,
+    code: source('data/VideoPlayer.astro'),
+    usage: `---
+import { VideoPlayer } from 'astro-component-kit';
+---
+
+<VideoPlayer src="/videos/tour.mp4" poster="/videos/tour.jpg" title="Product tour" />`,
+  },
 ];

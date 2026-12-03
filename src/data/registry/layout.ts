@@ -203,4 +203,67 @@ export const layout: ComponentDoc[] = [
     code: source('layout/DiagonalSectionDivider.astro'),
     usage: `<DiagonalSectionDivider angle="slant-down" fill="var(--c-bg-subtle)" height={60} />`,
   },
+  {
+    slug: 'aspect-ratio',
+    name: 'Aspect Ratio',
+    description: "Box that locks a width/height ratio for images, video and embeds, with a loading shimmer and an optional caption.",
+    category: 'layout',
+    tags: ["layout", "aspect-ratio", "media", "image"],
+    featured: true,
+    code: source('layout/AspectRatio.astro'),
+    usage: `---
+import { AspectRatio } from 'astro-component-kit';
+---
+
+<AspectRatio ratio="4/3" src="/images/architecture/hero.webp" alt="Concrete house at dusk" />
+<AspectRatio ratio="16/9"><iframe src="https://www.youtube-nocookie.com/embed/ID" title="Video"></iframe></AspectRatio>`,
+  },
+  {
+    slug: 'separator',
+    name: 'Separator',
+    description: "Horizontal or vertical divider: solid, gradient, dashed or dotted, with an optional centred or aligned label.",
+    category: 'layout',
+    tags: ["layout", "separator", "divider", "hr"],
+    featured: true,
+    code: source('layout/Separator.astro'),
+    usage: `---
+import { Separator } from 'astro-component-kit';
+---
+
+<Separator />
+<Separator label="or" />
+<Separator variant="gradient" size="lg" />`,
+  },
+  {
+    slug: 'resizable-panels',
+    name: 'Resizable Panels',
+    description: "Two panes split by a draggable, keyboard-operable handle, horizontal or vertical, with size limits and remembered layout.",
+    category: 'layout',
+    tags: ["layout", "resizable", "split", "panels", "editor"],
+    featured: true,
+    code: source('layout/ResizablePanels.astro'),
+    usage: `---
+import { ResizablePanels } from 'astro-component-kit';
+---
+
+<ResizablePanels initial={30} storageKey="editor">
+  <div slot="first">Files</div>
+  <div slot="second">Editor</div>
+</ResizablePanels>`,
+  },
+  {
+    slug: 'marquee',
+    name: 'Marquee',
+    description: "Infinite scroller for words, badges or any slotted markup in four directions, with edge fade, hover pause and a pause button.",
+    category: 'layout',
+    tags: ["layout", "marquee", "scroll", "ticker", "animation"],
+    featured: true,
+    code: source('layout/Marquee.astro'),
+    usage: `---
+import { Marquee } from 'astro-component-kit';
+---
+
+<Marquee items={['Accessible', 'Zero dependencies', 'Dark mode first']} />
+<Marquee direction="right" variant="outline" size="lg" />`,
+  },
 ];

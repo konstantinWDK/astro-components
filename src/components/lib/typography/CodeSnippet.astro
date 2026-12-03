@@ -1,0 +1,162 @@
+---
+/**
+ * CodeSnippet — Syntax-highlighted code block (Astro's built-in Shiki) with
+ * a file name tab, language badge, optional line numbers, highlighted
+ * lines and a copy button. Supports multiple files as tabs.
+ *
+ * @param {string} code - Source code (single file).
+ * @param {string} lang - Language for highlighting (astro|ts|js|css|html|bash|json…).
+ * @param {string} filename - Tab title for the single file.
+ * @param {File[]} files - Several files as tabs: { name, code, lang }.
+ * @param {boolean} lineNumbers - Show line numbers.
+ * @param {number[]} highlight - 1-based line numbers to highlight.
+ * @param {string} theme - Shiki theme name.
+ * @param {string} variant - Frame style (window|plain|terminal).
+ * @param {string} size - Font size (sm|md|lg).
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: tabs follow the WAI-ARIA tabs pattern (arrow keys); the
+ * code region is focusable so it can be scrolled by keyboard; the copy
+ * button announces "Copied" through a polite live region.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import { Code } from 'astro:components';
+
+interface File { name: string; code: string; lang?: string }
+interface Props extends HTMLAttributes<'div'> {
+  code?: string;
+  lang?: string;
+  filename?: string;
+  files?: File[];
+  lineNumbers?: boolean;
+  highlight?: number[];
+  theme?: string;
+  variant?: 'window' | 'plain' | 'terminal';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  code = `---
+import { GlassButton } from 'astro-component-kit';
+---
+
+<GlassButton variant="primary" size="lg">
+  Get started
+</GlassButton>`,
+  lang = 'astro',
+  filename = 'src/pages/index.astro',
+  files,
+  lineNumbers = true,
+  highlight = [5],
+  theme = 'github-dark-default',
+  variant = 'window',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+
+const list: File[] = files?.length ? files : [{ name: filename, code, lang }];
+const uid = `cs-${Math.random().toString(36).slice(2, 8)}`;
+const hl = JSON.stringify(highlight);
+---
+
+<div class:list={['code-snippet', `code-snippet--${variant}`, `code-snippet--${size}`, { 'code-snippet--lines': lineNumbers }, className]} data-code-snippet data-hl={hl} {...rest}>
+  <div class="code-snippet__head">
+    {variant === 'window' && <span class="code-snippet__dots" aria-hidden="true"><i></i><i></i><i></i></span>}
+    {variant === 'terminal' && <span class="code-snippet__prompt" aria-hidden="true">$</span>}
+    {list.length > 1 ? (
+      <div class="code-snippet__tabs" role="tablist" aria-label="Files">
+        {list.map((f, i) => (
+          <button type="button" role="tab" id={`${uid}-t${i}`} aria-controls={`${uid}-p${i}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} class="code-snippet__tab">{f.name}</button>
+        ))}
+      </div>
+    ) : (
+      <span class="code-snippet__name">{list[0].name}</span>
+    )}
+    <span class="code-snippet__lang" aria-hidden="true" data-lang>{list[0].lang ?? lang}</span>
+    <button type="button" class="code-snippet__copy" aria-label="Copy code" data-copy>
+      <svg class="code-snippet__i-copy" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 9h11v11H9zM5 15H4V4h11v1" /></svg>
+      <svg class="code-snippet__i-ok" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
+    </button>
+  </div>
+  {list.map((f, i) => (
+    <div class="code-snippet__panel" id={`${uid}-p${i}`} role={list.length > 1 ? 'tabpanel' : undefined} aria-labelledby={list.length > 1 ? `${uid}-t${i}` : undefined} hidden={i !== 0} data-lang={f.lang ?? lang}>
+      <Code code={f.code.trim()} lang={(f.lang ?? lang) as any} theme={theme as any} />
+      <textarea class="code-snippet__raw" hidden aria-hidden="true" tabindex="-1">{f.code.trim()}</textarea>
+    </div>
+  ))}
+  <span class="code-snippet__sr" role="status" aria-live="polite" data-status></span>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-code-snippet]').forEach((root) => {
+    const hl: number[] = JSON.parse(root.dataset.hl || '[]');
+    root.querySelectorAll('pre').forEach((pre) => {
+      pre.setAttribute('tabindex', '0');
+      pre.querySelectorAll('.line').forEach((line, i) => { if (hl.includes(i + 1)) line.classList.add('is-hl'); });
+    });
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const panels = [...root.querySelectorAll<HTMLElement>('.code-snippet__panel')];
+    const lang = root.querySelector<HTMLElement>('[data-lang]');
+    const select = (n: number, focus = false) => {
+      tabs.forEach((t, i) => { t.setAttribute('aria-selected', String(i === n)); t.tabIndex = i === n ? 0 : -1; });
+      panels.forEach((p, i) => { p.hidden = i !== n; });
+      if (lang) lang.textContent = panels[n]?.dataset.lang ?? '';
+      if (focus) tabs[n]?.focus();
+    };
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => select(i));
+      t.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') { e.preventDefault(); select((i + 1) % tabs.length, true); }
+        if (e.key === 'ArrowLeft') { e.preventDefault(); select((i - 1 + tabs.length) % tabs.length, true); }
+      });
+    });
+    const copy = root.querySelector<HTMLButtonElement>('[data-copy]');
+    const status = root.querySelector<HTMLElement>('[data-status]');
+    copy?.addEventListener('click', async () => {
+      const raw = panels.find((p) => !p.hidden)?.querySelector('textarea')?.value ?? '';
+      try { await navigator.clipboard.writeText(raw); } catch { return; }
+      root.classList.add('is-copied');
+      copy.setAttribute('aria-label', 'Copied');
+      if (status) status.textContent = 'Code copied to clipboard';
+      setTimeout(() => { root.classList.remove('is-copied'); copy.setAttribute('aria-label', 'Copy code'); if (status) status.textContent = ''; }, 1800);
+    });
+  });
+</script>
+
+<style>
+  .code-snippet { --cs-fs: 0.875rem; width: 100%; max-width: 720px; border-radius: var(--r-lg, 14px); overflow: hidden; border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.1); background: #0d1117; }
+  .code-snippet--sm { --cs-fs: 0.8125rem; }
+  .code-snippet--lg { --cs-fs: 0.9375rem; }
+  .code-snippet--plain { background: #0d1117; }
+  .code-snippet [hidden] { display: none !important; }
+  .code-snippet__head { display: flex; align-items: center; gap: 0.75rem; min-height: 44px; padding: 0 0.25rem 0 1rem; border-bottom: 1px solid rgb(255 255 255 / 0.08); background: rgb(255 255 255 / 0.03); }
+  .code-snippet--plain .code-snippet__head { background: transparent; }
+  .code-snippet__dots { display: flex; gap: 6px; }
+  .code-snippet__dots i { width: 10px; height: 10px; border-radius: 50%; background: rgb(255 255 255 / 0.18); }
+  .code-snippet__dots i:first-child { background: #ff5f57; }
+  .code-snippet__dots i:nth-child(2) { background: #febc2e; }
+  .code-snippet__dots i:nth-child(3) { background: #28c840; }
+  .code-snippet__prompt { font: 700 0.875rem var(--font-mono, monospace); color: #28c840; }
+  .code-snippet__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 0.8125rem var(--font-mono, monospace); color: #c9d1d9; }
+  .code-snippet__tabs { display: flex; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; align-self: stretch; }
+  .code-snippet__tab { position: relative; min-height: 44px; padding: 0 0.875rem; border: 0; background: none; cursor: pointer; white-space: nowrap; font: 500 0.8125rem var(--font-mono, monospace); color: #8b949e; }
+  .code-snippet__tab[aria-selected='true'] { color: #f0f6fc; }
+  .code-snippet__tab[aria-selected='true']::after { content: ''; position: absolute; left: 0.5rem; right: 0.5rem; bottom: -1px; height: 2px; border-radius: 2px; background: var(--c-primary, #d4a017); }
+  .code-snippet__tab:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: -4px; border-radius: 8px; }
+  .code-snippet__lang { padding: 0.125rem 0.5rem; border-radius: 6px; font: 700 0.6875rem var(--font-mono, monospace); text-transform: uppercase; color: #8b949e; background: rgb(255 255 255 / 0.06); }
+  .code-snippet__copy { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; color: #8b949e; cursor: pointer; position: relative; }
+  .code-snippet__copy::before { content: ''; position: absolute; inset: -2px; }
+  .code-snippet__copy:hover { color: #f0f6fc; background: rgb(255 255 255 / 0.08); }
+  .code-snippet__copy:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 0; }
+  .code-snippet__i-ok, .code-snippet.is-copied .code-snippet__i-copy { display: none; }
+  .code-snippet.is-copied .code-snippet__i-ok { display: block; color: #3fb950; }
+
+  .code-snippet__panel :global(pre) { margin: 0; padding: 1rem 0; overflow-x: auto; font: 500 var(--cs-fs) / 1.7 var(--font-mono, monospace); background: transparent !important; counter-reset: cs-line; }
+  .code-snippet__panel :global(pre:focus-visible) { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: -2px; }
+  .code-snippet__panel :global(code) { display: block; min-width: fit-content; }
+  .code-snippet__panel :global(.line) { display: inline-block; width: 100%; padding: 0 1.25rem; box-sizing: border-box; }
+  .code-snippet--lines .code-snippet__panel :global(.line)::before { counter-increment: cs-line; content: counter(cs-line); display: inline-block; width: 2ch; margin-right: 1.25rem; text-align: right; color: #484f58; user-select: none; }
+  .code-snippet__panel :global(.line.is-hl) { background: color-mix(in srgb, var(--c-primary, #d4a017) 14%, transparent); }
+  .code-snippet__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>

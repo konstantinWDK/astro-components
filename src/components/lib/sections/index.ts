@@ -299,3 +299,7 @@ export { default as MotoSizeGuide } from './MotoSizeGuide.astro';
 export { default as MotoCart } from './MotoCart.astro';
 export { default as MotoFaq } from './MotoFaq.astro';
 export { default as MotoFooter } from './MotoFooter.astro';
+export { default as LinkInBioSection } from './LinkInBioSection.astro';
+export { default as DocsArticleSection } from './DocsArticleSection.astro';
+export { default as ContentSplitSection } from './ContentSplitSection.astro';
+export { default as ServicesCardsSection } from './ServicesCardsSection.astro';

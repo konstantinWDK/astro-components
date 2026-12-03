@@ -238,4 +238,18 @@ import { BreadcrumbsMinimal } from 'astro-component-kit';
     code: source('navigation/StepBreadcrumbBar.astro'),
     usage: `<StepBreadcrumbBar steps={[{ label: 'Cart', status: 'completed' }, { label: 'Shipping', status: 'current' }, { label: 'Payment', status: 'upcoming' }]} />`,
   },
+  {
+    slug: 'table-of-contents',
+    name: 'Table Of Contents',
+    description: "\"On this page\" index with scroll-spy, nested h2/h3 levels, reading progress and auto-collection of headings from your article.",
+    category: 'navigation',
+    tags: ["navigation", "toc", "scrollspy", "docs", "article"],
+    featured: true,
+    code: source('navigation/TableOfContents.astro'),
+    usage: `---
+import { TableOfContents } from 'astro-component-kit';
+---
+
+<TableOfContents source="#article" headings={[]} />`,
+  },
 ];

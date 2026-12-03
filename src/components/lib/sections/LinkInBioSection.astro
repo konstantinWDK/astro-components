@@ -1,0 +1,166 @@
+---
+/**
+ * LinkInBioSection — One-column "link in bio" page: avatar, name, short
+ * bio, social icons, a featured card and a stack of link buttons.
+ *
+ * @param {string} name - Display name.
+ * @param {string} handle - @handle under the name.
+ * @param {string} bio - One or two lines about you.
+ * @param {string} avatar - Avatar image URL.
+ * @param {Social[]} socials - Icons: { network, href }.
+ * @param {Featured} featured - Highlight card: { title, text, image, href, label }.
+ * @param {LinkItem[]} links - Buttons: { label, href, note?, icon? }.
+ * @param {string} variant - Look (glass|solid|outline).
+ * @param {string} size - Column width (sm|md|lg).
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: single <main>-friendly section with an <h1>, links are
+ * real anchors with visible text, social icons carry aria-labels, focus
+ * rings on every link, 52px tall buttons.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+type Network = 'instagram' | 'youtube' | 'tiktok' | 'github' | 'x' | 'mail';
+interface Social { network: Network; href: string }
+interface Featured { title: string; text: string; image: string; href: string; label?: string }
+interface LinkItem { label: string; href: string; note?: string; icon?: 'shop' | 'calendar' | 'play' | 'mail' | 'doc' | 'link' }
+interface Props extends HTMLAttributes<'section'> {
+  name?: string;
+  handle?: string;
+  bio?: string;
+  avatar?: string;
+  socials?: Social[];
+  featured?: Featured | null;
+  links?: LinkItem[];
+  variant?: 'glass' | 'solid' | 'outline';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  name = 'Inés Calvo',
+  handle = '@ines.ceramics',
+  bio = 'Ceramic artist in Valencia. Small-batch tableware, workshops on weekends.',
+  avatar = '',
+  socials = [
+    { network: 'instagram', href: '#' },
+    { network: 'youtube', href: '#' },
+    { network: 'tiktok', href: '#' },
+    { network: 'mail', href: 'mailto:hello@example.com' },
+  ],
+  featured = { title: 'Spring collection is live', text: '42 new pieces glazed in sea-salt blue.', image: '/images/perfumery/hero.webp', href: '#', label: 'Shop now' },
+  links = [
+    { label: 'Online shop', href: '#', note: 'Ships in 3–5 days', icon: 'shop' },
+    { label: 'Book a wheel workshop', href: '#', note: 'Saturdays · 3 h', icon: 'calendar' },
+    { label: 'Studio vlog', href: '#', icon: 'play' },
+    { label: 'Wholesale & press kit', href: '#', icon: 'doc' },
+    { label: 'Newsletter', href: '#', icon: 'mail' },
+  ],
+  variant = 'glass',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+
+const socialPaths: Record<Network, string> = {
+  instagram: 'M4 4h16v16H4zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM17 6.8v.01',
+  youtube: 'M3 7.5C3 6 4 5 5.5 5h13C20 5 21 6 21 7.5v9c0 1.5-1 2.5-2.5 2.5h-13C4 19 3 18 3 16.5zM10 9v6l5-3z',
+  tiktok: 'M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5M14 3c.5 2.5 2.5 4.5 5 4.5',
+  github: 'M9 19c-4 1.3-4-2-6-2.5M15 21v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1-.3-3.4 1.3a11.6 11.6 0 0 0-6 0C6.8 2.8 5.8 3.1 5.8 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4.4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21',
+  x: 'M4 4l16 16M20 4 4 20',
+  mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
+};
+const linkPaths: Record<string, string> = {
+  shop: 'M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  play: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10 8.5v7l5.5-3.5z',
+  mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
+  doc: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+};
+const label: Record<Network, string> = { instagram: 'Instagram', youtube: 'YouTube', tiktok: 'TikTok', github: 'GitHub', x: 'X', mail: 'Email' };
+---
+
+<section class:list={['link-bio', `link-bio--${variant}`, `link-bio--${size}`, className]} {...rest}>
+  <div class="link-bio__col">
+    {avatar ? <img class="link-bio__avatar" src={avatar} alt="" width="96" height="96" loading="eager" decoding="async" /> : <span class="link-bio__avatar link-bio__avatar--initials" aria-hidden="true">{name.split(' ').map((p) => p[0]).slice(0, 2).join('')}</span>}
+    <h1 class="link-bio__name">{name}</h1>
+    <p class="link-bio__handle">{handle}</p>
+    <p class="link-bio__bio">{bio}</p>
+    <ul class="link-bio__socials">
+      {socials.map((s) => (
+        <li>
+          <a href={s.href} aria-label={label[s.network]} class="link-bio__social">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={socialPaths[s.network]} /></svg>
+          </a>
+        </li>
+      ))}
+    </ul>
+    {featured && (
+      <a class="link-bio__featured" href={featured.href}>
+        <img src={featured.image} alt="" width="640" height="360" loading="lazy" decoding="async" />
+        <span class="link-bio__featured-body">
+          <strong>{featured.title}</strong>
+          <span>{featured.text}</span>
+          {featured.label && <span class="link-bio__featured-cta">{featured.label} →</span>}
+        </span>
+      </a>
+    )}
+    <ul class="link-bio__links">
+      {links.map((l) => (
+        <li>
+          <a class="link-bio__link" href={l.href}>
+            <span class="link-bio__link-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={linkPaths[l.icon ?? 'link']} /></svg>
+            </span>
+            <span class="link-bio__link-text">
+              <span>{l.label}</span>
+              {l.note && <small>{l.note}</small>}
+            </span>
+            <svg class="link-bio__arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<style>
+  .link-bio { --lb-w: 480px; position: relative; padding: clamp(2.5rem, 8vw, 4.5rem) 1.25rem; overflow: hidden; }
+  .link-bio--sm { --lb-w: 400px; }
+  .link-bio--lg { --lb-w: 560px; }
+  .link-bio::before { content: ''; position: absolute; inset: -20% -10% auto; height: 70%; background: radial-gradient(closest-side, color-mix(in srgb, var(--c-primary, #d4a017) 22%, transparent), transparent); pointer-events: none; }
+  .link-bio__col { position: relative; display: flex; flex-direction: column; align-items: center; max-width: var(--lb-w); margin: 0 auto; text-align: center; }
+  .link-bio__avatar { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 3px var(--c-bg, #050505), 0 0 0 5px var(--c-primary, #d4a017); }
+  .link-bio__avatar--initials { display: grid; place-items: center; font-size: 2rem; font-weight: 800; color: var(--c-primary-light, #d4a017); background: color-mix(in srgb, var(--c-primary, #d4a017) 16%, var(--c-bg-1, #0d0d0d)); }
+  .link-bio__name { margin: 1.25rem 0 0; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; color: var(--c-text-1, #fff); }
+  .link-bio__handle { margin: 0.25rem 0 0; font-size: 0.875rem; color: var(--c-primary-light, #d4a017); }
+  .link-bio__bio { margin: 0.75rem 0 0; max-width: 34ch; font-size: 0.9375rem; line-height: 1.6; color: var(--c-text-2, #a3a3a3); }
+  .link-bio__socials { display: flex; gap: 0.25rem; margin: 1.25rem 0 0; padding: 0; list-style: none; }
+  .link-bio__social { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--c-text-2, #a3a3a3); transition: color 0.2s ease, background 0.2s ease; }
+  .link-bio__social:hover { color: var(--c-text-1, #fff); background: rgb(var(--ink-rgb, 255 255 255) / 0.08); }
+
+  .link-bio__featured { display: grid; width: 100%; margin-top: 1.75rem; overflow: hidden; border-radius: var(--r-xl, 20px); text-align: left; text-decoration: none; color: inherit; border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.1); background: var(--c-bg-1, #0d0d0d); }
+  .link-bio__featured img { width: 100%; aspect-ratio: 16 / 8; object-fit: cover; transition: transform 0.5s ease; }
+  .link-bio__featured:hover img { transform: scale(1.04); }
+  .link-bio__featured-body { display: grid; gap: 0.25rem; padding: 1rem 1.125rem 1.125rem; font-size: 0.875rem; color: var(--c-text-2, #a3a3a3); }
+  .link-bio__featured-body strong { font-size: 1.0625rem; color: var(--c-text-1, #fff); }
+  .link-bio__featured-cta { margin-top: 0.375rem; font-weight: 700; color: var(--c-primary-light, #d4a017); }
+
+  .link-bio__links { display: grid; gap: 0.625rem; width: 100%; margin: 1rem 0 0; padding: 0; list-style: none; }
+  .link-bio__link {
+    display: flex; align-items: center; gap: 0.875rem; min-height: 56px; padding: 0.5rem 1rem 0.5rem 0.5rem; text-align: left; text-decoration: none;
+    border-radius: var(--r-lg, 16px); color: var(--c-text-1, #fff); font-weight: 650; transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+  }
+  .link-bio--glass .link-bio__link { background: rgb(var(--ink-rgb, 255 255 255) / 0.05); border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.1); backdrop-filter: blur(10px); }
+  .link-bio--solid .link-bio__link { background: var(--c-bg-2, #171717); border: 1px solid transparent; }
+  .link-bio--outline .link-bio__link { background: transparent; border: 1.5px solid rgb(var(--ink-rgb, 255 255 255) / 0.3); border-radius: var(--r-full, 999px); }
+  .link-bio__link:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--c-primary, #d4a017) 55%, transparent); }
+  .link-bio__link-icon { display: grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; border-radius: var(--r-md, 12px); background: color-mix(in srgb, var(--c-primary, #d4a017) 14%, transparent); color: var(--c-primary-light, #d4a017); }
+  .link-bio--outline .link-bio__link-icon { border-radius: 50%; }
+  .link-bio__link-text { display: grid; flex: 1; gap: 0.125rem; }
+  .link-bio__link-text small { font-size: 0.75rem; font-weight: 500; color: var(--c-text-3, #737373); }
+  .link-bio__arrow { color: var(--c-text-3, #737373); transition: transform 0.2s ease, color 0.2s ease; }
+  .link-bio__link:hover .link-bio__arrow { color: var(--c-text-1, #fff); transform: translate(2px, -2px); }
+  .link-bio__social:focus-visible, .link-bio__link:focus-visible, .link-bio__featured:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) { .link-bio__link, .link-bio__arrow, .link-bio__featured img { transition: none; } .link-bio__link:hover { transform: none; } }
+</style>

@@ -1,0 +1,134 @@
+---
+/**
+ * HoverCard — Rich preview that appears when you hover or focus a link
+ * (a @username, a repo, a product): avatar, bio, stats and an action.
+ * The link keeps working on its own; the card is supplementary.
+ *
+ * @param {string} trigger - Link text.
+ * @param {string} href - Link destination.
+ * @param {string} name - Card title.
+ * @param {string} handle - Secondary line (handle, path).
+ * @param {string} avatar - Image URL (initials are used when empty).
+ * @param {string} bio - Short description.
+ * @param {Stat[]} stats - Numbers: { label, value }.
+ * @param {string} meta - Small footer line (e.g. "Joined March 2021").
+ * @param {string} placement - Side (bottom|top|right).
+ * @param {string} variant - Card style (primary|secondary|ghost).
+ * @param {string} size - Card width (sm|md|lg).
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: opens on hover AND keyboard focus, closes on Escape and
+ * blur, stays open while hovered (WCAG 1.4.13 hoverable/dismissible);
+ * linked with aria-describedby; short open/close delays avoid flicker.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Stat { label: string; value: string }
+interface Props extends HTMLAttributes<'span'> {
+  trigger?: string;
+  href?: string;
+  name?: string;
+  handle?: string;
+  avatar?: string;
+  bio?: string;
+  stats?: Stat[];
+  meta?: string;
+  placement?: 'bottom' | 'top' | 'right';
+  variant?: 'primary' | 'secondary' | 'ghost';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  trigger = '@lucia.dev',
+  href = '#',
+  name = 'Lucía Ortega',
+  handle = '@lucia.dev',
+  avatar = '',
+  bio = 'Design engineer. Building accessible interfaces and writing about CSS.',
+  stats = [{ label: 'Following', value: '312' }, { label: 'Followers', value: '8.4k' }],
+  meta = 'Joined March 2021',
+  placement = 'bottom',
+  variant = 'secondary',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+const uid = `hc-${Math.random().toString(36).slice(2, 8)}`;
+const initials = name.split(' ').map((p) => p[0]).slice(0, 2).join('');
+---
+
+<span class:list={['hover-card', `hover-card--${placement}`, `hover-card--${variant}`, `hover-card--${size}`, className]} data-hover-card {...rest}>
+  <a class="hover-card__trigger" href={href} aria-describedby={uid}>{trigger}</a>
+  <span class="hover-card__card" id={uid} role="tooltip" data-card>
+    <span class="hover-card__top">
+      <span class="hover-card__avatar" aria-hidden="true">
+        {avatar ? <img src={avatar} alt="" width="48" height="48" loading="lazy" decoding="async" /> : initials}
+      </span>
+      <span class="hover-card__id">
+        <strong class="hover-card__name">{name}</strong>
+        <span class="hover-card__handle">{handle}</span>
+      </span>
+    </span>
+    {bio && <span class="hover-card__bio">{bio}</span>}
+    {stats.length > 0 && (
+      <span class="hover-card__stats">
+        {stats.map((s) => <span><strong>{s.value}</strong> {s.label}</span>)}
+      </span>
+    )}
+    {meta && (
+      <span class="hover-card__meta">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" /></svg>
+        {meta}
+      </span>
+    )}
+  </span>
+</span>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-hover-card]').forEach((root) => {
+    const trigger = root.querySelector<HTMLAnchorElement>('.hover-card__trigger');
+    let openT = 0; let closeT = 0;
+    const show = () => { clearTimeout(closeT); openT = window.setTimeout(() => root.classList.add('is-open'), 300); };
+    const hide = (delay = 150) => { clearTimeout(openT); closeT = window.setTimeout(() => root.classList.remove('is-open'), delay); };
+    root.addEventListener('pointerenter', show);
+    root.addEventListener('pointerleave', () => hide());
+    trigger?.addEventListener('focus', () => { clearTimeout(closeT); root.classList.add('is-open'); });
+    trigger?.addEventListener('blur', () => hide(0));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && root.classList.contains('is-open')) hide(0); });
+  });
+</script>
+
+<style>
+  .hover-card { --hc-w: 300px; position: relative; display: inline-block; }
+  .hover-card--sm { --hc-w: 250px; }
+  .hover-card--lg { --hc-w: 360px; }
+  .hover-card__trigger { color: var(--c-primary-light, #d4a017); font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; border-radius: 4px; }
+  .hover-card__trigger:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 3px; }
+
+  .hover-card__card {
+    position: absolute; z-index: 50; left: 0; top: calc(100% + 10px); display: grid; gap: 0.75rem; width: var(--hc-w); box-sizing: border-box; padding: 1rem;
+    border-radius: var(--r-lg, 16px); border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.12);
+    background: var(--c-bg-1, #0d0d0d);
+    box-shadow: 0 20px 50px -20px rgb(0 0 0 / 0.6); color: var(--c-text-1, #fff); text-align: left; white-space: normal;
+    opacity: 0; visibility: hidden; transform: translateY(4px); transition: opacity 0.18s ease, transform 0.18s ease, visibility 0s linear 0.18s;
+  }
+  .hover-card__card::before { content: ''; position: absolute; inset: -12px 0; z-index: -1; }
+  .hover-card--top .hover-card__card { top: auto; bottom: calc(100% + 10px); transform: translateY(-4px); }
+  .hover-card--right .hover-card__card { top: 50%; left: calc(100% + 12px); transform: translate(4px, -50%); }
+  .hover-card--primary .hover-card__card { border-color: color-mix(in srgb, var(--c-primary, #d4a017) 40%, transparent); }
+  .hover-card--ghost .hover-card__card { background: var(--c-bg, #050505); box-shadow: none; }
+  .hover-card.is-open .hover-card__card { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+  .hover-card--right.is-open .hover-card__card { transform: translate(0, -50%); }
+
+  .hover-card__top { display: flex; align-items: center; gap: 0.75rem; }
+  .hover-card__avatar { display: grid; place-items: center; width: 48px; height: 48px; flex-shrink: 0; border-radius: 50%; overflow: hidden; background: color-mix(in srgb, var(--c-primary, #d4a017) 20%, transparent); color: var(--c-primary-light, #d4a017); font-weight: 700; }
+  .hover-card__avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .hover-card__id { display: grid; gap: 0.125rem; min-width: 0; }
+  .hover-card__name { font-size: 0.9375rem; }
+  .hover-card__handle { font-size: 0.8125rem; color: var(--c-text-3, #737373); }
+  .hover-card__bio { font-size: 0.875rem; line-height: 1.55; color: var(--c-text-2, #a3a3a3); }
+  .hover-card__stats { display: flex; gap: 1rem; font-size: 0.8125rem; color: var(--c-text-3, #737373); }
+  .hover-card__stats strong { color: var(--c-text-1, #fff); }
+  .hover-card__meta { display: flex; align-items: center; gap: 0.375rem; padding-top: 0.75rem; border-top: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.08); font-size: 0.75rem; color: var(--c-text-3, #737373); }
+  @media (prefers-reduced-motion: reduce) { .hover-card__card { transition: none; } }
+</style>

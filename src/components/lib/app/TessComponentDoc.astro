@@ -1,0 +1,262 @@
+---
+/**
+ * TessComponentDoc — Documentation page body for one component: sidebar of
+ * all components grouped by category, then breadcrumb, title and status,
+ * a Preview / Code switcher with the live component, installation tabs,
+ * usage, examples (variants, sizes, states), a props table, accessibility
+ * notes, previous / next links and an "On this page" index.
+ *
+ * @param {TessComponent[]} components - Sidebar items.
+ * @param {TessCategory[]} categories - Sidebar groups.
+ * @param {TessProp[]} props - Rows of the API table.
+ * @param {TessRouteMap} routes - Page URLs.
+ * @param {string} current - Slug of the documented component.
+ * @param {string} variant - Layout (three-column|two-column).
+ * @param {string} size - Prose size (sm|md|lg).
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: sidebar nav with aria-current="page" (shown as a filled
+ * pill), Preview/Code is a WAI-ARIA tablist, the props table has a caption
+ * and scoped headers, headings carry ids for the TOC.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import GlassButton from '../buttons/GlassButton.astro';
+import CodeSnippet from '../typography/CodeSnippet.astro';
+import TableOfContents from '../navigation/TableOfContents.astro';
+import { tessComponents, tessCategories, tessButtonProps, tessRoutes, type TessComponent, type TessCategory, type TessProp, type TessRouteMap } from '../templates/component-library/data';
+
+interface Props extends HTMLAttributes<'section'> {
+  components?: TessComponent[];
+  categories?: TessCategory[];
+  props?: TessProp[];
+  routes?: TessRouteMap;
+  current?: string;
+  variant?: 'three-column' | 'two-column';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  components = tessComponents,
+  categories = tessCategories,
+  props: apiProps = tessButtonProps,
+  routes = tessRoutes,
+  current = 'button',
+  variant = 'three-column',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+
+const item = components.find((c) => c.slug === current) ?? components[0];
+const idx = components.indexOf(item);
+const prev = components[idx - 1];
+const next = components[idx + 1];
+const cat = categories.find((c) => c.id === item.category);
+const usage = `---
+import { Button } from 'tessera-ui';
+---
+
+<Button variant="primary">Save changes</Button>
+<Button variant="secondary">Cancel</Button>
+<Button href="/docs" variant="ghost">Read docs</Button>`;
+const source = `---
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'button'> {
+  variant?: 'primary' | 'secondary' | 'ghost';
+  size?: 'sm' | 'md' | 'lg';
+  href?: string;
+  loading?: boolean;
+}
+
+const { variant = 'primary', size = 'md', href, loading = false, class: cls, ...rest } = Astro.props;
+const Tag = href ? 'a' : 'button';
+---
+
+<Tag class:list={['btn', \`btn--\${variant}\`, \`btn--\${size}\`, cls]} href={href} aria-busy={loading || undefined} {...rest}>
+  <slot />
+</Tag>`;
+---
+
+<section class:list={['tess-doc', `tess-doc--${variant}`, `tess-doc--${size}`, className]} data-tess-doc {...rest}>
+  <div class="tess-doc__grid">
+    <nav class="tess-doc__side" aria-label="Components">
+      {categories.map((c) => (
+        <div class="tess-doc__group">
+          <p class="tess-doc__group-title">{c.name}</p>
+          <ul>
+            {components.filter((x) => x.category === c.id).map((x) => (
+              <li>
+                <a href={x.slug === current ? routes.component : `${routes.components}?q=${encodeURIComponent(x.name)}`} aria-current={x.slug === current ? 'page' : undefined}>
+                  {x.name}
+                  {x.status !== 'stable' && <span class="tess-doc__dot" aria-label={x.status === 'new' ? 'new' : 'beta'}></span>}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </nav>
+
+    <article class="tess-doc__main" id="tess-doc-article">
+      <nav aria-label="Breadcrumb" class="tess-doc__crumbs">
+        <ol><li><a href={routes.home}>Docs</a></li><li><a href={routes.components}>{cat?.name}</a></li><li aria-current="page">{item.name}</li></ol>
+      </nav>
+      <h1 class="tess-doc__title">{item.name}</h1>
+      <p class="tess-doc__lead">{item.description} Renders a native <code>&lt;button&gt;</code>, or an <code>&lt;a&gt;</code> when you pass <code>href</code>.</p>
+      <ul class="tess-doc__badges">
+        <li>Stable</li><li>0 kB JS</li><li>WAI-ARIA button</li>
+      </ul>
+
+      <div class="tess-doc__switch">
+        <div role="tablist" aria-label="Example view" class="tess-doc__tabs">
+          <button type="button" role="tab" id="tess-tab-prev" aria-controls="tess-panel-prev" aria-selected="true">Preview</button>
+          <button type="button" role="tab" id="tess-tab-code" aria-controls="tess-panel-code" aria-selected="false" tabindex="-1">Code</button>
+        </div>
+        <div id="tess-panel-prev" role="tabpanel" aria-labelledby="tess-tab-prev" class="tess-doc__stage">
+          <GlassButton variant="primary">Save changes</GlassButton>
+          <GlassButton variant="secondary">Cancel</GlassButton>
+          <GlassButton variant="ghost" href="#">Read docs</GlassButton>
+        </div>
+        <div id="tess-panel-code" role="tabpanel" aria-labelledby="tess-tab-code" hidden>
+          <CodeSnippet code={usage} lang="astro" filename="Example.astro" highlight={[]} variant="plain" size="sm" />
+        </div>
+      </div>
+
+      <h2 id="installation">Installation</h2>
+      <CodeSnippet files={[{ name: 'CLI', lang: 'bash', code: 'npx tessera-ui add button' }, { name: 'Manual', lang: 'astro', code: source }]} highlight={[]} size="sm" lineNumbers={false} />
+
+      <h2 id="usage">Usage</h2>
+      <p>Import the component and pass a variant. Every native button attribute, such as <code>type</code>, <code>form</code> or <code>aria-*</code>, is forwarded.</p>
+      <CodeSnippet code={usage} lang="astro" filename="src/pages/settings.astro" highlight={[5]} size="sm" />
+
+      <h2 id="examples">Examples</h2>
+      <h3 id="sizes">Sizes</h3>
+      <div class="tess-doc__stage tess-doc__stage--sm">
+        <GlassButton size="sm">Small</GlassButton>
+        <GlassButton size="md">Medium</GlassButton>
+        <GlassButton size="lg">Large</GlassButton>
+      </div>
+      <h3 id="states">States</h3>
+      <div class="tess-doc__stage tess-doc__stage--sm">
+        <GlassButton disabled>Disabled</GlassButton>
+        <GlassButton variant="secondary" disabled>Disabled</GlassButton>
+      </div>
+
+      <h2 id="api">API reference</h2>
+      <div class="tess-doc__table-wrap" tabindex="0" role="region" aria-label="Props table">
+        <table class="tess-doc__table">
+          <caption>Button props</caption>
+          <thead><tr><th scope="col">Prop</th><th scope="col">Type</th><th scope="col">Default</th><th scope="col">Description</th></tr></thead>
+          <tbody>
+            {apiProps.map((p) => (
+              <tr><th scope="row"><code>{p.name}</code></th><td><code>{p.type}</code></td><td><code>{p.default}</code></td><td>{p.description}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="accessibility">Accessibility</h2>
+      <ul class="tess-doc__checks">
+        <li>Uses a real <code>&lt;button&gt;</code>, so Enter and Space work without scripts.</li>
+        <li>Disabled links drop <code>href</code> and set <code>aria-disabled</code>.</li>
+        <li>Focus ring is 2px with 2px offset and passes 3:1 against both themes.</li>
+        <li>Minimum target size is 44 × 44 px on every size.</li>
+      </ul>
+
+      <nav class="tess-doc__pager" aria-label="Previous and next">
+        {prev ? <a href={routes.components}><small>Previous</small><span>← {prev.name}</span></a> : <span></span>}
+        {next && <a href={routes.components} class="tess-doc__next"><small>Next</small><span>{next.name} →</span></a>}
+      </nav>
+    </article>
+
+    <aside class="tess-doc__toc">
+      <TableOfContents source="#tess-doc-article" headings={[]} size="sm" />
+    </aside>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-tess-doc]').forEach((root) => {
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('.tess-doc__tabs [role="tab"]')];
+    const select = (n: number, focus = false) => {
+      tabs.forEach((t, i) => {
+        t.setAttribute('aria-selected', String(i === n));
+        t.tabIndex = i === n ? 0 : -1;
+        const panel = root.querySelector<HTMLElement>(`#${t.getAttribute('aria-controls')}`);
+        if (panel) panel.hidden = i !== n;
+      });
+      if (focus) tabs[n].focus();
+    };
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => select(i));
+      t.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); select((i + 1) % tabs.length, true); }
+      });
+    });
+  });
+</script>
+
+<style>
+  .tess-doc { --td-fs: 1rem; container-type: inline-size; }
+  .tess-doc--sm { --td-fs: 0.9375rem; }
+  .tess-doc--lg { --td-fs: 1.0625rem; }
+  .tess-doc [hidden] { display: none !important; }
+  .tess-doc__grid { display: grid; grid-template-columns: 220px minmax(0, 1fr) 190px; gap: clamp(1.5rem, 3vw, 3rem); max-width: 1320px; margin: 0 auto; padding: clamp(1.5rem, 4vw, 2.5rem) 1.25rem 5rem; }
+  .tess-doc--two-column .tess-doc__grid { grid-template-columns: 220px minmax(0, 1fr); }
+  .tess-doc--two-column .tess-doc__toc { display: none; }
+  .tess-doc__side { position: sticky; top: calc(64px + 1.5rem); align-self: start; display: grid; gap: 1.25rem; max-height: calc(100vh - 64px - 3rem); overflow-y: auto; padding-right: 0.5rem; scrollbar-width: thin; }
+  .tess-doc__group-title { margin: 0 0 0.375rem; padding-left: 0.75rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tess-ink); }
+  .tess-doc__group ul { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
+  .tess-doc__group a { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 34px; padding: 0 0.75rem; border-radius: var(--r-sm, 8px); color: var(--tess-muted); font-size: 0.875rem; text-decoration: none; }
+  .tess-doc__group a:hover { color: var(--tess-ink); background: var(--tess-soft); }
+  .tess-doc__group a[aria-current='page'] { color: var(--tess-ink); font-weight: 650; background: var(--tess-accent-soft); }
+  .tess-doc__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--tess-accent); }
+
+  .tess-doc__main { min-width: 0; font-size: var(--td-fs); line-height: 1.7; color: var(--tess-muted); }
+  .tess-doc__crumbs ol { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 1rem; padding: 0; list-style: none; font-size: 0.8125rem; }
+  .tess-doc__crumbs li + li::before { content: '/'; margin-right: 0.5rem; opacity: 0.5; }
+  .tess-doc__crumbs a { color: var(--tess-muted); text-decoration: none; }
+  .tess-doc__crumbs a:hover { color: var(--tess-ink); }
+  .tess-doc__crumbs [aria-current] { color: var(--tess-ink); }
+  .tess-doc__title { margin: 0; font-size: clamp(2.25rem, 5vw, 3rem); font-weight: 850; letter-spacing: -0.04em; line-height: 1.05; color: var(--tess-ink); }
+  .tess-doc__lead { margin: 0.875rem 0 0; font-size: calc(var(--td-fs) * 1.15); line-height: 1.6; }
+  .tess-doc__badges { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1.25rem 0 0; padding: 0; list-style: none; }
+  .tess-doc__badges li { padding: 0.25rem 0.625rem; border-radius: var(--r-full, 999px); border: 1px solid var(--tess-line); font: 600 0.75rem var(--font-mono, monospace); color: var(--tess-ink); }
+  .tess-doc__main h2 { margin: 3rem 0 1rem; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.025em; color: var(--tess-ink); scroll-margin-top: 90px; }
+  .tess-doc__main h3 { margin: 1.75rem 0 0.75rem; font-size: 1.0625rem; color: var(--tess-ink); scroll-margin-top: 90px; }
+  .tess-doc__main p { margin: 0 0 1rem; }
+  .tess-doc__main :not(pre) > code { padding: 0.0625rem 0.375rem; border-radius: 6px; background: var(--tess-soft); color: var(--tess-ink); font: 500 0.875em var(--font-mono, monospace); }
+  .tess-doc__main :global(.code-snippet) { max-width: none; }
+  .tess-doc__switch { margin-top: 2rem; border-radius: var(--r-lg, 16px); border: 1px solid var(--tess-line); overflow: hidden; }
+  .tess-doc__tabs { display: flex; gap: 0.25rem; padding: 0.375rem; border-bottom: 1px solid var(--tess-line); background: var(--tess-surface); }
+  .tess-doc__tabs button { min-height: 36px; padding: 0 0.875rem; border: 0; border-radius: var(--r-sm, 8px); background: transparent; color: var(--tess-muted); font: 600 0.8125rem var(--font-sans, system-ui); cursor: pointer; }
+  .tess-doc__tabs button[aria-selected='true'] { background: var(--tess-bg); color: var(--tess-ink); box-shadow: 0 0 0 1px var(--tess-line); }
+  .tess-doc__tabs button:focus-visible { outline: 2px solid var(--tess-accent); outline-offset: 2px; }
+  .tess-doc__switch .tess-doc__stage { border: 0; border-radius: 0; }
+  .tess-doc__switch :global(.code-snippet) { border: 0; border-radius: 0; }
+  .tess-doc__stage { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.75rem; min-height: 220px; padding: 2rem; border-radius: var(--r-lg, 16px); border: 1px solid var(--tess-line); background: radial-gradient(circle at 1px 1px, var(--tess-line) 1px, transparent 0) 0 0 / 16px 16px; }
+  .tess-doc__stage--sm { min-height: 140px; }
+  .tess-doc__table-wrap { overflow-x: auto; border-radius: var(--r-lg, 14px); border: 1px solid var(--tess-line); }
+  .tess-doc__table-wrap:focus-visible { outline: 2px solid var(--tess-accent); outline-offset: 2px; }
+  .tess-doc__table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+  .tess-doc__table caption { padding: 0.75rem 1rem; text-align: left; font-weight: 700; color: var(--tess-ink); background: var(--tess-surface); border-bottom: 1px solid var(--tess-line); }
+  .tess-doc__table th, .tess-doc__table td { padding: 0.75rem 1rem; text-align: left; vertical-align: top; border-top: 1px solid var(--tess-line); }
+  .tess-doc__table thead th { font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tess-muted); border-top: 0; }
+  .tess-doc__table tbody th { font-weight: 600; white-space: nowrap; }
+  .tess-doc__table td:nth-child(2) code { color: var(--tess-accent); background: var(--tess-accent-soft); }
+  .tess-doc__checks { display: grid; gap: 0.625rem; margin: 0; padding: 0; list-style: none; }
+  .tess-doc__checks li { position: relative; padding-left: 1.75rem; }
+  .tess-doc__checks li::before { content: ''; position: absolute; left: 0; top: 0.45em; width: 16px; height: 16px; border-radius: 50%; background: var(--tess-accent-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff7a45' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12l4 4 8-8'/%3E%3C/svg%3E") center / 10px no-repeat; }
+  .tess-doc__pager { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 3.5rem; }
+  .tess-doc__pager a { display: grid; gap: 0.125rem; padding: 1rem 1.25rem; border-radius: var(--r-lg, 14px); border: 1px solid var(--tess-line); color: var(--tess-ink); font-weight: 700; text-decoration: none; }
+  .tess-doc__pager a:hover { border-color: var(--tess-line-strong); background: var(--tess-soft); }
+  .tess-doc__pager small { font-size: 0.75rem; font-weight: 500; color: var(--tess-muted); }
+  .tess-doc__next { text-align: right; }
+  .tess-doc__toc { position: sticky; top: calc(64px + 1.5rem); align-self: start; }
+  .tess-doc__toc :global(.toc__link.is-active) { color: var(--tess-accent); background: var(--tess-accent-soft); }
+  .tess-doc__toc :global(.toc__progress span) { background: var(--tess-accent); }
+  .tess-doc a:focus-visible { outline: 2px solid var(--tess-accent); outline-offset: 2px; }
+  @container (max-width: 1100px) { .tess-doc__grid { grid-template-columns: 200px minmax(0, 1fr); } .tess-doc__toc { display: none; } }
+  @container (max-width: 760px) { .tess-doc__grid { grid-template-columns: 1fr; } .tess-doc__side { display: none; } }
+</style>

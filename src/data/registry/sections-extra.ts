@@ -1613,4 +1613,31 @@ export const sectionsExtra: ComponentDoc[] = [
     tags: ['motocross', 'footer', 'newsletter', 'wordmark'],
     usage: `<MotoFooter brand="Barro" />`,
   }),
+  section({
+    slug: 'link-in-bio-section', name: 'Link In Bio Section', file: 'LinkInBioSection.astro', sectionCategory: 'content',
+    description: "One-column link-in-bio page with avatar, bio, social icons, a featured card and a stack of link buttons.",
+    tags: ["link-in-bio", "links", "profile", "creator", "mobile"], featured: true,
+    usage: `<LinkInBioSection name="Inés Calvo" handle="@ines.ceramics" />`,
+  }),
+  section({
+    slug: 'docs-article-section', name: 'Docs Article Section', file: 'DocsArticleSection.astro', sectionCategory: 'content',
+    description: "Three-column documentation page: section nav, article with breadcrumb, callout, code and prev/next, and an \"On this page\" index with scroll-spy.",
+    tags: ["docs", "documentation", "article", "toc", "sidebar"], featured: true,
+    usage: `<DocsArticleSection title="Installation">
+  <h2 id="npm">Install from npm</h2>
+  <p>…</p>
+</DocsArticleSection>`,
+  }),
+  section({
+    slug: 'content-split-section', name: 'Content Split Section', file: 'ContentSplitSection.astro', sectionCategory: 'content',
+    description: "Editorial block with eyebrow, heading, paragraphs and checklist beside an image with a floating stat card; reversible.",
+    tags: ["content", "split", "image", "checklist", "editorial"], featured: true,
+    usage: `<ContentSplitSection title="Small team, long relationships" reverse />`,
+  }),
+  section({
+    slug: 'services-cards-section', name: 'Services Cards Section', file: 'ServicesCardsSection.astro', sectionCategory: 'features',
+    description: "Service cards with icon, number, included items, \"from\" price and a link, with one card highlighted as most requested.",
+    tags: ["services", "cards", "pricing", "agency", "features"], featured: true,
+    usage: `<ServicesCardsSection columns={3} variant="numbered" />`,
+  }),
 ];

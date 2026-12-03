@@ -264,4 +264,32 @@ import { GlassProgress } from 'astro-component-kit';
     code: source('feedback/ToastNotificationGroup.astro'),
     usage: `<ToastNotificationGroup toasts={[{ id: '1', title: 'Saved', message: 'Project configurations synchronized.', variant: 'success' }]} />`,
   },
+  {
+    slug: 'announcement-banner',
+    name: 'Announcement Banner',
+    description: "Slim site-wide bar for launches or sales with a tag, link and a dismiss button remembered per campaign.",
+    category: 'feedback',
+    tags: ["feedback", "banner", "announcement", "promo"],
+    featured: true,
+    code: source('feedback/AnnouncementBanner.astro'),
+    usage: `---
+import { AnnouncementBanner } from 'astro-component-kit';
+---
+
+<AnnouncementBanner tag="New" message="Version 1.0 is out." linkText="Release notes" href="/blog" storageKey="v1" />`,
+  },
+  {
+    slug: 'attachment-list',
+    name: 'Attachment List',
+    description: "Attached files as image tiles and document rows with type, size, upload progress, error state and remove buttons.",
+    category: 'feedback',
+    tags: ["feedback", "upload", "files", "attachment", "progress"],
+    featured: true,
+    code: source('feedback/AttachmentList.astro'),
+    usage: `---
+import { AttachmentList } from 'astro-component-kit';
+---
+
+<AttachmentList files={[{ name: 'brief.pdf', size: '2.4 MB', type: 'PDF', progress: 64 }]} />`,
+  },
 ];

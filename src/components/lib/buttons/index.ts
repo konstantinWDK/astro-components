@@ -24,3 +24,6 @@ export { default as RippleButton } from './RippleButton.astro';
 export { default as SlideRevealButton } from './SlideRevealButton.astro';
 export { default as ThreeDPushButton } from './ThreeDPushButton.astro';
 
+export { default as ButtonGroup } from './ButtonGroup.astro';
+export { default as ToggleButton } from './ToggleButton.astro';
+export { default as ThemeToggle } from './ThemeToggle.astro';

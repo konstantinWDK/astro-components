@@ -1,0 +1,166 @@
+---
+/**
+ * TessPricing — Pricing for a component library: monthly / yearly switch
+ * that updates every price, three plans with the recommended one raised,
+ * feature lists and an FAQ of collapsible questions.
+ *
+ * @param {TessPlan[]} plans - Plans: { id, name, monthly, yearly, description, features, cta, featured? }.
+ * @param {TessFaq[]} faqs - Questions and answers (omit for none).
+ * @param {string} title - Heading.
+ * @param {string} currency - ISO currency for the prices.
+ * @param {string} billing - Initial billing (monthly|yearly).
+ * @param {string} variant - Card style (outline|filled).
+ * @param {string} size - Spacing (sm|md|lg).
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: billing switch is a radio group of native inputs, price
+ * changes are announced once in a polite live region, the recommended plan
+ * is labelled with text (not only highlighted), FAQ uses native details.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import Collapsible from '../data/Collapsible.astro';
+import { tessPlans, tessFaqs, type TessPlan, type TessFaq } from '../templates/component-library/data';
+
+interface Props extends HTMLAttributes<'section'> {
+  plans?: TessPlan[];
+  faqs?: TessFaq[];
+  title?: string;
+  currency?: string;
+  billing?: 'monthly' | 'yearly';
+  variant?: 'outline' | 'filled';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  plans = tessPlans,
+  faqs = tessFaqs,
+  title = 'Free to start. Pay when it saves you weeks.',
+  currency = 'EUR',
+  billing = 'yearly',
+  variant = 'outline',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+const fmt = (n: number) => new Intl.NumberFormat('en-IE', { style: 'currency', currency, maximumFractionDigits: 0 }).format(n);
+const uid = `tp-${Math.random().toString(36).slice(2, 7)}`;
+---
+
+<section class:list={['tess-pricing', `tess-pricing--${variant}`, `tess-pricing--${size}`, className]} data-tess-pricing data-billing={billing} {...rest}>
+  <div class="tess-pricing__inner">
+    <header class="tess-pricing__head">
+      <h1 class="tess-pricing__title">{title}</h1>
+      <p class="tess-pricing__sub">The components are MIT licensed and always free. Pro adds blocks, templates and the Figma kit.</p>
+      <fieldset class="tess-pricing__billing">
+        <legend class="tess-pricing__sr">Billing period</legend>
+        <label><input type="radio" name={`${uid}-billing`} value="monthly" checked={billing === 'monthly'} /><span>Monthly</span></label>
+        <label><input type="radio" name={`${uid}-billing`} value="yearly" checked={billing === 'yearly'} /><span>Yearly <em>−35%</em></span></label>
+      </fieldset>
+      <p class="tess-pricing__sr" role="status" aria-live="polite" data-live></p>
+    </header>
+
+    <ul class="tess-pricing__plans">
+      {plans.map((p) => (
+        <li class:list={['tess-pricing__plan', { 'is-featured': p.featured }]}>
+          {p.featured && <p class="tess-pricing__flag">Most popular</p>}
+          <h2 class="tess-pricing__name">{p.name}</h2>
+          <p class="tess-pricing__desc">{p.description}</p>
+          <p class="tess-pricing__price">
+            {p.monthly === 0 ? (
+              <span class="tess-pricing__amount">Free</span>
+            ) : (
+              <>
+                <span class="tess-pricing__amount" data-monthly={fmt(p.monthly)} data-yearly={fmt(Math.round(p.yearly / 12))}>{billing === 'yearly' ? fmt(Math.round(p.yearly / 12)) : fmt(p.monthly)}</span>
+                <span class="tess-pricing__per">/ month</span>
+              </>
+            )}
+          </p>
+          <p class="tess-pricing__note" data-note-monthly={p.monthly ? 'Billed monthly, cancel anytime' : 'MIT licence'} data-note-yearly={p.monthly ? `${fmt(p.yearly)} billed yearly` : 'MIT licence'}>
+            {p.monthly ? (billing === 'yearly' ? `${fmt(p.yearly)} billed yearly` : 'Billed monthly, cancel anytime') : 'MIT licence'}
+          </p>
+          <a class="tess-pricing__cta" href="#">{p.cta}</a>
+          <ul class="tess-pricing__features">
+            {p.features.map((f) => (
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
+                {f}
+              </li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ul>
+
+    {faqs.length > 0 && (
+      <div class="tess-pricing__faq">
+        <h2 class="tess-pricing__faq-title">Questions</h2>
+        <div class="tess-pricing__faq-list">
+          {faqs.map((f) => (
+            <Collapsible title={f.q} variant="card"><p>{f.a}</p></Collapsible>
+          ))}
+        </div>
+      </div>
+    )}
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-tess-pricing]').forEach((root) => {
+    const live = root.querySelector<HTMLElement>('[data-live]');
+    root.querySelectorAll<HTMLInputElement>('.tess-pricing__billing input').forEach((input) => {
+      input.addEventListener('change', () => {
+        const mode = input.value as 'monthly' | 'yearly';
+        root.dataset.billing = mode;
+        root.querySelectorAll<HTMLElement>('[data-monthly]').forEach((el) => { el.textContent = el.dataset[mode] ?? el.textContent; });
+        root.querySelectorAll<HTMLElement>('[data-note-monthly]').forEach((el) => { el.textContent = (mode === 'yearly' ? el.dataset.noteYearly : el.dataset.noteMonthly) ?? ''; });
+        if (live) live.textContent = mode === 'yearly' ? 'Showing yearly prices' : 'Showing monthly prices';
+      });
+    });
+  });
+</script>
+
+<style>
+  .tess-pricing { --tp-py: clamp(3.5rem, 8vw, 6rem); padding: var(--tp-py) 1.25rem; }
+  .tess-pricing--sm { --tp-py: clamp(2.5rem, 6vw, 4rem); }
+  .tess-pricing--lg { --tp-py: clamp(4.5rem, 11vw, 8rem); }
+  .tess-pricing__inner { max-width: 1160px; margin: 0 auto; }
+  .tess-pricing__head { max-width: 720px; margin: 0 auto clamp(2.5rem, 5vw, 3.5rem); text-align: center; }
+  .tess-pricing__title { margin: 0; font-size: clamp(2.25rem, 5vw, 3.5rem); font-weight: 850; letter-spacing: -0.045em; line-height: 1.05; color: var(--tess-ink); text-wrap: balance; }
+  .tess-pricing__sub { margin: 1rem auto 0; max-width: 52ch; font-size: 1.0625rem; line-height: 1.6; color: var(--tess-muted); }
+  .tess-pricing__billing { display: inline-flex; gap: 2px; margin: 2rem 0 0; padding: 4px; border: 1px solid var(--tess-line); border-radius: var(--r-full, 999px); background: var(--tess-surface); }
+  .tess-pricing__billing label { position: relative; }
+  .tess-pricing__billing input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+  .tess-pricing__billing span { display: inline-flex; align-items: center; gap: 0.375rem; min-height: 40px; padding: 0 1.125rem; border-radius: var(--r-full, 999px); color: var(--tess-muted); font-size: 0.875rem; font-weight: 700; }
+  .tess-pricing__billing em { font-style: normal; font-size: 0.75rem; color: var(--tess-accent); }
+  .tess-pricing__billing input:checked + span { background: var(--tess-ink); color: var(--tess-bg); }
+  .tess-pricing__billing input:checked + span em { color: inherit; opacity: 0.75; }
+  .tess-pricing__billing input:focus-visible + span { outline: 2px solid var(--tess-accent); outline-offset: 2px; }
+
+  .tess-pricing__plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: stretch; margin: 0; padding: 0; list-style: none; }
+  .tess-pricing__plan { position: relative; display: flex; flex-direction: column; padding: clamp(1.5rem, 3vw, 2rem); border-radius: var(--r-xl, 20px); border: 1px solid var(--tess-line); background: var(--tess-bg); }
+  .tess-pricing--filled .tess-pricing__plan { background: var(--tess-surface); }
+  .tess-pricing__plan.is-featured { border-color: var(--tess-accent); background: linear-gradient(180deg, var(--tess-accent-soft), transparent 45%), var(--tess-surface); box-shadow: 0 30px 70px -40px color-mix(in srgb, var(--tess-accent) 70%, transparent); }
+  .tess-pricing__flag { position: absolute; top: -0.8rem; left: 50%; transform: translateX(-50%); margin: 0; padding: 0.25rem 0.75rem; border-radius: var(--r-full, 999px); background: var(--tess-accent); color: var(--tess-on-accent); font-size: 0.75rem; font-weight: 800; white-space: nowrap; }
+  .tess-pricing__name { margin: 0; font-size: 1.125rem; font-weight: 800; color: var(--tess-ink); }
+  .tess-pricing__desc { margin: 0.375rem 0 0; min-height: 3em; font-size: 0.9375rem; line-height: 1.5; color: var(--tess-muted); }
+  .tess-pricing__price { display: flex; align-items: baseline; gap: 0.375rem; margin: 1.5rem 0 0; }
+  .tess-pricing__amount { font-size: 2.75rem; font-weight: 850; letter-spacing: -0.045em; line-height: 1; color: var(--tess-ink); font-variant-numeric: tabular-nums; }
+  .tess-pricing__per { font-size: 0.875rem; color: var(--tess-muted); }
+  .tess-pricing__note { margin: 0.5rem 0 0; min-height: 1.5em; font-size: 0.8125rem; color: var(--tess-muted); }
+  .tess-pricing__cta { display: grid; place-items: center; min-height: 48px; margin-top: 1.5rem; border-radius: var(--r-md, 12px); border: 1px solid var(--tess-line-strong); color: var(--tess-ink); font-weight: 700; text-decoration: none; transition: background 0.2s ease; }
+  .tess-pricing__cta:hover { background: var(--tess-soft); }
+  .is-featured .tess-pricing__cta { background: var(--tess-accent); border-color: var(--tess-accent); color: var(--tess-on-accent); }
+  .is-featured .tess-pricing__cta:hover { background: var(--tess-accent); filter: brightness(1.06); }
+  .tess-pricing__cta:focus-visible { outline: 2px solid var(--tess-accent); outline-offset: 3px; }
+  .tess-pricing__features { display: grid; gap: 0.75rem; margin: 1.75rem 0 0; padding: 1.5rem 0 0; list-style: none; border-top: 1px solid var(--tess-line); font-size: 0.9375rem; color: var(--tess-ink); }
+  .tess-pricing__features li { display: flex; align-items: flex-start; gap: 0.625rem; }
+  .tess-pricing__features svg { flex-shrink: 0; margin-top: 3px; color: var(--tess-accent); }
+
+  .tess-pricing__faq { display: grid; grid-template-columns: 1fr 2fr; gap: 2rem; margin-top: clamp(4rem, 9vw, 6rem); }
+  .tess-pricing__faq-title { margin: 0; font-size: 1.75rem; font-weight: 850; letter-spacing: -0.03em; color: var(--tess-ink); }
+  .tess-pricing__faq-list { display: grid; gap: 0.625rem; }
+  .tess-pricing__faq-list :global(.collapsible) { max-width: none; --c-text-1: var(--tess-ink); }
+  .tess-pricing__faq-list :global(.collapsible p) { margin: 0; }
+  .tess-pricing__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @media (max-width: 900px) { .tess-pricing__plans { grid-template-columns: 1fr; max-width: 480px; margin: 0 auto; } .tess-pricing__faq { grid-template-columns: 1fr; } }
+</style>

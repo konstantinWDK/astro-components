@@ -1,0 +1,136 @@
+---
+/**
+ * AlertDialog — Modal confirmation for destructive or important actions
+ * ("Delete project?"). Built on the native <dialog>; the trigger opens it,
+ * Cancel gets initial focus, and the result is emitted as an event.
+ *
+ * @param {string} trigger - Trigger button text.
+ * @param {string} title - Dialog title.
+ * @param {string} description - Explanation of the consequences.
+ * @param {string} confirm - Confirm button text.
+ * @param {string} cancel - Cancel button text.
+ * @param {string} confirmPhrase - If set, the user must type it to enable confirm.
+ * @param {string} variant - Tone (danger|primary|neutral).
+ * @param {string} size - Dialog width (sm|md|lg).
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: role="alertdialog" with aria-labelledby/-describedby,
+ * focus trapped by showModal(), Cancel focused first (safe default),
+ * Escape cancels, focus returns to the trigger. Emits
+ * `alert-dialog:confirm` / `alert-dialog:cancel` on the root.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'div'> {
+  trigger?: string;
+  title?: string;
+  description?: string;
+  confirm?: string;
+  cancel?: string;
+  confirmPhrase?: string;
+  variant?: 'danger' | 'primary' | 'neutral';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  trigger = 'Delete project',
+  title = 'Delete “Aurora website”?',
+  description = 'This permanently removes the project, its 24 pages and all deploy history. This action cannot be undone.',
+  confirm = 'Delete project',
+  cancel = 'Cancel',
+  confirmPhrase = '',
+  variant = 'danger',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+const uid = `ad-${Math.random().toString(36).slice(2, 8)}`;
+---
+
+<div class:list={['alert-dialog', `alert-dialog--${variant}`, `alert-dialog--${size}`, className]} data-alert-dialog {...rest}>
+  <button type="button" class="alert-dialog__trigger" aria-haspopup="dialog" data-open>{trigger}</button>
+  <dialog class="alert-dialog__dialog" role="alertdialog" aria-modal="true" aria-labelledby={`${uid}-t`} aria-describedby={`${uid}-d`}>
+    <form method="dialog" class="alert-dialog__panel">
+      <span class="alert-dialog__icon" aria-hidden="true">
+        {variant === 'danger' ? (
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg>
+        ) : (
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 16v-4M12 8h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /></svg>
+        )}
+      </span>
+      <h2 id={`${uid}-t`} class="alert-dialog__title">{title}</h2>
+      <p id={`${uid}-d`} class="alert-dialog__desc">{description}</p>
+      {confirmPhrase && (
+        <label class="alert-dialog__confirm-field">
+          <span>Type <strong>{confirmPhrase}</strong> to confirm</span>
+          <input type="text" autocomplete="off" spellcheck="false" data-phrase={confirmPhrase} />
+        </label>
+      )}
+      <div class="alert-dialog__actions">
+        <button type="submit" value="cancel" class="alert-dialog__btn alert-dialog__btn--cancel" autofocus>{cancel}</button>
+        <button type="submit" value="confirm" class="alert-dialog__btn alert-dialog__btn--confirm" disabled={!!confirmPhrase}>{confirm}</button>
+      </div>
+    </form>
+  </dialog>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-alert-dialog]').forEach((root) => {
+    const dialog = root.querySelector('dialog');
+    const open = root.querySelector<HTMLButtonElement>('[data-open]');
+    const phrase = root.querySelector<HTMLInputElement>('[data-phrase]');
+    const confirmBtn = root.querySelector<HTMLButtonElement>('.alert-dialog__btn--confirm');
+    if (!dialog || !open) return;
+    open.addEventListener('click', () => {
+      if (phrase) { phrase.value = ''; if (confirmBtn) confirmBtn.disabled = true; }
+      dialog.returnValue = '';
+      dialog.showModal();
+    });
+    phrase?.addEventListener('input', () => { if (confirmBtn) confirmBtn.disabled = phrase.value.trim() !== phrase.dataset.phrase; });
+    dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close('cancel'); });
+    dialog.addEventListener('close', () => {
+      const result = dialog.returnValue === 'confirm' ? 'confirm' : 'cancel';
+      root.dispatchEvent(new CustomEvent(`alert-dialog:${result}`, { bubbles: true }));
+      open.focus();
+    });
+  });
+</script>
+
+<style>
+  .alert-dialog { --ad-tone: var(--c-danger, #ef4444); --ad-w: 440px; display: inline-block; }
+  .alert-dialog--primary { --ad-tone: var(--c-primary, #d4a017); }
+  .alert-dialog--neutral { --ad-tone: var(--c-text-2, #a3a3a3); }
+  .alert-dialog--sm { --ad-w: 360px; }
+  .alert-dialog--lg { --ad-w: 540px; }
+  .alert-dialog__trigger, .alert-dialog__btn {
+    min-height: 44px; padding: 0 1.125rem; border-radius: var(--r-md, 12px); cursor: pointer;
+    font: 600 0.875rem var(--font-sans, system-ui); transition: background 0.2s ease, filter 0.2s ease, border-color 0.2s ease;
+  }
+  .alert-dialog__trigger { border: 1px solid color-mix(in srgb, var(--ad-tone) 50%, transparent); background: color-mix(in srgb, var(--ad-tone) 12%, transparent); color: var(--ad-tone); }
+  .alert-dialog--neutral .alert-dialog__trigger { color: var(--c-text-1, #fff); }
+  .alert-dialog__trigger:hover { background: color-mix(in srgb, var(--ad-tone) 20%, transparent); }
+
+  .alert-dialog__dialog { position: fixed; inset: 0; margin: auto; height: fit-content; width: min(var(--ad-w), calc(100vw - 2rem)); padding: 0; border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.12); border-radius: var(--r-xl, 20px); background: var(--c-bg-1, #0d0d0d); color: var(--c-text-1, #fff); box-shadow: 0 30px 80px -20px rgb(0 0 0 / 0.6); }
+  .alert-dialog__dialog[open] { animation: alert-dialog-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+  .alert-dialog__dialog::backdrop { background: color-mix(in srgb, var(--c-bg, #050505) 70%, transparent); backdrop-filter: blur(4px); }
+  @keyframes alert-dialog-in { from { opacity: 0; transform: translateY(8px) scale(0.97); } }
+  .alert-dialog__panel { display: grid; gap: 0.75rem; padding: clamp(1.25rem, 4vw, 1.75rem); }
+  .alert-dialog__icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--ad-tone); background: color-mix(in srgb, var(--ad-tone) 14%, transparent); }
+  .alert-dialog__title { margin: 0.25rem 0 0; font-size: 1.1875rem; font-weight: 750; letter-spacing: -0.01em; }
+  .alert-dialog__desc { margin: 0; font-size: 0.9375rem; line-height: 1.6; color: var(--c-text-2, #a3a3a3); }
+  .alert-dialog__confirm-field { display: grid; gap: 0.5rem; margin-top: 0.25rem; font-size: 0.8125rem; color: var(--c-text-2, #a3a3a3); }
+  .alert-dialog__confirm-field strong { font-family: var(--font-mono, monospace); color: var(--c-text-1, #fff); }
+  .alert-dialog__confirm-field input { min-height: 44px; padding: 0 0.75rem; border-radius: var(--r-md, 10px); border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.14); background: rgb(var(--ink-rgb, 255 255 255) / 0.04); color: inherit; font: 500 0.9375rem var(--font-mono, monospace); }
+  .alert-dialog__confirm-field input:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 1px; }
+  .alert-dialog__actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+  .alert-dialog__btn--cancel { border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.14); background: transparent; color: var(--c-text-1, #fff); }
+  .alert-dialog__btn--cancel:hover { background: rgb(var(--ink-rgb, 255 255 255) / 0.06); }
+  .alert-dialog__btn--confirm { border: 0; background: var(--ad-tone); color: #fff; }
+  .alert-dialog--primary .alert-dialog__btn--confirm { color: var(--c-on-primary, #111); }
+  .alert-dialog--neutral .alert-dialog__btn--confirm { background: var(--c-text-1, #fff); color: var(--c-bg, #050505); }
+  .alert-dialog__btn--confirm:hover:not(:disabled) { filter: brightness(1.1); }
+  .alert-dialog__btn--confirm:disabled { opacity: 0.4; cursor: not-allowed; }
+  .alert-dialog__trigger:focus-visible, .alert-dialog__btn:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  @media (max-width: 420px) { .alert-dialog__actions { flex-direction: column-reverse; } .alert-dialog__btn { width: 100%; } }
+  @media (prefers-reduced-motion: reduce) { .alert-dialog__dialog[open] { animation: none; } }
+</style>

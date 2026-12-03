@@ -1,0 +1,157 @@
+---
+/**
+ * ResizablePanels — Two panes split by a draggable handle (editor + preview,
+ * list + detail, sidebar + content). Sizes can be saved in localStorage.
+ *
+ * @param {string} direction - Split axis (horizontal|vertical).
+ * @param {number} initial - Initial size of the first pane in %.
+ * @param {number} min - Minimum size of either pane in %.
+ * @param {string} storageKey - Remember the size under this key (optional).
+ * @param {string} firstLabel - Accessible name of the first pane.
+ * @param {string} variant - Handle style (bar|grip|ghost).
+ * @param {string} size - Container height (sm|md|lg).
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: the handle is a focusable role="separator" with
+ * aria-valuenow/min/max and aria-controls; Arrow keys resize by 2%
+ * (Shift = 10%), Home/End jump to the limits, Enter resets. Panes are
+ * named slots `first` and `second`.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'div'> {
+  direction?: 'horizontal' | 'vertical';
+  initial?: number;
+  min?: number;
+  storageKey?: string;
+  firstLabel?: string;
+  variant?: 'bar' | 'grip' | 'ghost';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  direction = 'horizontal',
+  initial = 40,
+  min = 20,
+  storageKey = '',
+  firstLabel = 'Sidebar',
+  variant = 'grip',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+const uid = `rp-${Math.random().toString(36).slice(2, 8)}`;
+const hasFirst = Astro.slots.has('first');
+const hasSecond = Astro.slots.has('second');
+---
+
+<div class:list={['resizable', `resizable--${direction}`, `resizable--${variant}`, `resizable--${size}`, className]} style={`--rp:${initial}%`} data-resizable data-initial={initial} data-min={min} data-key={storageKey} {...rest}>
+  <section class="resizable__pane" id={`${uid}-a`} aria-label={firstLabel}>
+    {hasFirst ? <slot name="first" /> : (
+      <div class="resizable__demo">
+        <p class="resizable__demo-title">Files</p>
+        <ul>
+          <li class="is-on">index.astro</li><li>Header.astro</li><li>Footer.astro</li><li>tokens.css</li><li>package.json</li>
+        </ul>
+      </div>
+    )}
+  </section>
+  <div
+    class="resizable__handle"
+    role="separator"
+    tabindex="0"
+    aria-orientation={direction === 'horizontal' ? 'vertical' : 'horizontal'}
+    aria-controls={`${uid}-a`}
+    aria-label="Resize panels"
+    aria-valuemin={min}
+    aria-valuemax={100 - min}
+    aria-valuenow={initial}
+    data-handle
+  >
+    <span class="resizable__grip" aria-hidden="true"></span>
+  </div>
+  <section class="resizable__pane" aria-label="Content">
+    {hasSecond ? <slot name="second" /> : (
+      <div class="resizable__demo">
+        <p class="resizable__demo-title">index.astro</p>
+        <pre><code>{`---\nimport Header from './Header.astro';\n---\n\n<Header />\n<main>\n  <h1>Hello</h1>\n</main>`}</code></pre>
+      </div>
+    )}
+  </section>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-resizable]').forEach((root) => {
+    const handle = root.querySelector<HTMLElement>('[data-handle]');
+    if (!handle) return;
+    const horiz = root.classList.contains('resizable--horizontal');
+    const min = Number(root.dataset.min) || 20;
+    const initial = Number(root.dataset.initial) || 50;
+    const key = root.dataset.key ? `resizable:${root.dataset.key}` : '';
+    const set = (pct: number, save = true) => {
+      const v = Math.round(Math.min(100 - min, Math.max(min, pct)) * 10) / 10;
+      root.style.setProperty('--rp', `${v}%`);
+      handle.setAttribute('aria-valuenow', String(Math.round(v)));
+      if (save && key) localStorage.setItem(key, String(v));
+    };
+    if (key) { const saved = Number(localStorage.getItem(key)); if (saved) set(saved, false); }
+    const current = () => Number(handle.getAttribute('aria-valuenow'));
+    handle.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      handle.setPointerCapture(e.pointerId);
+      root.classList.add('is-dragging');
+      const rect = root.getBoundingClientRect();
+      const move = (ev: PointerEvent) => set(horiz ? ((ev.clientX - rect.left) / rect.width) * 100 : ((ev.clientY - rect.top) / rect.height) * 100);
+      const up = () => { root.classList.remove('is-dragging'); handle.removeEventListener('pointermove', move); };
+      handle.addEventListener('pointermove', move);
+      handle.addEventListener('pointerup', up, { once: true });
+      handle.addEventListener('pointercancel', up, { once: true });
+    });
+    handle.addEventListener('keydown', (e) => {
+      const step = e.shiftKey ? 10 : 2;
+      const back = horiz ? 'ArrowLeft' : 'ArrowUp';
+      const fwd = horiz ? 'ArrowRight' : 'ArrowDown';
+      if (e.key === back) { e.preventDefault(); set(current() - step); }
+      else if (e.key === fwd) { e.preventDefault(); set(current() + step); }
+      else if (e.key === 'Home') { e.preventDefault(); set(min); }
+      else if (e.key === 'End') { e.preventDefault(); set(100 - min); }
+      else if (e.key === 'Enter') { e.preventDefault(); set(initial); }
+    });
+    handle.addEventListener('dblclick', () => set(initial));
+  });
+</script>
+
+<style>
+  .resizable { --rp-h: 320px; display: grid; width: 100%; height: var(--rp-h); overflow: hidden; border-radius: var(--r-lg, 16px); border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.1); background: var(--c-bg-1, #0d0d0d); }
+  .resizable--sm { --rp-h: 220px; }
+  .resizable--lg { --rp-h: 460px; }
+  .resizable--horizontal { grid-template-columns: var(--rp) auto 1fr; }
+  .resizable--vertical { grid-template-rows: var(--rp) auto 1fr; }
+  .resizable.is-dragging { user-select: none; cursor: col-resize; }
+  .resizable--vertical.is-dragging { cursor: row-resize; }
+  .resizable__pane { min-width: 0; min-height: 0; overflow: auto; }
+
+  .resizable__handle { position: relative; display: grid; place-items: center; background: rgb(var(--ink-rgb, 255 255 255) / 0.08); touch-action: none; transition: background 0.2s ease; }
+  .resizable--horizontal .resizable__handle { width: 1px; cursor: col-resize; }
+  .resizable--vertical .resizable__handle { height: 1px; cursor: row-resize; }
+  .resizable__handle::before { content: ''; position: absolute; inset: 0 -10px; }
+  .resizable--vertical .resizable__handle::before { inset: -10px 0; }
+  .resizable__handle:hover, .resizable.is-dragging .resizable__handle, .resizable__handle:focus-visible { background: var(--c-primary-light, #d4a017); }
+  .resizable__handle:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--c-primary-light, #d4a017); }
+  .resizable__grip { position: relative; z-index: 1; display: none; border-radius: 6px; background: var(--c-bg-2, #1a1a1a); border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.16); }
+  .resizable--grip .resizable__grip { display: block; }
+  .resizable--horizontal .resizable__grip { width: 12px; height: 28px; background-image: radial-gradient(circle, var(--c-text-3, #737373) 1px, transparent 1.4px); background-size: 4px 5px; background-position: center; }
+  .resizable--vertical .resizable__grip { width: 28px; height: 12px; background-image: radial-gradient(circle, var(--c-text-3, #737373) 1px, transparent 1.4px); background-size: 5px 4px; background-position: center; }
+  .resizable--bar .resizable__handle { background: rgb(var(--ink-rgb, 255 255 255) / 0.12); }
+  .resizable--horizontal.resizable--bar .resizable__handle { width: 6px; }
+  .resizable--vertical.resizable--bar .resizable__handle { height: 6px; }
+  .resizable--ghost .resizable__handle { background: transparent; }
+
+  .resizable__demo { padding: 1rem; font-size: 0.875rem; color: var(--c-text-2, #a3a3a3); }
+  .resizable__demo-title { margin: 0 0 0.75rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--c-text-3, #737373); }
+  .resizable__demo ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .resizable__demo li { padding: 0.375rem 0.5rem; border-radius: 6px; font-family: var(--font-mono, monospace); font-size: 0.8125rem; white-space: nowrap; }
+  .resizable__demo li.is-on { background: rgb(var(--ink-rgb, 255 255 255) / 0.07); color: var(--c-text-1, #fff); }
+  .resizable__demo pre { margin: 0; font: 500 0.8125rem/1.7 var(--font-mono, monospace); color: var(--c-text-1, #fff); white-space: pre; }
+  @media (prefers-reduced-motion: reduce) { .resizable__handle { transition: none; } }
+</style>

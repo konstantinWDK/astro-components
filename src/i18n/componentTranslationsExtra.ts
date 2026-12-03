@@ -2198,4 +2198,142 @@ export const componentTranslationsExtra: Record<string, ComponentTranslation> = 
     es: "Dial giratorio (role=\"slider\") que arrastras, desplazas o mueves con el teclado; estilos arco, muesca o punteado.",
     ru: "Поворотный регулятор (role=\"slider\"): тяните, прокручивайте или двигайте с клавиатуры; стили дуга, метка или точки.",
   },
+  // ── New primitives & blocks ─────────────────────────────────
+  'button-group': {
+    es: "Une botones o enlaces relacionados en una barra segmentada, horizontal o vertical, con iconos, botones solo icono y acción peligrosa.",
+    ru: "Объединяет связанные кнопки или ссылки в сегментированную панель, горизонтальную или вертикальную, с иконками и опасным действием.",
+  },
+  'toggle-button': {
+    es: "Botón de dos estados (negrita, favorito, silenciar) con aria-pressed, icono que se rellena al activarse y evento toggle-button:change.",
+    ru: "Кнопка с двумя состояниями (жирный, избранное, без звука) с aria-pressed, иконкой, которая заполняется, и событием toggle-button:change.",
+  },
+  'theme-toggle': {
+    es: "Selector de tema oscuro / claro / sistema como botón de icono, interruptor o control segmentado; pone data-theme y recuerda la elección.",
+    ru: "Переключатель тёмной / светлой / системной темы: кнопка-иконка, свитч или сегменты; ставит data-theme и запоминает выбор.",
+  },
+  'input-group': {
+    es: "Campo con complementos: icono o texto inicial, unidad final y botón de acción integrado, como Copiar o Buscar.",
+    ru: "Поле с дополнениями: иконка или текст в начале, единица в конце и встроенная кнопка вроде «Копировать» или «Поиск».",
+  },
+  'form-field': {
+    es: "Contenedor de campo con etiqueta, insignia Opcional/Obligatorio, descripción, contador de caracteres en vivo y mensaje de error accesible.",
+    ru: "Обёртка поля с подписью, меткой «Необязательно/Обязательно», описанием, счётчиком символов и доступным сообщением об ошибке.",
+  },
+  'swatch-group': {
+    es: "Muestras de color y estampado junto al nombre de cada opción para variantes de producto o filtros de tienda, con contadores y opciones agotadas.",
+    ru: "Образцы цвета и узора рядом с названием варианта для товаров или фильтров магазина, со счётчиками и недоступными вариантами.",
+  },
+  'alert-dialog': {
+    es: "Modal de confirmación para acciones destructivas sobre el dialog nativo, con Cancelar enfocado primero y frase opcional que hay que escribir.",
+    ru: "Модальное подтверждение опасных действий на нативном dialog: фокус сначала на «Отмена», опционально нужно ввести фразу.",
+  },
+  'hover-card': {
+    es: "Tarjeta de vista previa que se abre al pasar el ratón o enfocar un enlace, con avatar, bio y cifras; se puede recorrer y cerrar con Escape.",
+    ru: "Карточка-превью при наведении или фокусе на ссылку: аватар, био и цифры; на неё можно навести, закрывается по Escape.",
+  },
+  'dropdown-menu': {
+    es: "Botón de menú con iconos, atajos, grupos, separadores, elementos marcables y acción peligrosa; flechas y búsqueda por letra.",
+    ru: "Кнопка-меню с иконками, сочетаниями клавиш, группами, разделителями, отмечаемыми пунктами и опасным действием; стрелки и поиск по букве.",
+  },
+  'announcement-banner': {
+    es: "Barra fina para lanzamientos u ofertas con etiqueta, enlace y botón de cerrar que se recuerda por campaña.",
+    ru: "Тонкая полоса для релизов и акций с меткой, ссылкой и кнопкой закрытия, которая запоминается для каждой кампании.",
+  },
+  'attachment-list': {
+    es: "Archivos adjuntos como miniaturas de imagen y filas de documento con tipo, tamaño, progreso de subida, error y botón de quitar.",
+    ru: "Вложения: плитки изображений и строки документов с типом, размером, прогрессом загрузки, ошибкой и кнопкой удаления.",
+  },
+  'avatar': {
+    es: "Foto de usuario con iniciales de respaldo coloreadas según el nombre, punto de presencia, anillo e insignia en cinco tamaños.",
+    ru: "Аватар с инициалами, окрашенными по имени, индикатором присутствия, обводкой и значком в пяти размерах.",
+  },
+  'list-item': {
+    es: "Fila para ajustes, bandejas y directorios con media, título, descripción, metadato y acción final, o toda la fila como enlace.",
+    ru: "Строка для настроек, почты и каталогов: медиа, заголовок, описание, метаданные и действие справа или вся строка-ссылка.",
+  },
+  'price-tag': {
+    es: "Precio localizado con moneda, precio anterior con insignia de descuento, periodo de facturación y nota, leído bien por lectores de pantalla.",
+    ru: "Цена с учётом локали: валюта, старая цена со скидкой, период оплаты и примечание; корректно читается скринридерами.",
+  },
+  'collapsible': {
+    es: "Región única de mostrar/ocultar sobre details/summary nativos, con textos distintos abierto y cerrado y animación de altura suave.",
+    ru: "Одиночный раскрывающийся блок на нативных details/summary с разными подписями и плавной анимацией высоты.",
+  },
+  'video-player': {
+    es: "Vídeo nativo con barra de controles personalizable: botón grande de play, barra de progreso, velocidad, silencio, pantalla completa, subtítulos y atajos.",
+    ru: "Нативное видео с настраиваемой панелью: большая кнопка, перемотка, скорость, звук, полный экран, субтитры и горячие клавиши.",
+  },
+  'table-of-contents': {
+    es: "Índice \"En esta página\" con scroll-spy, niveles h2/h3, progreso de lectura y recogida automática de los encabezados del artículo.",
+    ru: "Оглавление «На этой странице» со scroll-spy, уровнями h2/h3, прогрессом чтения и автосбором заголовков статьи.",
+  },
+  'aspect-ratio': {
+    es: "Caja que fija la proporción ancho/alto para imágenes, vídeo y embeds, con brillo de carga y pie opcional.",
+    ru: "Контейнер с фиксированным соотношением сторон для изображений, видео и встраиваний, с шиммером загрузки и подписью.",
+  },
+  'separator': {
+    es: "Divisor horizontal o vertical: sólido, degradado, discontinuo o punteado, con etiqueta opcional centrada o alineada.",
+    ru: "Горизонтальный или вертикальный разделитель: сплошной, градиент, пунктир или точки, с подписью по центру или сбоку.",
+  },
+  'resizable-panels': {
+    es: "Dos paneles separados por un tirador arrastrable y usable con teclado, horizontal o vertical, con límites y tamaño recordado.",
+    ru: "Две панели с перетаскиваемым разделителем (и с клавиатуры), по горизонтали или вертикали, с ограничениями и сохранением размера.",
+  },
+  'marquee': {
+    es: "Desplazamiento infinito de palabras, insignias o cualquier contenido en cuatro direcciones, con bordes difuminados, pausa al pasar y botón de pausa.",
+    ru: "Бесконечная прокрутка слов, бейджей или любой разметки в четырёх направлениях с затуханием краёв, паузой и кнопкой паузы.",
+  },
+  'code-snippet': {
+    es: "Código resaltado con el Shiki integrado de Astro: pestañas de archivo, insignia de lenguaje, números de línea, líneas destacadas y botón de copiar.",
+    ru: "Подсветка кода встроенным Shiki из Astro: вкладки файлов, метка языка, номера и выделение строк, кнопка копирования.",
+  },
+  'link-in-bio-section': {
+    es: "Página \"link in bio\" de una columna con avatar, bio, iconos sociales, tarjeta destacada y lista de botones-enlace.",
+    ru: "Одноколоночная страница «ссылка в био»: аватар, био, соцсети, избранная карточка и список кнопок-ссылок.",
+  },
+  'docs-article-section': {
+    es: "Página de documentación a tres columnas: navegación, artículo con migas, aviso, código y anterior/siguiente, e índice \"En esta página\" con scroll-spy.",
+    ru: "Страница документации в три колонки: навигация, статья с хлебными крошками, подсказкой, кодом и «назад/далее», оглавление со scroll-spy.",
+  },
+  'content-split-section': {
+    es: "Bloque editorial con antetítulo, título, párrafos y checklist junto a una imagen con tarjeta de dato flotante; reversible.",
+    ru: "Редакционный блок: надзаголовок, заголовок, абзацы и чек-лист рядом с изображением и плавающей карточкой цифры; можно отзеркалить.",
+  },
+  'services-cards-section': {
+    es: "Tarjetas de servicios con icono, número, elementos incluidos, precio \"desde\" y enlace, con una destacada como la más pedida.",
+    ru: "Карточки услуг с иконкой, номером, составом, ценой «от» и ссылкой; одна выделена как самая популярная.",
+  },
+  // ── Tessera UI (component-library template) ─────────────────
+  'tess-header': {
+    es: "Cabecera de librería de componentes: logotipo con versión, navegación con la página actual en píldora, botón de búsqueda ⌘K, estrellas de GitHub, cambio de tema y menú móvil.",
+    ru: "Шапка сайта библиотеки компонентов: логотип с версией, навигация с текущей страницей-пилюлей, поиск ⌘K, звёзды GitHub, смена темы и мобильное меню.",
+  },
+  'tess-hero': {
+    es: "Hero de librería: píldora de versión, titular, comando de instalación copiable, dos llamadas a la acción y un collage de componentes reales que funcionan y cambian de color.",
+    ru: "Главный экран библиотеки: плашка релиза, заголовок, копируемая команда установки, два призыва и коллаж живых компонентов со сменой акцента.",
+  },
+  'tess-features': {
+    es: "Rejilla de seis ventajas y un escaparate de código que muestra la fuente de un componente junto a lo que renderiza.",
+    ru: "Сетка из шести преимуществ и витрина кода: исходник компонента рядом с результатом.",
+  },
+  'tess-catalog': {
+    es: "Catálogo de componentes con búsqueda en vivo (⌘K), chips de categoría con contadores, minipreviews dibujadas, estado New/Beta, estado vacío y modo resumen.",
+    ru: "Каталог компонентов: живой поиск (⌘K), чипы категорий со счётчиками, нарисованные мини-превью, статусы New/Beta, пустое состояние и компактный режим.",
+  },
+  'tess-component-doc': {
+    es: "Página de documentación de un componente: barra lateral agrupada, pestañas Vista/Código con el componente real, instalación, uso, ejemplos, tabla de props, accesibilidad, anterior/siguiente e índice.",
+    ru: "Страница документации компонента: боковое меню, вкладки Превью/Код с живым компонентом, установка, использование, примеры, таблица props, доступность, навигация и оглавление.",
+  },
+  'tess-pricing': {
+    es: "Precios de librería: cambio mensual/anual que actualiza todos los precios, tres planes con el popular destacado, listas de ventajas y FAQ plegable.",
+    ru: "Цены библиотеки: переключатель месяц/год обновляет все цены, три тарифа с выделенным популярным, списки возможностей и раскрывающийся FAQ.",
+  },
+  'tess-changelog': {
+    es: "Notas de versión en tarjetas con versión, fecha, resumen y cambios Añadido / Mejorado / Corregido, filtrables por tipo.",
+    ru: "Заметки о релизах в карточках: версия, дата, сводка и изменения Added / Improved / Fixed с фильтром по типу.",
+  },
+  'tess-footer': {
+    es: "Llamada a la acción final con marquesina de ventajas y comando de instalación, columnas de enlaces, newsletter y logotipo perfilado.",
+    ru: "Финальный призыв с бегущей строкой преимуществ и командой установки, колонки ссылок, подписка и контурный логотип.",
+  },
 };

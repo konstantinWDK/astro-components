@@ -1,0 +1,144 @@
+---
+/**
+ * TableOfContents — "On this page" navigation for articles and docs that
+ * highlights the section in view (scroll-spy) and shows reading progress.
+ * Pass headings explicitly or let it collect them from a container.
+ *
+ * @param {Heading[]} headings - Entries: { id, text, depth (2|3) }. Optional.
+ * @param {string} source - CSS selector to auto-collect h2/h3 with ids from.
+ * @param {string} title - Heading of the nav.
+ * @param {string} variant - Style (line = highlighted pill | dots | minimal).
+ * @param {string} size - Text size (sm|md|lg).
+ * @param {boolean} sticky - Stick to the top while scrolling.
+ * @param {boolean} progress - Show a reading-progress bar.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: <nav aria-label> with a nested list; the active link gets
+ * aria-current="location"; links move focus to the target heading; works
+ * without JS as plain anchor links.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Heading { id: string; text: string; depth?: 2 | 3 }
+interface Props extends HTMLAttributes<'nav'> {
+  headings?: Heading[];
+  source?: string;
+  title?: string;
+  variant?: 'line' | 'dots' | 'minimal';
+  size?: 'sm' | 'md' | 'lg';
+  sticky?: boolean;
+  progress?: boolean;
+}
+
+const {
+  headings = [
+    { id: 'introduction', text: 'Introduction', depth: 2 },
+    { id: 'installation', text: 'Installation', depth: 2 },
+    { id: 'cli', text: 'Using the CLI', depth: 3 },
+    { id: 'manual', text: 'Manual setup', depth: 3 },
+    { id: 'usage', text: 'Usage', depth: 2 },
+    { id: 'api', text: 'API reference', depth: 2 },
+  ],
+  source = '',
+  title = 'On this page',
+  variant = 'line',
+  size = 'md',
+  sticky = true,
+  progress = true,
+  class: className,
+  ...rest
+} = Astro.props;
+---
+
+<nav class:list={['toc', `toc--${variant}`, `toc--${size}`, { 'toc--sticky': sticky }, className]} aria-label={title} data-toc data-source={source} {...rest}>
+  <p class="toc__title" aria-hidden="true">{title}</p>
+  <ol class="toc__list" data-list>
+    {headings.map((h) => (
+      <li class:list={['toc__item', `toc__item--d${h.depth ?? 2}`]}>
+        <a class="toc__link" href={`#${h.id}`}>{h.text}</a>
+      </li>
+    ))}
+  </ol>
+  {progress && (
+    <div class="toc__progress" aria-hidden="true"><span data-bar></span></div>
+  )}
+</nav>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-toc]').forEach((root) => {
+    const list = root.querySelector<HTMLOListElement>('[data-list]');
+    const bar = root.querySelector<HTMLElement>('[data-bar]');
+    if (!list) return;
+    const src = root.dataset.source ? document.querySelector(root.dataset.source) : null;
+    if (src) {
+      const found = [...src.querySelectorAll<HTMLElement>('h2[id], h3[id]')];
+      if (found.length) {
+        list.replaceChildren(...found.map((h) => {
+          const li = document.createElement('li');
+          li.className = `toc__item toc__item--d${h.tagName === 'H3' ? 3 : 2}`;
+          const a = document.createElement('a');
+          a.className = 'toc__link'; a.href = `#${h.id}`; a.textContent = h.textContent?.trim() ?? '';
+          li.append(a);
+          return li;
+        }));
+      }
+    }
+    const links = [...list.querySelectorAll<HTMLAnchorElement>('a')];
+    const targets = links.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1)))).filter((el): el is HTMLElement => !!el);
+    const setActive = (id: string) => links.forEach((a) => {
+      const on = a.hash === `#${id}`;
+      a.classList.toggle('is-active', on);
+      if (on) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current');
+    });
+    links.forEach((a) => a.addEventListener('click', () => {
+      const t = document.getElementById(decodeURIComponent(a.hash.slice(1)));
+      if (t) { if (!t.hasAttribute('tabindex')) t.setAttribute('tabindex', '-1'); setTimeout(() => t.focus({ preventScroll: true }), 0); setActive(t.id); }
+    }));
+    // No matching headings on the page (e.g. a standalone demo): mark the first entry.
+    if (!targets.length && links[0]) { setActive(decodeURIComponent(links[0].hash.slice(1))); return; }
+    const onScroll = () => {
+      const y = window.innerHeight * 0.3;
+      let current = targets[0]?.id;
+      for (const t of targets) if (t.getBoundingClientRect().top <= y) current = t.id;
+      if (current) setActive(current);
+      if (bar) {
+        const start = targets[0] ? targets[0].getBoundingClientRect().top + window.scrollY - y : 0;
+        const end = document.documentElement.scrollHeight - window.innerHeight;
+        const p = Math.min(1, Math.max(0, (window.scrollY - start) / Math.max(1, end - start)));
+        bar.style.transform = `scaleX(${p})`;
+      }
+    };
+    let raf = 0;
+    window.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(onScroll); }, { passive: true });
+    onScroll();
+  });
+</script>
+
+<style>
+  .toc { --toc-fs: 0.875rem; width: 100%; max-width: 260px; }
+  .toc--sm { --toc-fs: 0.8125rem; }
+  .toc--lg { --toc-fs: 0.9375rem; }
+  .toc--sticky { position: sticky; top: calc(var(--header-h, 64px) + 1.5rem); }
+  .toc__title { margin: 0 0 0.75rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--c-text-1, #fff); }
+  .toc__list { list-style: none; margin: 0; padding: 0; display: grid; }
+  .toc :global(.toc__link) {
+    position: relative; display: flex; align-items: center; min-height: 32px; padding: 0.25rem 0.75rem; font-size: var(--toc-fs); line-height: 1.4;
+    color: var(--c-text-2, #a3a3a3); text-decoration: none; border-radius: var(--r-sm, 6px); transition: color 0.2s ease;
+  }
+  .toc :global(.toc__item--d3) :global(.toc__link) { padding-left: 1.5rem; font-size: calc(var(--toc-fs) - 0.0625rem); }
+  .toc :global(.toc__link:hover) { color: var(--c-text-1, #fff); }
+  .toc :global(.toc__link.is-active) { color: var(--c-text-1, #fff); font-weight: 600; }
+  .toc--line :global(.toc__link.is-active) { background: color-mix(in srgb, var(--c-primary-light, #d4a017) 12%, transparent); color: var(--c-primary-light, #d4a017); }
+  .toc--dots :global(.toc__link) { padding-left: 1.25rem; }
+  .toc--dots :global(.toc__item--d3) :global(.toc__link) { padding-left: 2rem; }
+  .toc--dots :global(.toc__link::before) { content: ''; position: absolute; left: 0.375rem; width: 6px; height: 6px; border-radius: 50%; background: rgb(var(--ink-rgb, 255 255 255) / 0.2); transition: background 0.2s ease, box-shadow 0.2s ease; }
+  .toc--dots :global(.toc__item--d3) :global(.toc__link::before) { left: 1.125rem; width: 4px; height: 4px; }
+  .toc--dots :global(.toc__link.is-active::before) { background: var(--c-primary-light, #d4a017); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-primary-light, #d4a017) 25%, transparent); }
+  .toc--minimal :global(.toc__link) { padding-left: 0; }
+  .toc--minimal :global(.toc__item--d3) :global(.toc__link) { padding-left: 0.875rem; }
+  .toc--minimal :global(.toc__link.is-active) { color: var(--c-primary-light, #d4a017); }
+  .toc :global(.toc__link:focus-visible) { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 1px; }
+  .toc__progress { height: 3px; margin-top: 1.25rem; border-radius: 99px; overflow: hidden; background: rgb(var(--ink-rgb, 255 255 255) / 0.08); }
+  .toc__progress span { display: block; height: 100%; background: var(--c-primary, #d4a017); transform: scaleX(0); transform-origin: left; }
+  @media (prefers-reduced-motion: reduce) { .toc :global(.toc__link), .toc :global(.toc__link::before) { transition: none; } }
+</style>

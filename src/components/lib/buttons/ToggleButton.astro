@@ -1,0 +1,107 @@
+---
+/**
+ * ToggleButton — Two-state button (bold, mute, favourite, pin) that keeps
+ * its pressed state and announces it. Emits `toggle-button:change`.
+ *
+ * @param {string} label - Visible text (also the accessible name).
+ * @param {string} icon - Optional icon (bold|italic|star|heart|bell|pin|mic).
+ * @param {boolean} iconOnly - Hide the text visually, keep it as aria-label.
+ * @param {boolean} pressed - Initial pressed state.
+ * @param {string} variant - Visual style (primary|secondary|ghost).
+ * @param {string} size - Size (sm|md|lg).
+ * @param {boolean} disabled - Disables the button.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: native <button> with aria-pressed (Space/Enter toggle),
+ * the label stays constant so the state is read from aria-pressed, 44px
+ * minimum target, visible focus ring, state is not shown by colour alone
+ * (the icon fills when pressed).
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  label?: string;
+  icon?: 'bold' | 'italic' | 'star' | 'heart' | 'bell' | 'pin' | 'mic';
+  iconOnly?: boolean;
+  pressed?: boolean;
+  variant?: 'primary' | 'secondary' | 'ghost';
+  size?: 'sm' | 'md' | 'lg';
+  disabled?: boolean;
+}
+type Props = OwnProps & Omit<HTMLAttributes<'button'>, keyof OwnProps | 'class' | 'type'> & { class?: string };
+
+const {
+  label = 'Favourite',
+  icon = 'star',
+  iconOnly = false,
+  pressed = false,
+  variant = 'secondary',
+  size = 'md',
+  disabled = false,
+  class: className,
+  ...rest
+} = Astro.props;
+
+const paths: Record<string, string> = {
+  bold: 'M7 4h6a4 4 0 0 1 0 8H7zM7 12h7a4 4 0 0 1 0 8H7z',
+  italic: 'M10 4h8M6 20h8M14 4l-4 16',
+  star: 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z',
+  heart: 'M12 20s-7-4.4-9.2-9A5 5 0 0 1 12 6a5 5 0 0 1 9.2 5c-2.2 4.6-9.2 9-9.2 9z',
+  bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
+  pin: 'M9 3h6l-1 6 4 4H6l4-4zM12 13v8',
+  mic: 'M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
+};
+const fillable = ['star', 'heart', 'bell', 'pin'].includes(icon);
+---
+
+<button
+  type="button"
+  class:list={['toggle-btn', `toggle-btn--${variant}`, `toggle-btn--${size}`, { 'toggle-btn--icon': iconOnly, 'toggle-btn--fill': fillable }, className]}
+  aria-pressed={pressed ? 'true' : 'false'}
+  aria-label={iconOnly ? label : undefined}
+  disabled={disabled}
+  data-toggle-btn
+  {...rest}
+>
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={paths[icon]} /></svg>
+  {!iconOnly && <span>{label}</span>}
+</button>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-toggle-btn]').forEach((btn) => {
+    if (btn.dataset.ready) return;
+    btn.dataset.ready = '1';
+    btn.addEventListener('click', () => {
+      const pressed = btn.getAttribute('aria-pressed') !== 'true';
+      btn.setAttribute('aria-pressed', String(pressed));
+      btn.dispatchEvent(new CustomEvent('toggle-button:change', { bubbles: true, detail: { pressed } }));
+    });
+  });
+</script>
+
+<style>
+  .toggle-btn {
+    --tb-h: 44px; --tb-px: 1rem;
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+    min-height: var(--tb-h); min-width: 44px; padding: 0 var(--tb-px);
+    font: 600 0.875rem / 1 var(--font-sans, system-ui); cursor: pointer;
+    border-radius: var(--r-md, 12px); border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.12);
+    background: rgb(var(--ink-rgb, 255 255 255) / 0.04); color: var(--c-text-2, #a3a3a3);
+    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+  }
+  .toggle-btn--sm { --tb-h: 36px; --tb-px: 0.75rem; font-size: 0.8125rem; }
+  .toggle-btn--lg { --tb-h: 52px; --tb-px: 1.25rem; font-size: 0.9375rem; }
+  .toggle-btn--icon { padding: 0; width: var(--tb-h); }
+  .toggle-btn:hover:not(:disabled) { color: var(--c-text-1, #fff); background: rgb(var(--ink-rgb, 255 255 255) / 0.08); }
+  .toggle-btn:active:not(:disabled) { transform: scale(0.96); }
+  .toggle-btn--ghost { background: transparent; border-color: transparent; }
+
+  .toggle-btn[aria-pressed='true'] { color: var(--c-text-1, #fff); background: rgb(var(--ink-rgb, 255 255 255) / 0.12); border-color: rgb(var(--ink-rgb, 255 255 255) / 0.24); }
+  .toggle-btn--primary[aria-pressed='true'] { background: var(--c-primary, #d4a017); border-color: var(--c-primary, #d4a017); color: var(--c-on-primary, #111); }
+  .toggle-btn--fill[aria-pressed='true'] svg { fill: currentColor; }
+  .toggle-btn--secondary.toggle-btn--fill[aria-pressed='true'] svg, .toggle-btn--ghost.toggle-btn--fill[aria-pressed='true'] svg { color: var(--c-primary-light, #d4a017); }
+
+  .toggle-btn:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  .toggle-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  @media (prefers-reduced-motion: reduce) { .toggle-btn { transition: none; } .toggle-btn:active:not(:disabled) { transform: none; } }
+</style>

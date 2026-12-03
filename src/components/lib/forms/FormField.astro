@@ -1,0 +1,143 @@
+---
+/**
+ * FormField — Layout wrapper that gives any control a label, optional
+ * badge (Optional/Required), description, character counter and error
+ * message, wired up with the right ARIA attributes. Pass your own control
+ * in the default slot, or let it render a text input/textarea.
+ *
+ * @param {string} label - Visible label.
+ * @param {string} id - Id of the control (slot controls must use the same id).
+ * @param {string} description - Helper text under the label.
+ * @param {string} error - Error message; marks the field as invalid.
+ * @param {boolean} required - Shows the Required badge and sets required.
+ * @param {string} control - Built-in control (input|textarea|slot).
+ * @param {number} maxlength - Enables the live character counter.
+ * @param {string} layout - Label position (stacked|inline).
+ * @param {string} variant - Visual style (primary|secondary|ghost).
+ * @param {string} size - Size (sm|md|lg).
+ * @param {string} class - Extra class on the root.
+ *
+ * Accessibility: <label for>, description and error linked through
+ * aria-describedby, aria-invalid + role="alert" error with an icon (not
+ * colour alone), counter announced politely only near the limit.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  label?: string;
+  id?: string;
+  description?: string;
+  error?: string;
+  required?: boolean;
+  control?: 'input' | 'textarea' | 'slot';
+  maxlength?: number;
+  layout?: 'stacked' | 'inline';
+  variant?: 'primary' | 'secondary' | 'ghost';
+  size?: 'sm' | 'md' | 'lg';
+}
+type Props = OwnProps & Omit<HTMLAttributes<'input'>, keyof OwnProps | 'class'> & { class?: string };
+
+const {
+  label = 'Display name',
+  id = `ff-${Math.random().toString(36).slice(2, 8)}`,
+  description = 'Shown on your public profile and in comments.',
+  error = '',
+  required = false,
+  control = 'input',
+  maxlength = 40,
+  layout = 'stacked',
+  variant = 'secondary',
+  size = 'md',
+  class: className,
+  placeholder = 'Ada Lovelace',
+  ...rest
+} = Astro.props;
+
+const descId = description ? `${id}-desc` : undefined;
+const errId = error ? `${id}-err` : undefined;
+const describedBy = [descId, errId].filter(Boolean).join(' ') || undefined;
+---
+
+<div class:list={['form-field', `form-field--${variant}`, `form-field--${size}`, `form-field--${layout}`, { 'is-invalid': error }, className]} data-form-field>
+  <div class="form-field__meta">
+    <label class="form-field__label" for={id}>
+      {label}
+      <span class:list={['form-field__badge', { 'form-field__badge--req': required }]}>{required ? 'Required' : 'Optional'}</span>
+    </label>
+    {description && <p class="form-field__desc" id={descId}>{description}</p>}
+  </div>
+  <div class="form-field__control">
+    {control === 'slot' && <slot />}
+    {control === 'input' && (
+      <input class="form-field__input" id={id} placeholder={placeholder} required={required} maxlength={maxlength || undefined} aria-invalid={error ? 'true' : undefined} aria-describedby={describedBy} {...rest} />
+    )}
+    {control === 'textarea' && (
+      <textarea class="form-field__input form-field__input--area" id={id} placeholder={placeholder} required={required} maxlength={maxlength || undefined} rows="4" aria-invalid={error ? 'true' : undefined} aria-describedby={describedBy}></textarea>
+    )}
+    <div class="form-field__foot">
+      {error ? (
+        <p class="form-field__error" id={errId} role="alert">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 8v5M12 16.5v.5M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /></svg>
+          {error}
+        </p>
+      ) : <span></span>}
+      {(maxlength ?? 0) > 0 && control !== 'slot' && (
+        <span class="form-field__count" data-count data-max={maxlength} aria-hidden="true">0 / {maxlength}</span>
+      )}
+    </div>
+    {(maxlength ?? 0) > 0 && control !== 'slot' && <span class="form-field__sr" role="status" aria-live="polite" data-count-live></span>}
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-form-field]').forEach((root) => {
+    const field = root.querySelector<HTMLInputElement | HTMLTextAreaElement>('.form-field__input');
+    const count = root.querySelector<HTMLElement>('[data-count]');
+    const live = root.querySelector<HTMLElement>('[data-count-live]');
+    if (!field || !count) return;
+    const max = Number(count.dataset.max);
+    const update = () => {
+      const left = max - field.value.length;
+      count.textContent = `${field.value.length} / ${max}`;
+      count.classList.toggle('is-near', left <= Math.max(5, max * 0.1));
+      if (live) live.textContent = left <= 5 ? `${left} characters left` : '';
+    };
+    field.addEventListener('input', update);
+    update();
+  });
+</script>
+
+<style>
+  .form-field { --ff-h: 44px; display: grid; gap: 0.5rem; width: 100%; max-width: 460px; }
+  .form-field--sm { --ff-h: 38px; }
+  .form-field--lg { --ff-h: 52px; }
+  .form-field--inline { grid-template-columns: minmax(140px, 1fr) 2fr; gap: 1.5rem; max-width: 680px; align-items: start; }
+  .form-field__meta { display: grid; gap: 0.25rem; }
+  .form-field--inline .form-field__meta { padding-top: 0.625rem; }
+  .form-field__label { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; font-weight: 600; color: var(--c-text-1, #fff); }
+  .form-field__badge { padding: 0.125rem 0.5rem; border-radius: var(--r-full, 999px); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.02em; color: var(--c-text-3, #737373); background: rgb(var(--ink-rgb, 255 255 255) / 0.06); }
+  .form-field__badge--req { color: var(--c-primary-light, #d4a017); background: color-mix(in srgb, var(--c-primary, #d4a017) 14%, transparent); }
+  .form-field__desc { margin: 0; font-size: 0.8125rem; line-height: 1.5; color: var(--c-text-2, #a3a3a3); }
+  .form-field__control { display: grid; gap: 0.375rem; min-width: 0; }
+  .form-field__input {
+    width: 100%; box-sizing: border-box; min-height: max(44px, var(--ff-h)); padding: 0 0.875rem;
+    border-radius: var(--r-md, 12px); border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.14);
+    background: rgb(var(--ink-rgb, 255 255 255) / 0.04); color: var(--c-text-1, #fff); font: 500 1rem var(--font-sans, system-ui);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .form-field__input--area { padding: 0.75rem 0.875rem; resize: vertical; line-height: 1.5; }
+  .form-field--primary .form-field__input { border-color: color-mix(in srgb, var(--c-primary, #d4a017) 40%, transparent); }
+  .form-field--ghost .form-field__input { background: transparent; border-width: 0 0 1px; border-radius: 0; padding-inline: 0; }
+  .form-field__input::placeholder { color: var(--c-text-3, #737373); }
+  .form-field__input:hover { border-color: rgb(var(--ink-rgb, 255 255 255) / 0.24); }
+  .form-field__input:focus-visible { outline: none; border-color: var(--c-primary-light, #d4a017); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-primary-light, #d4a017) 25%, transparent); }
+  .form-field.is-invalid .form-field__input { border-color: var(--c-danger, #ef4444); }
+  .form-field.is-invalid .form-field__input:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-danger, #ef4444) 25%, transparent); }
+  .form-field__foot { display: flex; justify-content: space-between; gap: 1rem; min-height: 1.125rem; }
+  .form-field__error { display: flex; align-items: center; gap: 0.375rem; margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--c-danger, #ef4444); }
+  .form-field__count { margin-left: auto; font: 500 0.75rem var(--font-mono, monospace); color: var(--c-text-3, #737373); }
+  .form-field__count.is-near { color: var(--c-warning, #f59e0b); }
+  .form-field__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @media (max-width: 560px) { .form-field--inline { grid-template-columns: 1fr; gap: 0.5rem; } .form-field--inline .form-field__meta { padding-top: 0; } }
+  @media (prefers-reduced-motion: reduce) { .form-field__input { transition: none; } }
+</style>

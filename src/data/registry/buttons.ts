@@ -263,4 +263,48 @@ import { ShinyButton } from 'astro-component-kit';
     code: source('buttons/SlideRevealButton.astro'),
     usage: `<SlideRevealButton label="Download File" revealText="Start (.zip)" variant="primary" />`,
   },
+  {
+    slug: 'button-group',
+    name: 'Button Group',
+    description: "Joins related buttons or links into one segmented bar, horizontal or vertical, with icons, icon-only items and a danger action.",
+    category: 'buttons',
+    tags: ["buttons", "group", "toolbar", "segmented"],
+    featured: true,
+    code: source('buttons/ButtonGroup.astro'),
+    usage: `---
+import { ButtonGroup } from 'astro-component-kit';
+---
+
+<ButtonGroup label="Post actions" items={[{ label: 'Edit', icon: 'edit' }, { label: 'Share', icon: 'share' }, { label: 'Delete', icon: 'trash', danger: true }]} />`,
+  },
+  {
+    slug: 'toggle-button',
+    name: 'Toggle Button',
+    description: "Two-state button (bold, favourite, mute) with aria-pressed, an icon that fills when on and a toggle-button:change event.",
+    category: 'buttons',
+    tags: ["buttons", "toggle", "pressed", "a11y"],
+    featured: true,
+    code: source('buttons/ToggleButton.astro'),
+    usage: `---
+import { ToggleButton } from 'astro-component-kit';
+---
+
+<ToggleButton label="Bold" icon="bold" iconOnly />
+<ToggleButton label="Favourite" icon="star" pressed />`,
+  },
+  {
+    slug: 'theme-toggle',
+    name: 'Theme Toggle',
+    description: "Dark / light / system theme switcher as an icon button, a switch or a segmented control; sets data-theme and remembers the choice.",
+    category: 'buttons',
+    tags: ["buttons", "theme", "dark-mode", "switch"],
+    featured: true,
+    code: source('buttons/ThemeToggle.astro'),
+    usage: `---
+import { ThemeToggle } from 'astro-component-kit';
+---
+
+<ThemeToggle />
+<ThemeToggle variant="segmented" />`,
+  },
 ];

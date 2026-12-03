@@ -1,0 +1,117 @@
+---
+/**
+ * ListItem — Flexible row for settings lists, inboxes and directories:
+ * media (icon, avatar or image), title, description, meta and a trailing
+ * action, chevron or switch. The whole row can be a link.
+ *
+ * @param {string} title - Main line.
+ * @param {string} description - Secondary line.
+ * @param {string} meta - Small trailing text (time, size, status).
+ * @param {string} media - Leading visual (icon|avatar|image|none).
+ * @param {string} icon - Icon when media="icon" (check|bell|lock|card|mail|folder).
+ * @param {string} image - Image URL when media is avatar/image.
+ * @param {string} href - Makes the whole row a link (adds a chevron).
+ * @param {string} action - Trailing button text (ignored when href is set).
+ * @param {string} variant - Style (primary|secondary|ghost).
+ * @param {string} size - Density (sm|md|lg).
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: link rows are a single <a> whose name is the title +
+ * description; action rows keep the button as a separate tab stop with a
+ * name that includes the title; icons are decorative.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'div'> {
+  title?: string;
+  description?: string;
+  meta?: string;
+  media?: 'icon' | 'avatar' | 'image' | 'none';
+  icon?: 'check' | 'bell' | 'lock' | 'card' | 'mail' | 'folder';
+  image?: string;
+  href?: string;
+  action?: string;
+  variant?: 'primary' | 'secondary' | 'ghost';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  title = 'Two-factor authentication',
+  description = 'Add an extra layer of security with an authenticator app.',
+  meta = '',
+  media = 'icon',
+  icon = 'lock',
+  image = '/images/academy/hero.webp',
+  href,
+  action = 'Enable',
+  variant = 'secondary',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+const paths: Record<string, string> = {
+  check: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12l3 3 5-6',
+  bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
+  lock: 'M6 11h12v9H6zM8 11V7a4 4 0 0 1 8 0v4',
+  card: 'M3 6h18v12H3zM3 10h18M7 15h3',
+  mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
+  folder: 'M3 6h6l2 2h10v11H3z',
+};
+const Tag = href ? 'a' : 'div';
+---
+
+<div class:list={['list-item', `list-item--${variant}`, `list-item--${size}`, { 'list-item--link': href }, className]} {...rest}>
+  <Tag class="list-item__main" href={href}>
+    {media === 'icon' && (
+      <span class="list-item__media list-item__media--icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={paths[icon]} /></svg>
+      </span>
+    )}
+    {(media === 'avatar' || media === 'image') && (
+      <img class:list={['list-item__media', `list-item__media--${media}`]} src={image} alt="" loading="lazy" decoding="async" width="48" height="48" />
+    )}
+    <span class="list-item__text">
+      <span class="list-item__title">{title}</span>
+      {description && <span class="list-item__desc">{description}</span>}
+    </span>
+    {meta && <span class="list-item__meta">{meta}</span>}
+    {href && (
+      <svg class="list-item__chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+    )}
+  </Tag>
+  {!href && action && (
+    <button type="button" class="list-item__action" aria-label={`${action}: ${title}`}>{action}</button>
+  )}
+  {!href && <slot name="trailing" />}
+</div>
+
+<style>
+  .list-item { --li-py: 0.875rem; --li-media: 40px; display: flex; align-items: center; gap: 1rem; width: 100%; max-width: 560px; box-sizing: border-box; padding: 0 1rem 0 0; border-radius: var(--r-lg, 14px); border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.1); background: rgb(var(--ink-rgb, 255 255 255) / 0.03); transition: background 0.2s ease, border-color 0.2s ease; }
+  .list-item--sm { --li-py: 0.5rem; --li-media: 32px; }
+  .list-item--lg { --li-py: 1.125rem; --li-media: 48px; }
+  .list-item--link { padding-right: 0; }
+  .list-item--primary { border-color: color-mix(in srgb, var(--c-primary, #d4a017) 35%, transparent); background: color-mix(in srgb, var(--c-primary, #d4a017) 6%, transparent); }
+  .list-item--ghost { border-color: transparent; background: transparent; border-radius: 0; border-bottom-color: rgb(var(--ink-rgb, 255 255 255) / 0.08); }
+  .list-item--link:hover { background: rgb(var(--ink-rgb, 255 255 255) / 0.06); }
+
+  .list-item__main { display: flex; align-items: center; gap: 0.875rem; flex: 1; min-width: 0; min-height: 44px; padding: var(--li-py) 0 var(--li-py) 1rem; color: inherit; text-decoration: none; border-radius: inherit; }
+  .list-item--link .list-item__main { padding-right: 1rem; }
+  .list-item__media { flex-shrink: 0; width: var(--li-media); height: var(--li-media); }
+  .list-item__media--icon { display: grid; place-items: center; border-radius: var(--r-md, 10px); background: rgb(var(--ink-rgb, 255 255 255) / 0.06); color: var(--c-text-1, #fff); }
+  .list-item--primary .list-item__media--icon { background: color-mix(in srgb, var(--c-primary, #d4a017) 16%, transparent); color: var(--c-primary-light, #d4a017); }
+  .list-item__media--avatar { border-radius: 50%; object-fit: cover; }
+  .list-item__media--image { border-radius: var(--r-sm, 8px); object-fit: cover; width: calc(var(--li-media) * 1.4); }
+  .list-item__text { display: grid; gap: 0.125rem; flex: 1; min-width: 0; }
+  .list-item__title { font-size: 0.9375rem; font-weight: 650; color: var(--c-text-1, #fff); }
+  .list-item--sm .list-item__title { font-size: 0.875rem; }
+  .list-item__desc { font-size: 0.8125rem; line-height: 1.45; color: var(--c-text-2, #a3a3a3); }
+  .list-item__meta { flex-shrink: 0; font-size: 0.75rem; color: var(--c-text-3, #737373); }
+  .list-item__chev { flex-shrink: 0; color: var(--c-text-3, #737373); transition: transform 0.2s ease; }
+  .list-item--link:hover .list-item__chev { transform: translateX(3px); color: var(--c-text-1, #fff); }
+  .list-item__action { flex-shrink: 0; min-height: 36px; padding: 0 0.875rem; border-radius: var(--r-sm, 8px); border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.14); background: transparent; color: var(--c-text-1, #fff); font: 600 0.8125rem var(--font-sans, system-ui); cursor: pointer; position: relative; }
+  .list-item__action::before { content: ''; position: absolute; inset: -4px; }
+  .list-item__action:hover { background: rgb(var(--ink-rgb, 255 255 255) / 0.08); }
+  .list-item--primary .list-item__action { background: var(--c-primary, #d4a017); border-color: var(--c-primary, #d4a017); color: var(--c-on-primary, #111); }
+  .list-item__main:is(a):focus-visible, .list-item__action:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .list-item, .list-item__chev { transition: none; } }
+</style>

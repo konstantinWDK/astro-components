@@ -1,0 +1,115 @@
+---
+/**
+ * AnnouncementBanner — Slim site-wide bar for launches, sales or notices,
+ * with a tag, message, link and a dismiss button that is remembered.
+ *
+ * @param {string} tag - Short pill text before the message ("New").
+ * @param {string} message - Main text.
+ * @param {string} linkText - Link label.
+ * @param {string} href - Link URL.
+ * @param {boolean} dismissible - Show the close button.
+ * @param {string} storageKey - localStorage key; change it for each campaign.
+ * @param {string} variant - Style (primary|secondary|gradient|ghost).
+ * @param {string} size - Height (sm|md|lg).
+ * @param {string} position - static or sticky to the top.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: rendered as a labelled <aside> region (not a live alert,
+ * so it does not interrupt), link has visible text, close button has an
+ * aria-label and a 44px target, dismissal moves focus to <main> or body.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'aside'> {
+  tag?: string;
+  message?: string;
+  linkText?: string;
+  href?: string;
+  dismissible?: boolean;
+  storageKey?: string;
+  variant?: 'primary' | 'secondary' | 'gradient' | 'ghost';
+  size?: 'sm' | 'md' | 'lg';
+  position?: 'static' | 'sticky';
+}
+
+const {
+  tag = 'New',
+  message = 'Version 1.0 is here — 40 new components and a visual page builder.',
+  linkText = 'Read the release notes',
+  href = '#',
+  dismissible = true,
+  storageKey = '',
+  variant = 'gradient',
+  size = 'md',
+  position = 'static',
+  class: className,
+  ...rest
+} = Astro.props;
+---
+
+<aside class:list={['announce', `announce--${variant}`, `announce--${size}`, `announce--${position}`, className]} aria-label="Announcement" data-announce data-key={storageKey} {...rest}>
+  <div class="announce__inner">
+    {tag && <span class="announce__tag">{tag}</span>}
+    <p class="announce__msg">
+      {message}
+      {linkText && (
+        <a class="announce__link" href={href}>
+          {linkText}
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+        </a>
+      )}
+    </p>
+  </div>
+  {dismissible && (
+    <button type="button" class="announce__close" aria-label="Dismiss announcement" data-close>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+    </button>
+  )}
+</aside>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-announce]').forEach((root) => {
+    const key = root.dataset.key ? `announce:${root.dataset.key}` : '';
+    if (key && localStorage.getItem(key) === 'dismissed') { root.hidden = true; return; }
+    root.querySelector('[data-close]')?.addEventListener('click', () => {
+      root.classList.add('is-leaving');
+      if (key) localStorage.setItem(key, 'dismissed');
+      const done = () => {
+        root.hidden = true;
+        const target = document.querySelector<HTMLElement>('main') ?? document.body;
+        if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+        target.focus({ preventScroll: true });
+      };
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ? done() : setTimeout(done, 220);
+    });
+  });
+</script>
+
+<style>
+  .announce { --an-py: 0.625rem; position: relative; display: flex; align-items: center; justify-content: center; gap: 0.75rem; width: 100%; box-sizing: border-box; padding: var(--an-py) 3.25rem; font-size: 0.875rem; transition: opacity 0.2s ease, transform 0.2s ease; }
+  .announce[hidden] { display: none; }
+  .announce--sm { --an-py: 0.375rem; font-size: 0.8125rem; }
+  .announce--lg { --an-py: 1rem; font-size: 0.9375rem; }
+  .announce--sticky { position: sticky; top: 0; z-index: 40; }
+  .announce.is-leaving { opacity: 0; transform: translateY(-100%); }
+
+  .announce--primary { background: var(--c-primary, #d4a017); color: var(--c-on-primary, #111); }
+  .announce--secondary { background: var(--c-bg-1, #0d0d0d); color: var(--c-text-1, #fff); border-bottom: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.1); }
+  .announce--gradient { background: linear-gradient(90deg, color-mix(in srgb, var(--c-primary, #d4a017) 22%, var(--c-bg, #050505)), color-mix(in srgb, var(--c-accent, #8b5cf6) 22%, var(--c-bg, #050505))); color: var(--c-text-1, #fff); border-bottom: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.08); }
+  .announce--ghost { background: transparent; color: var(--c-text-2, #a3a3a3); border: 1px dashed rgb(var(--ink-rgb, 255 255 255) / 0.16); border-radius: var(--r-full, 999px); }
+
+  .announce__inner { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 0.5rem 0.75rem; text-align: center; }
+  .announce__tag { padding: 0.125rem 0.5rem; border-radius: var(--r-full, 999px); font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; background: var(--c-primary, #d4a017); color: var(--c-on-primary, #111); }
+  .announce--primary .announce__tag { background: var(--c-on-primary, #111); color: var(--c-primary, #d4a017); }
+  .announce__msg { margin: 0; line-height: 1.5; }
+  .announce__link { display: inline-flex; align-items: center; gap: 0.25rem; margin-left: 0.5rem; font-weight: 700; color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  .announce__link svg { transition: transform 0.2s ease; }
+  .announce__link:hover svg { transform: translateX(3px); }
+  .announce__close { position: absolute; right: 0.375rem; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: inherit; opacity: 0.75; cursor: pointer; }
+  .announce__close:hover { opacity: 1; background: rgb(var(--ink-rgb, 255 255 255) / 0.08); }
+  .announce--primary .announce__close:hover { background: rgb(0 0 0 / 0.1); }
+  .announce__link:focus-visible, .announce__close:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 6px; }
+  .announce__close:focus-visible { border-radius: 50%; }
+  @media (max-width: 560px) { .announce { padding-inline: 1rem 3rem; justify-content: flex-start; } .announce__inner { justify-content: flex-start; text-align: left; } .announce__link { margin-left: 0; } }
+  @media (prefers-reduced-motion: reduce) { .announce, .announce__link svg { transition: none; } }
+</style>

@@ -25,3 +25,4 @@ export { default as AnimatedCounterText } from './AnimatedCounterText.astro';
 export { default as GradientTextMarquee } from './GradientTextMarquee.astro';
 export { default as CurvedPathHeading } from './CurvedPathHeading.astro';
 export { default as HackerDecodeText } from './HackerDecodeText.astro';
+export { default as CodeSnippet } from './CodeSnippet.astro';

@@ -270,4 +270,46 @@ import { BottomSheetMobile, GlassButton } from 'astro-component-kit';
     code: source('overlays/FloatingFeedbackWidget.astro'),
     usage: `<FloatingFeedbackWidget placeholder="How can we improve this experience?" />`,
   },
+  {
+    slug: 'alert-dialog',
+    name: 'Alert Dialog',
+    description: "Confirmation modal for destructive actions on the native dialog, with Cancel focused first and an optional type-to-confirm phrase.",
+    category: 'overlays',
+    tags: ["overlays", "dialog", "confirm", "destructive", "modal"],
+    featured: true,
+    code: source('overlays/AlertDialog.astro'),
+    usage: `---
+import { AlertDialog } from 'astro-component-kit';
+---
+
+<AlertDialog trigger="Delete project" confirmPhrase="aurora" />`,
+  },
+  {
+    slug: 'hover-card',
+    name: 'Hover Card',
+    description: "Rich preview card that opens on hover or keyboard focus of a link, with avatar, bio and stats; hoverable and dismissible with Escape.",
+    category: 'overlays',
+    tags: ["overlays", "hover", "card", "preview", "profile"],
+    featured: true,
+    code: source('overlays/HoverCard.astro'),
+    usage: `---
+import { HoverCard } from 'astro-component-kit';
+---
+
+<p>Written by <HoverCard trigger="@lucia.dev" name="Lucía Ortega" /></p>`,
+  },
+  {
+    slug: 'dropdown-menu',
+    name: 'Dropdown Menu',
+    description: "Menu button with icons, shortcuts, groups, separators, checkable items and a danger action; full arrow-key and type-ahead support.",
+    category: 'overlays',
+    tags: ["overlays", "menu", "dropdown", "keyboard", "a11y"],
+    featured: true,
+    code: source('overlays/DropdownMenu.astro'),
+    usage: `---
+import { DropdownMenu } from 'astro-component-kit';
+---
+
+<DropdownMenu label="My account" align="end" />`,
+  },
 ];

@@ -1,0 +1,95 @@
+---
+/**
+ * Avatar — User picture with initials fallback, presence dot, optional
+ * ring and badge. Falls back to initials if the image fails to load.
+ *
+ * @param {string} name - Person's name (alt text + initials).
+ * @param {string} src - Image URL (optional).
+ * @param {string} status - Presence (online|away|busy|offline|none).
+ * @param {string} shape - Shape (circle|rounded|square).
+ * @param {string} variant - Style (primary|secondary|ghost); primary adds a ring.
+ * @param {string} size - Size (xs|sm|md|lg|xl).
+ * @param {string|number} badge - Small count/label on the corner.
+ * @param {boolean} decorative - Hide from assistive tech when the name is next to it.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: role="img" + aria-label with the name and status (so the
+ * presence dot is not colour-only information); set decorative when the
+ * name is already printed beside the avatar.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'span'> {
+  name?: string;
+  src?: string;
+  status?: 'online' | 'away' | 'busy' | 'offline' | 'none';
+  shape?: 'circle' | 'rounded' | 'square';
+  variant?: 'primary' | 'secondary' | 'ghost';
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+  badge?: string | number;
+  decorative?: boolean;
+}
+
+const {
+  name = 'Marta Ruiz',
+  src = '',
+  status = 'online',
+  shape = 'circle',
+  variant = 'secondary',
+  size = 'md',
+  badge,
+  decorative = false,
+  class: className,
+  ...rest
+} = Astro.props;
+
+const initials = name.split(/\s+/).filter(Boolean).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
+let hash = 0;
+for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) % 360;
+const statusText = status !== 'none' ? `, ${status}` : '';
+---
+
+<span
+  class:list={['avatar', `avatar--${shape}`, `avatar--${variant}`, `avatar--${size}`, className]}
+  role={decorative ? undefined : 'img'}
+  aria-label={decorative ? undefined : `${name}${statusText}`}
+  aria-hidden={decorative ? 'true' : undefined}
+  style={`--av-hue:${hash}`}
+  data-avatar
+  {...rest}
+>
+  <span class="avatar__fallback" aria-hidden="true">{initials}</span>
+  {src && <img class="avatar__img" src={src} alt="" loading="lazy" decoding="async" onerror="this.remove()" />}
+  {status !== 'none' && <span class:list={['avatar__status', `avatar__status--${status}`]} aria-hidden="true"></span>}
+  {badge !== undefined && <span class="avatar__badge" aria-hidden="true">{badge}</span>}
+</span>
+
+<style>
+  .avatar { --av: 44px; position: relative; display: inline-grid; place-items: center; flex-shrink: 0; width: var(--av); height: var(--av); border-radius: 50%; vertical-align: middle; }
+  .avatar--xs { --av: 24px; }
+  .avatar--sm { --av: 32px; }
+  .avatar--lg { --av: 64px; }
+  .avatar--xl { --av: 96px; }
+  .avatar--rounded { border-radius: 28%; }
+  .avatar--square { border-radius: 6px; }
+  .avatar__fallback, .avatar__img { grid-area: 1 / 1; width: 100%; height: 100%; border-radius: inherit; }
+  .avatar__fallback {
+    display: grid; place-items: center; font-weight: 700; font-size: calc(var(--av) * 0.38); letter-spacing: 0.02em;
+    color: hsl(var(--av-hue) 70% 78%); background: hsl(var(--av-hue) 40% 20%);
+  }
+  .avatar__img { object-fit: cover; display: block; }
+  .avatar--primary { box-shadow: 0 0 0 2px var(--c-bg, #050505), 0 0 0 4px var(--c-primary, #d4a017); }
+  .avatar--secondary .avatar__img, .avatar--secondary .avatar__fallback { box-shadow: inset 0 0 0 1px rgb(var(--ink-rgb, 255 255 255) / 0.12); }
+  .avatar--ghost .avatar__fallback { background: rgb(var(--ink-rgb, 255 255 255) / 0.06); color: var(--c-text-2, #a3a3a3); }
+
+  .avatar__status { position: absolute; right: 0; bottom: 0; width: max(8px, calc(var(--av) * 0.26)); aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 2px var(--c-bg, #050505); }
+  .avatar--rounded .avatar__status, .avatar--square .avatar__status { right: -2px; bottom: -2px; }
+  .avatar__status--online { background: var(--c-success, #22c55e); }
+  .avatar__status--away { background: var(--c-warning, #f59e0b); }
+  .avatar__status--busy { background: var(--c-danger, #ef4444); }
+  .avatar__status--offline { background: var(--c-bg, #050505); box-shadow: inset 0 0 0 2px var(--c-text-3, #737373), 0 0 0 2px var(--c-bg, #050505); }
+  .avatar__badge {
+    position: absolute; top: -4px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; display: grid; place-items: center;
+    border-radius: 99px; font: 700 0.6875rem/1 var(--font-sans, system-ui); background: var(--c-danger, #ef4444); color: #fff; box-shadow: 0 0 0 2px var(--c-bg, #050505);
+  }
+</style>

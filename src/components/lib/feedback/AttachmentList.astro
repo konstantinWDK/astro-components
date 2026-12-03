@@ -1,0 +1,155 @@
+---
+/**
+ * AttachmentList — Files attached to a message, form or ticket: image
+ * thumbnails as tiles and documents as rows, with type, size, upload
+ * progress, error state and a remove button.
+ *
+ * @param {Attachment[]} files - Items: { name, size, type, src?, progress?, error?, href? }.
+ * @param {string} label - Accessible name of the list.
+ * @param {boolean} removable - Show remove buttons.
+ * @param {string} variant - Layout (mixed|rows|tiles).
+ * @param {string} size - Density (sm|md|lg).
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: semantic list, each file names its type and size; uploads
+ * use a <progress> with a label, errors use text + icon (not just red);
+ * remove buttons say which file they remove; removal is announced politely
+ * and focus moves to the next item. Emits `attachment:remove`.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Attachment { name: string; size: string; type: string; src?: string; progress?: number; error?: string; href?: string }
+interface Props extends HTMLAttributes<'div'> {
+  files?: Attachment[];
+  label?: string;
+  removable?: boolean;
+  variant?: 'mixed' | 'rows' | 'tiles';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  files = [
+    { name: 'workspace.webp', size: '820 KB', type: 'WEBP', src: '/images/architecture/hero.webp' },
+    { name: 'site-plan.webp', size: '1.1 MB', type: 'WEBP', src: '/images/construction/hero.webp' },
+    { name: 'brief-q3.pdf', size: '2.4 MB', type: 'PDF', progress: 64 },
+    { name: 'budget.xlsx', size: '188 KB', type: 'XLSX', href: '#' },
+    { name: 'render-final.mov', size: '312 MB', type: 'MOV', error: 'File is larger than 200 MB' },
+  ],
+  label = 'Attachments',
+  removable = true,
+  variant = 'mixed',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+
+const images = variant === 'rows' ? [] : files.filter((f) => f.src);
+const docs = variant === 'tiles' ? files : variant === 'rows' ? files : files.filter((f) => !f.src);
+const tone = (t: string) => (/PDF/i.test(t) ? 'red' : /XLS|CSV/i.test(t) ? 'green' : /MOV|MP4|WEBM/i.test(t) ? 'violet' : /DOC|TXT|MD/i.test(t) ? 'blue' : 'neutral');
+---
+
+<div class:list={['attach', `attach--${variant}`, `attach--${size}`, className]} data-attach {...rest}>
+  <ul class="attach__list" aria-label={label}>
+    {images.map((f) => (
+      <li class="attach__tile">
+        <img src={f.src} alt="" width="160" height="120" loading="lazy" decoding="async" />
+        <span class="attach__tile-info"><span class="attach__name">{f.name}</span><span class="attach__meta">{f.type} · {f.size}</span></span>
+        {removable && <button type="button" class="attach__remove attach__remove--tile" aria-label={`Remove ${f.name}`} data-remove><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg></button>}
+      </li>
+    ))}
+    {docs.filter((f) => !(variant === 'tiles' && f.src)).map((f) => (
+      <li class:list={['attach__row', { 'is-error': f.error, 'is-uploading': typeof f.progress === 'number' }]}>
+        <span class:list={['attach__icon', `attach__icon--${tone(f.type)}`]} aria-hidden="true">
+          {typeof f.progress === 'number' ? (
+            <svg class="attach__spin" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3a9 9 0 1 1-9 9" /></svg>
+          ) : f.error ? (
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 8v5M12 16.5v.5M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /></svg>
+          ) : (
+            <span class="attach__ext">{f.type.slice(0, 4)}</span>
+          )}
+        </span>
+        <span class="attach__body">
+          {f.href ? <a class="attach__name attach__name--link" href={f.href} download>{f.name}</a> : <span class="attach__name">{f.name}</span>}
+          {f.error ? (
+            <span class="attach__meta attach__meta--error">Upload failed: {f.error}</span>
+          ) : typeof f.progress === 'number' ? (
+            <span class="attach__progress">
+              <progress max="100" value={f.progress} aria-label={`Uploading ${f.name}`}>{f.progress}%</progress>
+              <span class="attach__meta">Uploading · {f.progress}%</span>
+            </span>
+          ) : (
+            <span class="attach__meta">{f.type} · {f.size}</span>
+          )}
+        </span>
+        {removable && <button type="button" class="attach__remove" aria-label={`Remove ${f.name}`} data-remove><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg></button>}
+      </li>
+    ))}
+  </ul>
+  <span class="attach__sr" role="status" aria-live="polite" data-live></span>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-attach]').forEach((root) => {
+    const live = root.querySelector<HTMLElement>('[data-live]');
+    root.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-remove]');
+      if (!btn) return;
+      const li = btn.closest('li');
+      if (!li) return;
+      const all = [...root.querySelectorAll<HTMLButtonElement>('[data-remove]')];
+      const next = all[all.indexOf(btn) + 1] ?? all[all.indexOf(btn) - 1];
+      const name = li.querySelector('.attach__name')?.textContent ?? 'file';
+      li.remove();
+      if (live) live.textContent = `${name} removed`;
+      next?.focus();
+      root.dispatchEvent(new CustomEvent('attachment:remove', { bubbles: true, detail: { name } }));
+    });
+  });
+</script>
+
+<style>
+  .attach { --at-tile: 132px; --at-row: 56px; width: 100%; max-width: 520px; }
+  .attach--sm { --at-tile: 104px; --at-row: 48px; }
+  .attach--lg { --at-tile: 160px; --at-row: 64px; }
+  .attach__list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.625rem; }
+
+  .attach__tile { position: relative; width: var(--at-tile); border-radius: var(--r-md, 12px); overflow: hidden; border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.1); background: var(--c-bg-1, #0d0d0d); }
+  .attach__tile img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+  .attach__tile-info { display: grid; gap: 0.125rem; padding: 0.5rem 0.625rem; }
+
+  .attach__row { display: flex; align-items: center; gap: 0.75rem; flex: 1 1 100%; min-height: var(--at-row); padding: 0.5rem 0.375rem 0.5rem 0.625rem; border-radius: var(--r-md, 12px); border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.1); background: rgb(var(--ink-rgb, 255 255 255) / 0.03); }
+  .attach--tiles .attach__row { flex: 0 0 var(--at-tile); flex-direction: column; align-items: flex-start; min-height: calc(var(--at-tile) * 0.95); padding: 0.75rem; }
+  .attach__row.is-error { border-color: color-mix(in srgb, var(--c-danger, #ef4444) 45%, transparent); background: color-mix(in srgb, var(--c-danger, #ef4444) 6%, transparent); }
+  .attach__icon { display: grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; border-radius: var(--r-sm, 8px); background: rgb(var(--ink-rgb, 255 255 255) / 0.06); color: var(--c-text-2, #a3a3a3); }
+  .attach__icon--red { color: #f87171; background: rgb(248 113 113 / 0.12); }
+  .attach__icon--green { color: #4ade80; background: rgb(74 222 128 / 0.12); }
+  .attach__icon--violet { color: #a78bfa; background: rgb(167 139 250 / 0.12); }
+  .attach__icon--blue { color: #60a5fa; background: rgb(96 165 250 / 0.12); }
+  .is-error .attach__icon { color: var(--c-danger, #ef4444); background: color-mix(in srgb, var(--c-danger, #ef4444) 14%, transparent); }
+  .attach__ext { font: 800 0.625rem var(--font-mono, monospace); letter-spacing: 0.02em; }
+  .attach__spin { animation: attach-spin 0.9s linear infinite; color: var(--c-primary-light, #d4a017); }
+  @keyframes attach-spin { to { transform: rotate(360deg); } }
+  .attach__body { display: grid; gap: 0.25rem; flex: 1; min-width: 0; }
+  .attach__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; font-weight: 600; color: var(--c-text-1, #fff); }
+  .attach--tiles .attach__body, .attach--tiles .attach__name { width: 100%; }
+  .attach__name--link { text-decoration: none; }
+  .attach__name--link:hover { text-decoration: underline; }
+  .attach__meta { font-size: 0.75rem; color: var(--c-text-3, #737373); }
+  .attach__meta--error { color: var(--c-danger, #ef4444); font-weight: 600; white-space: normal; }
+  .attach__progress { display: grid; gap: 0.25rem; }
+  .attach__progress progress { width: 100%; height: 4px; appearance: none; border: 0; border-radius: 99px; overflow: hidden; background: rgb(var(--ink-rgb, 255 255 255) / 0.1); }
+  .attach__progress progress::-webkit-progress-bar { background: rgb(var(--ink-rgb, 255 255 255) / 0.1); }
+  .attach__progress progress::-webkit-progress-value { background: var(--c-primary, #d4a017); border-radius: 99px; }
+  .attach__progress progress::-moz-progress-bar { background: var(--c-primary, #d4a017); border-radius: 99px; }
+
+  .attach__remove { display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 50%; background: transparent; color: var(--c-text-3, #737373); cursor: pointer; }
+  .attach__remove:hover { color: var(--c-text-1, #fff); background: rgb(var(--ink-rgb, 255 255 255) / 0.08); }
+  .attach--tiles .attach__row .attach__remove { position: absolute; }
+  .attach--tiles .attach__row { position: relative; }
+  .attach--tiles .attach__row .attach__remove { top: 2px; right: 2px; }
+  .attach__remove--tile { position: absolute; top: 4px; right: 4px; width: 32px; height: 32px; background: color-mix(in srgb, var(--c-bg, #050505) 70%, transparent); color: var(--c-text-1, #fff); backdrop-filter: blur(6px); }
+  .attach__remove--tile::before { content: ''; position: absolute; inset: -6px; }
+  .attach__remove:focus-visible, .attach__name--link:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  .attach__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @media (prefers-reduced-motion: reduce) { .attach__spin { animation: none; } }
+</style>

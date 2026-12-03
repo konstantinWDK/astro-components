@@ -1,0 +1,140 @@
+---
+/**
+ * ThemeToggle — Switches between dark, light and system themes by setting
+ * `data-theme` on <html> and remembering the choice in localStorage.
+ *
+ * @param {string} variant - Control style (icon|switch|segmented).
+ * @param {string} size - Size (sm|md|lg).
+ * @param {string} storageKey - localStorage key for the saved choice.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: icon variant is a button whose aria-label names the theme
+ * it switches to; switch variant uses role="switch" + aria-checked; the
+ * segmented variant is a radiogroup of native radio inputs (arrow keys).
+ * Respects prefers-color-scheme when "system" is chosen.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'div'> {
+  variant?: 'icon' | 'switch' | 'segmented';
+  size?: 'sm' | 'md' | 'lg';
+  storageKey?: string;
+}
+
+const {
+  variant = 'icon',
+  size = 'md',
+  storageKey = 'theme',
+  class: className,
+  ...rest
+} = Astro.props;
+const uid = `tt-${Math.random().toString(36).slice(2, 8)}`;
+const sun = 'M12 4V2M12 22v-2M4 12H2M22 12h-2M5.6 5.6 4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z';
+const moon = 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z';
+const monitor = 'M3 4h18v12H3zM8 20h8M12 16v4';
+---
+
+<div class:list={['theme-toggle', `theme-toggle--${variant}`, `theme-toggle--${size}`, className]} data-theme-toggle data-key={storageKey} {...rest}>
+  {variant === 'icon' && (
+    <button type="button" class="theme-toggle__icon-btn" aria-label="Switch to light theme" data-icon-btn>
+      <svg class="theme-toggle__sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d={sun} /></svg>
+      <svg class="theme-toggle__moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={moon} /></svg>
+    </button>
+  )}
+  {variant === 'switch' && (
+    <button type="button" role="switch" aria-checked="true" class="theme-toggle__switch" data-switch>
+      <span class="theme-toggle__switch-label">Dark mode</span>
+      <span class="theme-toggle__track" aria-hidden="true">
+        <span class="theme-toggle__thumb">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d={moon} /></svg>
+        </span>
+      </span>
+    </button>
+  )}
+  {variant === 'segmented' && (
+    <fieldset class="theme-toggle__segments">
+      <legend class="theme-toggle__sr">Theme</legend>
+      {[['light', 'Light', sun], ['dark', 'Dark', moon], ['system', 'System', monitor]].map(([value, text, d]) => (
+        <label class="theme-toggle__segment">
+          <input type="radio" name={uid} value={value} checked={value === 'system'} data-radio />
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={d} /></svg>
+          <span>{text}</span>
+        </label>
+      ))}
+    </fieldset>
+  )}
+</div>
+
+<script>
+  type Choice = 'light' | 'dark' | 'system';
+  const media = window.matchMedia('(prefers-color-scheme: light)');
+  const resolve = (c: Choice) => (c === 'system' ? (media.matches ? 'light' : 'dark') : c);
+
+  document.querySelectorAll<HTMLElement>('[data-theme-toggle]').forEach((root) => {
+    const key = root.dataset.key || 'theme';
+    const read = (): Choice => {
+      const saved = localStorage.getItem(key);
+      if (saved === 'light' || saved === 'dark' || saved === 'system') return saved;
+      return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+    };
+    const apply = (choice: Choice, save = true) => {
+      const theme = resolve(choice);
+      if (theme === 'light') document.documentElement.dataset.theme = 'light';
+      else delete document.documentElement.dataset.theme;
+      if (save) localStorage.setItem(key, choice);
+      sync(choice);
+      root.dispatchEvent(new CustomEvent('theme-toggle:change', { bubbles: true, detail: { choice, theme } }));
+    };
+    const iconBtn = root.querySelector<HTMLButtonElement>('[data-icon-btn]');
+    const sw = root.querySelector<HTMLButtonElement>('[data-switch]');
+    const radios = [...root.querySelectorAll<HTMLInputElement>('[data-radio]')];
+    const sync = (choice: Choice) => {
+      const theme = resolve(choice);
+      root.dataset.current = theme;
+      iconBtn?.setAttribute('aria-label', theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+      sw?.setAttribute('aria-checked', String(theme === 'dark'));
+      radios.forEach((r) => { r.checked = r.value === choice; });
+    };
+    iconBtn?.addEventListener('click', () => apply(resolve(read()) === 'dark' ? 'light' : 'dark'));
+    sw?.addEventListener('click', () => apply(sw.getAttribute('aria-checked') === 'true' ? 'light' : 'dark'));
+    radios.forEach((r) => r.addEventListener('change', () => apply(r.value as Choice)));
+    media.addEventListener('change', () => { if (read() === 'system') apply('system', false); });
+    sync(read());
+  });
+</script>
+
+<style>
+  .theme-toggle { --tt-h: 44px; display: inline-flex; }
+  .theme-toggle--sm { --tt-h: 36px; }
+  .theme-toggle--lg { --tt-h: 52px; }
+  .theme-toggle__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  .theme-toggle__icon-btn {
+    position: relative; display: grid; place-items: center; width: max(44px, var(--tt-h)); height: max(44px, var(--tt-h)); padding: 0; cursor: pointer;
+    border-radius: var(--r-full, 999px); border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.12);
+    background: rgb(var(--ink-rgb, 255 255 255) / 0.04); color: var(--c-text-1, #fff); overflow: hidden;
+    transition: background 0.2s ease;
+  }
+  .theme-toggle--sm .theme-toggle__icon-btn { border-color: transparent; background: transparent; }
+  .theme-toggle__icon-btn:hover { background: rgb(var(--ink-rgb, 255 255 255) / 0.1); }
+  .theme-toggle__icon-btn svg { grid-area: 1 / 1; transition: transform 0.35s cubic-bezier(0.34, 1.4, 0.64, 1), opacity 0.25s ease; }
+  .theme-toggle__sun { transform: rotate(-90deg) scale(0.4); opacity: 0; }
+  .theme-toggle[data-current='light'] .theme-toggle__sun { transform: none; opacity: 1; }
+  .theme-toggle[data-current='light'] .theme-toggle__moon { transform: rotate(90deg) scale(0.4); opacity: 0; }
+
+  .theme-toggle__switch { display: inline-flex; align-items: center; gap: 0.75rem; min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--c-text-1, #fff); font: 600 0.875rem var(--font-sans, system-ui); }
+  .theme-toggle__track { position: relative; width: calc(var(--tt-h) * 1.3); height: calc(var(--tt-h) * 0.66); border-radius: var(--r-full, 999px); background: rgb(var(--ink-rgb, 255 255 255) / 0.14); transition: background 0.25s ease; }
+  .theme-toggle__thumb { position: absolute; top: 3px; left: 3px; display: grid; place-items: center; width: calc(var(--tt-h) * 0.66 - 6px); aspect-ratio: 1; border-radius: 50%; background: var(--c-text-1, #fff); color: var(--c-bg, #050505); transition: transform 0.25s ease; }
+  .theme-toggle__switch[aria-checked='true'] .theme-toggle__track { background: var(--c-primary, #d4a017); }
+  .theme-toggle__switch[aria-checked='true'] .theme-toggle__thumb { transform: translateX(calc(var(--tt-h) * 1.3 - var(--tt-h) * 0.66)); }
+
+  .theme-toggle__segments { display: inline-flex; gap: 2px; margin: 0; padding: 3px; border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.12); border-radius: var(--r-full, 999px); background: rgb(var(--ink-rgb, 255 255 255) / 0.04); }
+  .theme-toggle__segment { position: relative; display: inline-flex; align-items: center; gap: 0.375rem; min-height: calc(var(--tt-h) - 8px); padding: 0 0.875rem; border-radius: var(--r-full, 999px); cursor: pointer; color: var(--c-text-2, #a3a3a3); font: 600 0.8125rem var(--font-sans, system-ui); transition: background 0.2s ease, color 0.2s ease; }
+  .theme-toggle__segment input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+  .theme-toggle__segment:has(input:checked) { background: rgb(var(--ink-rgb, 255 255 255) / 0.12); color: var(--c-text-1, #fff); }
+  .theme-toggle__segment:hover { color: var(--c-text-1, #fff); }
+  .theme-toggle--sm .theme-toggle__segment span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  .theme-toggle__icon-btn:focus-visible, .theme-toggle__switch:focus-visible .theme-toggle__track, .theme-toggle__segment:has(input:focus-visible) { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .theme-toggle__icon-btn svg, .theme-toggle__thumb, .theme-toggle__track { transition: none; } }
+</style>

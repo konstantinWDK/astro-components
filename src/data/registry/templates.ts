@@ -4326,6 +4326,118 @@ const customRoutes = { ...univRoutes, admissions: '/solicitar-plaza' };
 
 <UnivHomePage routes={customRoutes} />`,
   },
+  {
+    slug: 'component-library',
+    name: { en: 'Tessera UI · Component Library Site', es: 'Tessera UI · Web de librería de componentes', ru: 'Tessera UI · Сайт библиотеки компонентов' },
+    tagline: {
+      en: 'Website for a UI component library: landing with a live component collage, searchable catalogue, full component docs page, pricing with a billing switch and a filterable changelog.',
+      es: 'Web para una librería de componentes UI: portada con un collage de componentes reales, catálogo con buscador, página de documentación completa, precios con cambio de facturación y changelog filtrable.',
+      ru: 'Сайт библиотеки UI-компонентов: лендинг с коллажем живых компонентов, каталог с поиском, полная страница документации, цены с переключателем оплаты и фильтруемый changelog.',
+    },
+    description: {
+      en: 'Tessera UI is a template for publishing your own component library or design system. Five pages: a landing page whose hero is made of real, working components (and recolours them when you pick an accent), a feature grid with a source-and-result showcase, a catalogue with ⌘K search, category chips and drawn mini previews, a documentation page with Preview/Code tabs, install tabs, examples, a props table, accessibility notes and a scroll-spy index, pricing with a monthly/yearly switch and FAQ, and a changelog filterable by type of change. Dark first with a tangerine accent and a tuned light theme.',
+      es: 'Tessera UI es una plantilla para publicar tu propia librería de componentes o sistema de diseño. Cinco páginas: una portada cuyo hero está hecho de componentes reales que funcionan (y cambian de color al elegir un acento), una rejilla de ventajas con escaparate de código y resultado, un catálogo con búsqueda ⌘K, chips de categoría y minipreviews dibujadas, una página de documentación con pestañas Vista/Código, instalación, ejemplos, tabla de props, notas de accesibilidad e índice con scroll-spy, precios con cambio mensual/anual y FAQ, y un changelog filtrable por tipo de cambio. Oscuro primero con acento mandarina y un tema claro ajustado.',
+      ru: 'Tessera UI — шаблон для публикации собственной библиотеки компонентов или дизайн-системы. Пять страниц: лендинг, где главный экран собран из живых компонентов (они перекрашиваются при выборе акцента), сетка преимуществ с витриной кода, каталог с поиском ⌘K, чипами категорий и мини-превью, страница документации с вкладками Превью/Код, установкой, примерами, таблицей props, заметками о доступности и оглавлением со scroll-spy, цены с переключателем месяц/год и FAQ, а также changelog с фильтром по типу изменений. Тёмная тема с мандариновым акцентом и настроенная светлая.',
+    },
+    highlights: {
+      en: [
+        'Hero built from real kit components (button group, toggles, avatars, price, swatches) that recolour when you pick an accent',
+        'Catalogue with ⌘K search, category chips with counts, drawn mini previews and an empty state',
+        'Docs page with Preview/Code tabs, install tabs, examples, props table and a scroll-spy index',
+        'Pricing with a monthly/yearly switch that updates every price, plus a collapsible FAQ',
+        'Changelog with Added / Improved / Fixed changes and a filter by type',
+        'Dark first with a tangerine accent; light theme with AA contrast; no images needed',
+      ],
+      es: [
+        'Hero hecho con componentes reales del kit (grupo de botones, toggles, avatares, precio, muestras) que cambian de color al elegir acento',
+        'Catálogo con búsqueda ⌘K, chips de categoría con contadores, minipreviews dibujadas y estado vacío',
+        'Página de docs con pestañas Vista/Código, instalación, ejemplos, tabla de props e índice con scroll-spy',
+        'Precios con cambio mensual/anual que actualiza todos los precios y FAQ plegable',
+        'Changelog con cambios Añadido / Mejorado / Corregido y filtro por tipo',
+        'Oscuro primero con acento mandarina; tema claro con contraste AA; no necesita imágenes',
+      ],
+      ru: [
+        'Главный экран из живых компонентов кита (группа кнопок, тумблеры, аватары, цена, образцы), которые перекрашиваются при выборе акцента',
+        'Каталог с поиском ⌘K, чипами категорий со счётчиками, мини-превью и пустым состоянием',
+        'Страница документации с вкладками Превью/Код, установкой, примерами, таблицей props и оглавлением со scroll-spy',
+        'Цены с переключателем месяц/год, обновляющим все цены, и раскрывающийся FAQ',
+        'Changelog с изменениями Added / Improved / Fixed и фильтром по типу',
+        'Тёмная тема с мандариновым акцентом; светлая тема с контрастом AA; изображения не нужны',
+      ],
+    },
+    tags: ['component-library', 'design-system', 'docs', 'saas', 'catalog', 'pricing', 'changelog', 'developer'],
+    previewBase: '/preview/component-library/',
+    importPath: 'astro-component-kit/templates/component-library',
+    pages: [
+      {
+        id: 'home', path: '',
+        name: { en: "Home", es: "Inicio", ru: "Главная" },
+        description: { en: "Hero with a live component collage, features with a code showcase and a catalogue teaser.", es: "Hero con collage de componentes reales, ventajas con escaparate de código y avance del catálogo.", ru: "Главный экран с коллажем живых компонентов, преимущества с витриной кода и превью каталога." },
+        file: 'src/pages/index.astro',
+        code: `---
+import { TessHomePage } from 'astro-component-kit/templates/component-library';
+---
+
+<TessHomePage />`,
+      },
+      {
+        id: 'components', path: 'components/',
+        name: { en: "Components", es: "Componentes", ru: "Компоненты" },
+        description: { en: "Searchable catalogue with category chips, mini previews and status badges.", es: "Catálogo con buscador, chips de categoría, minipreviews e insignias de estado.", ru: "Каталог с поиском, чипами категорий, мини-превью и статусами." },
+        file: 'src/pages/components/index.astro',
+        code: `---
+import { TessComponentsPage } from 'astro-component-kit/templates/component-library';
+---
+
+<TessComponentsPage />`,
+      },
+      {
+        id: 'component', path: 'components/button/',
+        name: { en: "Component docs", es: "Docs de componente", ru: "Документация компонента" },
+        description: { en: "Docs page with preview/code tabs, install, usage, examples, props table and index.", es: "Página de docs con pestañas vista/código, instalación, uso, ejemplos, tabla de props e índice.", ru: "Страница документации: превью/код, установка, использование, примеры, таблица props и оглавление." },
+        file: 'src/pages/components/button.astro',
+        code: `---
+import { TessComponentPage } from 'astro-component-kit/templates/component-library';
+---
+
+<TessComponentPage />`,
+      },
+      {
+        id: 'pricing', path: 'pricing/',
+        name: { en: "Pricing", es: "Precios", ru: "Цены" },
+        description: { en: "Three plans with a monthly/yearly switch and an FAQ.", es: "Tres planes con cambio mensual/anual y preguntas frecuentes.", ru: "Три тарифа с переключателем месяц/год и FAQ." },
+        file: 'src/pages/pricing.astro',
+        code: `---
+import { TessPricingPage } from 'astro-component-kit/templates/component-library';
+---
+
+<TessPricingPage />`,
+      },
+      {
+        id: 'changelog', path: 'changelog/',
+        name: { en: "Changelog", es: "Changelog", ru: "Changelog" },
+        description: { en: "Release notes with changes typed Added / Improved / Fixed and a filter.", es: "Notas de versión con cambios Añadido / Mejorado / Corregido y filtro.", ru: "Заметки о релизах с типами изменений и фильтром." },
+        file: 'src/pages/changelog.astro',
+        code: `---
+import { TessChangelogPage } from 'astro-component-kit/templates/component-library';
+---
+
+<TessChangelogPage />`,
+      },
+    ],
+    newComponents: [
+      'tess-header', 'tess-hero', 'tess-features', 'tess-catalog', 'tess-component-doc', 'tess-pricing', 'tess-changelog', 'tess-footer',
+    ],
+    reusedComponents: ['button-group', 'toggle-button', 'theme-toggle', 'avatar', 'price-tag', 'swatch-group', 'form-field', 'code-snippet', 'table-of-contents', 'collapsible', 'marquee', 'glass-button'],
+    storeConfigExample: `---
+import { TessHomePage, tessRoutes, tessComponents } from 'astro-component-kit/templates/component-library';
+
+// Point the routes at your own pages and swap tessComponents for your catalogue
+const routes = { ...tessRoutes, home: '/', components: '/components/' };
+---
+
+<TessHomePage routes={routes} />`,
+  },
 ];
 
 export function getTemplateBySlug(slug: string): TemplateDoc | undefined {

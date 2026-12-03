@@ -24,3 +24,6 @@ export { default as TooltipActionTray } from './TooltipActionTray.astro';
 export { default as CookiePreferencesDrawer } from './CookiePreferencesDrawer.astro';
 export { default as ImageCompareSlider } from './ImageCompareSlider.astro';
 export { default as FloatingFeedbackWidget } from './FloatingFeedbackWidget.astro';
+export { default as AlertDialog } from './AlertDialog.astro';
+export { default as HoverCard } from './HoverCard.astro';
+export { default as DropdownMenu } from './DropdownMenu.astro';

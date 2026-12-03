@@ -24,3 +24,4 @@ export { default as VerticalTabs } from './VerticalTabs.astro';
 export { default as SubNavbarPills } from './SubNavbarPills.astro';
 export { default as QuickJumpDock } from './QuickJumpDock.astro';
 export { default as StepBreadcrumbBar } from './StepBreadcrumbBar.astro';
+export { default as TableOfContents } from './TableOfContents.astro';

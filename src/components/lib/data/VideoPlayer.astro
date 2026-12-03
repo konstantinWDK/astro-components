@@ -1,0 +1,186 @@
+---
+/**
+ * VideoPlayer — Native <video> with a custom, themeable control bar:
+ * big play button over the poster, play/pause, seek bar with time,
+ * mute, playback speed and fullscreen. Captions via the `captions` prop.
+ *
+ * @param {string} src - Video URL (mp4/webm).
+ * @param {string} poster - Poster image URL.
+ * @param {string} title - Accessible name and overlay title.
+ * @param {string} captions - WebVTT captions URL (optional).
+ * @param {string} ratio - Aspect ratio (16/9|4/3|1/1|21/9).
+ * @param {string} variant - Chrome style (glass|solid|minimal).
+ * @param {string} size - Max width (sm|md|lg).
+ * @param {boolean} muted - Start muted.
+ * @param {boolean} loop - Loop playback.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: every control is a labelled native button whose label
+ * reflects the state; the seek bar is a native range with aria-valuetext
+ * ("1:05 of 3:20"); Space/K toggle play, Left/Right seek 5s, M mutes,
+ * F toggles fullscreen when the player has focus; no autoplay.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'div'> {
+  src?: string;
+  poster?: string;
+  title?: string;
+  captions?: string;
+  ratio?: '16/9' | '4/3' | '1/1' | '21/9';
+  variant?: 'glass' | 'solid' | 'minimal';
+  size?: 'sm' | 'md' | 'lg';
+  muted?: boolean;
+  loop?: boolean;
+}
+
+const {
+  src = '/videos/astro-components-showcase.mp4',
+  poster = '/videos/astro-components-showcase-poster.jpg',
+  title = 'Product tour',
+  captions,
+  ratio = '16/9',
+  variant = 'glass',
+  size = 'md',
+  muted = false,
+  loop = false,
+  class: className,
+  ...rest
+} = Astro.props;
+const icon = {
+  play: 'M8 5v14l11-7z',
+  pause: 'M7 5h4v14H7zM13 5h4v14h-4z',
+  vol: 'M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11',
+  mute: 'M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6',
+  full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+};
+---
+
+<div class:list={['video-player', `video-player--${variant}`, `video-player--${size}`, className]} style={`--vp-ratio:${ratio}`} data-video-player tabindex="-1" {...rest}>
+  <video class="video-player__video" src={src} poster={poster} preload="metadata" playsinline muted={muted} loop={loop} aria-label={title}>
+    {captions && <track kind="captions" src={captions} srclang="en" label="English" default />}
+  </video>
+  <button type="button" class="video-player__big" aria-label={`Play ${title}`} data-big>
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={icon.play} /></svg>
+  </button>
+  {variant !== 'minimal' && <p class="video-player__title" aria-hidden="true">{title}</p>}
+  <div class="video-player__bar" role="group" aria-label="Video controls">
+    <button type="button" class="video-player__btn" aria-label="Play" data-play>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path class="video-player__i-play" d={icon.play} /><path class="video-player__i-pause" d={icon.pause} /></svg>
+    </button>
+    <span class="video-player__time" aria-hidden="true" data-cur>0:00</span>
+    <input class="video-player__seek" type="range" min="0" max="100" step="0.1" value="0" aria-label="Seek" data-seek />
+    <span class="video-player__time" aria-hidden="true" data-dur>0:00</span>
+    <button type="button" class="video-player__btn video-player__rate" aria-label="Playback speed 1×" data-rate>1×</button>
+    <button type="button" class="video-player__btn" aria-label={muted ? 'Unmute' : 'Mute'} data-mute>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="video-player__i-vol" d={icon.vol} /><path class="video-player__i-mute" d={icon.mute} /></svg>
+    </button>
+    <button type="button" class="video-player__btn" aria-label="Fullscreen" data-full>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={icon.full} /></svg>
+    </button>
+  </div>
+</div>
+
+<script>
+  const fmt = (s: number) => {
+    if (!Number.isFinite(s)) return '0:00';
+    const m = Math.floor(s / 60);
+    return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  };
+  document.querySelectorAll<HTMLElement>('[data-video-player]').forEach((root) => {
+    const v = root.querySelector<HTMLVideoElement>('video');
+    const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s);
+    const big = $<HTMLButtonElement>('[data-big]');
+    const play = $<HTMLButtonElement>('[data-play]');
+    const seek = $<HTMLInputElement>('[data-seek]');
+    const cur = $('[data-cur]');
+    const dur = $('[data-dur]');
+    const rate = $<HTMLButtonElement>('[data-rate]');
+    const mute = $<HTMLButtonElement>('[data-mute]');
+    const full = $<HTMLButtonElement>('[data-full]');
+    if (!v || !play || !seek) return;
+    const rates = [1, 1.25, 1.5, 2, 0.75];
+    const toggle = () => (v.paused ? v.play().catch(() => {}) : v.pause());
+    const sync = () => {
+      root.classList.toggle('is-playing', !v.paused);
+      root.classList.toggle('is-started', !v.paused || v.currentTime > 0);
+      play.setAttribute('aria-label', v.paused ? 'Play' : 'Pause');
+    };
+    const time = () => {
+      const pct = v.duration ? (v.currentTime / v.duration) * 100 : 0;
+      seek.value = String(pct);
+      seek.style.setProperty('--p', `${pct}%`);
+      seek.setAttribute('aria-valuetext', `${fmt(v.currentTime)} of ${fmt(v.duration)}`);
+      if (cur) cur.textContent = fmt(v.currentTime);
+    };
+    big?.addEventListener('click', () => { v.play().catch(() => {}); play.focus(); });
+    play.addEventListener('click', toggle);
+    v.addEventListener('click', toggle);
+    v.addEventListener('play', sync); v.addEventListener('pause', sync); v.addEventListener('ended', sync);
+    v.addEventListener('timeupdate', time);
+    v.addEventListener('loadedmetadata', () => { if (dur) dur.textContent = fmt(v.duration); time(); });
+    seek.addEventListener('input', () => { if (v.duration) v.currentTime = (Number(seek.value) / 100) * v.duration; });
+    rate?.addEventListener('click', () => {
+      const next = rates[(rates.indexOf(v.playbackRate) + 1) % rates.length];
+      v.playbackRate = next;
+      rate.textContent = `${next}×`;
+      rate.setAttribute('aria-label', `Playback speed ${next}×`);
+    });
+    const syncMute = () => { root.classList.toggle('is-muted', v.muted); mute?.setAttribute('aria-label', v.muted ? 'Unmute' : 'Mute'); };
+    mute?.addEventListener('click', () => { v.muted = !v.muted; syncMute(); });
+    full?.addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.()));
+    root.addEventListener('keydown', (e) => {
+      if ((e.target as HTMLElement).matches('input[type="range"]') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return;
+      const k = e.key.toLowerCase();
+      if (k === ' ' && (e.target as HTMLElement).tagName === 'BUTTON') return;
+      if (k === ' ' || k === 'k') { e.preventDefault(); toggle(); }
+      else if (k === 'arrowright') { e.preventDefault(); v.currentTime = Math.min(v.duration || 0, v.currentTime + 5); }
+      else if (k === 'arrowleft') { e.preventDefault(); v.currentTime = Math.max(0, v.currentTime - 5); }
+      else if (k === 'm') { v.muted = !v.muted; syncMute(); }
+      else if (k === 'f') full?.click();
+    });
+    syncMute(); sync();
+  });
+</script>
+
+<style>
+  .video-player { --vp-max: 760px; position: relative; width: 100%; max-width: var(--vp-max); aspect-ratio: var(--vp-ratio); border-radius: var(--r-xl, 20px); overflow: hidden; background: #000; color: #fff; isolation: isolate; }
+  .video-player--sm { --vp-max: 480px; }
+  .video-player--lg { --vp-max: 1080px; }
+  .video-player:fullscreen { max-width: none; border-radius: 0; }
+  .video-player__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; cursor: pointer; }
+  .video-player__big {
+    position: absolute; left: 50%; top: 50%; z-index: 2; display: grid; place-items: center; width: 76px; height: 76px; padding: 0 0 0 4px; border: 0; border-radius: 50%; cursor: pointer;
+    transform: translate(-50%, -50%); background: var(--c-primary, #d4a017); color: var(--c-on-primary, #111);
+    box-shadow: 0 0 0 10px color-mix(in srgb, var(--c-primary, #d4a017) 25%, transparent); transition: transform 0.25s ease, opacity 0.25s ease;
+  }
+  .video-player__big:hover { transform: translate(-50%, -50%) scale(1.06); }
+  .video-player.is-started .video-player__big { opacity: 0; pointer-events: none; }
+  .video-player__title { position: absolute; z-index: 2; top: 0; left: 0; right: 0; margin: 0; padding: 1rem 1.25rem 2.5rem; font-weight: 700; background: linear-gradient(rgb(0 0 0 / 0.6), transparent); transition: opacity 0.3s ease; }
+  .video-player.is-playing .video-player__title { opacity: 0; }
+
+  .video-player__bar {
+    position: absolute; z-index: 3; left: 0.75rem; right: 0.75rem; bottom: 0.75rem; display: flex; align-items: center; gap: 0.25rem; padding: 0 0.375rem; border-radius: var(--r-lg, 14px);
+    background: rgb(10 10 10 / 0.55); backdrop-filter: blur(12px); border: 1px solid rgb(255 255 255 / 0.12);
+    transition: opacity 0.3s ease, transform 0.3s ease;
+  }
+  .video-player--solid .video-player__bar { left: 0; right: 0; bottom: 0; border-radius: 0; border: 0; background: rgb(0 0 0 / 0.85); backdrop-filter: none; }
+  .video-player--minimal .video-player__bar { background: linear-gradient(transparent, rgb(0 0 0 / 0.7)); border: 0; left: 0; right: 0; bottom: 0; border-radius: 0; padding: 1.5rem 0.5rem 0.25rem; }
+  .video-player.is-playing:not(:hover):not(:focus-within) .video-player__bar { opacity: 0; transform: translateY(8px); }
+  .video-player__btn { display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--r-sm, 8px); background: transparent; color: inherit; cursor: pointer; }
+  .video-player__btn:hover { background: rgb(255 255 255 / 0.12); }
+  .video-player__rate { font: 700 0.8125rem var(--font-mono, monospace); min-width: 48px; }
+  .video-player__i-pause, .video-player.is-playing .video-player__i-play { display: none; }
+  .video-player.is-playing .video-player__i-pause { display: inline; }
+  .video-player__i-mute, .video-player.is-muted .video-player__i-vol { display: none; }
+  .video-player.is-muted .video-player__i-mute { display: inline; }
+  .video-player__time { font: 600 0.75rem var(--font-mono, monospace); font-variant-numeric: tabular-nums; padding: 0 0.25rem; }
+  .video-player__seek { --p: 0%; flex: 1; min-width: 40px; height: 44px; margin: 0; background: transparent; appearance: none; cursor: pointer; }
+  .video-player__seek::-webkit-slider-runnable-track { height: 4px; border-radius: 99px; background: linear-gradient(90deg, var(--c-primary, #d4a017) var(--p), rgb(255 255 255 / 0.25) var(--p)); }
+  .video-player__seek::-moz-range-track { height: 4px; border-radius: 99px; background: linear-gradient(90deg, var(--c-primary, #d4a017) var(--p), rgb(255 255 255 / 0.25) var(--p)); }
+  .video-player__seek::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: #fff; border: 0; }
+  .video-player__seek::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 0; }
+  .video-player__btn:focus-visible, .video-player__big:focus-visible, .video-player__seek:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  @media (max-width: 480px) { .video-player__rate, .video-player__time[data-dur] { display: none; } }
+  @media (prefers-reduced-motion: reduce) { .video-player__big, .video-player__bar, .video-player__title { transition: none; } }
+</style>

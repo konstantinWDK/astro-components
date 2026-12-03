@@ -1,0 +1,105 @@
+---
+/**
+ * SwatchGroup — Colour or pattern swatches next to option names, for
+ * product variants (single choice) or shop filters (multiple choice).
+ *
+ * @param {Swatch[]} swatches - Options: { label, value, color?, pattern?, count?, disabled? }.
+ * @param {string} legend - Group label.
+ * @param {string} name - Form name.
+ * @param {string} mode - single (radio) or multiple (checkbox).
+ * @param {string[]} selected - Initially selected values.
+ * @param {string} variant - Layout (list|chips|dots).
+ * @param {string} size - Swatch size (sm|md|lg).
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: real <fieldset>/<legend> with native radios or checkboxes
+ * (keyboard and form support for free); the colour name is always visible
+ * or used as aria-label in the dots variant, so colour is never the only
+ * cue; selected swatches show a check mark; 44px hit area.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Swatch { label: string; value: string; color?: string; pattern?: 'stripes' | 'dots' | 'split'; count?: number; disabled?: boolean }
+interface Props extends HTMLAttributes<'fieldset'> {
+  swatches?: Swatch[];
+  legend?: string;
+  name?: string;
+  mode?: 'single' | 'multiple';
+  selected?: string[];
+  variant?: 'list' | 'chips' | 'dots';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  swatches = [
+    { label: 'Navy', value: 'navy', color: '#1e3a8a', count: 12 },
+    { label: 'Sand', value: 'sand', color: '#d6c3a0', count: 8 },
+    { label: 'White', value: 'white', color: '#f8fafc', count: 21 },
+    { label: 'Forest', value: 'forest', color: '#166534', count: 5 },
+    { label: 'Breton', value: 'breton', color: '#f8fafc', pattern: 'stripes', count: 3 },
+    { label: 'Rust', value: 'rust', color: '#b45309', count: 0, disabled: true },
+  ],
+  legend = 'Colour',
+  name = `swatch-${Math.random().toString(36).slice(2, 8)}`,
+  mode = 'multiple',
+  selected = ['navy'],
+  variant = 'list',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+const type = mode === 'single' ? 'radio' : 'checkbox';
+---
+
+<fieldset class:list={['swatch-group', `swatch-group--${variant}`, `swatch-group--${size}`, className]} {...rest}>
+  <legend class="swatch-group__legend">{legend}</legend>
+  <div class="swatch-group__options">
+    {swatches.map((s) => (
+      <label class:list={['swatch-group__option', { 'is-disabled': s.disabled }]}>
+        <input type={type} name={name} value={s.value} checked={selected.includes(s.value)} disabled={s.disabled} aria-label={variant === 'dots' ? `${s.label}${s.disabled ? ', unavailable' : ''}` : undefined} />
+        <span class:list={['swatch-group__chip', s.pattern && `swatch-group__chip--${s.pattern}`]} style={`--sw:${s.color ?? 'transparent'}`} aria-hidden="true">
+          <svg class="swatch-group__check" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7" /></svg>
+        </span>
+        {variant !== 'dots' && <span class="swatch-group__name">{s.label}</span>}
+        {variant === 'list' && typeof s.count === 'number' && <span class="swatch-group__count">{s.count}</span>}
+      </label>
+    ))}
+  </div>
+</fieldset>
+
+<style>
+  .swatch-group { --sw-size: 20px; margin: 0; padding: 0; border: 0; min-width: 0; }
+  .swatch-group--sm { --sw-size: 16px; }
+  .swatch-group--lg { --sw-size: 26px; }
+  .swatch-group__legend { padding: 0; margin-bottom: 0.75rem; font-size: 0.875rem; font-weight: 700; color: var(--c-text-1, #fff); }
+  .swatch-group__options { display: flex; flex-direction: column; gap: 2px; }
+  .swatch-group--chips .swatch-group__options, .swatch-group--dots .swatch-group__options { flex-direction: row; flex-wrap: wrap; gap: 0.5rem; }
+
+  .swatch-group__option { position: relative; display: flex; align-items: center; gap: 0.75rem; min-height: 44px; padding: 0 0.625rem; border-radius: var(--r-sm, 8px); cursor: pointer; color: var(--c-text-2, #a3a3a3); font-size: 0.9375rem; transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease; }
+  .swatch-group__option:hover:not(.is-disabled) { background: rgb(var(--ink-rgb, 255 255 255) / 0.05); color: var(--c-text-1, #fff); }
+  .swatch-group__option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+  .swatch-group--chips .swatch-group__option { gap: 0.5rem; padding: 0 0.875rem 0 0.5rem; border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.12); border-radius: var(--r-full, 999px); }
+  .swatch-group--dots .swatch-group__option { padding: 0; width: 44px; justify-content: center; border-radius: 50%; }
+
+  .swatch-group__chip {
+    position: relative; display: grid; place-items: center; flex-shrink: 0; width: var(--sw-size); height: var(--sw-size); border-radius: 50%;
+    background: var(--sw); box-shadow: inset 0 0 0 1px rgb(var(--ink-rgb, 255 255 255) / 0.25); color: #fff;
+  }
+  .swatch-group--dots .swatch-group__chip { --sw-size: 30px; }
+  .swatch-group--dots.swatch-group--sm .swatch-group__chip { --sw-size: 24px; }
+  .swatch-group--dots.swatch-group--lg .swatch-group__chip { --sw-size: 36px; }
+  .swatch-group__chip--stripes { background: repeating-linear-gradient(0deg, var(--sw) 0 3px, #1e3a8a 3px 6px); }
+  .swatch-group__chip--dots { background: radial-gradient(circle, #111 1.4px, transparent 1.6px) 0 0 / 5px 5px, var(--sw); }
+  .swatch-group__chip--split { background: linear-gradient(135deg, var(--sw) 50%, #111 50%); }
+  .swatch-group__check { opacity: 0; transform: scale(0.5); filter: drop-shadow(0 0 1.5px rgb(0 0 0 / 0.9)); transition: opacity 0.2s ease, transform 0.2s ease; }
+  .swatch-group__option:has(input:checked) .swatch-group__check { opacity: 1; transform: none; }
+  .swatch-group__option:has(input:checked) { color: var(--c-text-1, #fff); }
+  .swatch-group--chips .swatch-group__option:has(input:checked) { border-color: var(--c-primary-light, #d4a017); background: color-mix(in srgb, var(--c-primary, #d4a017) 10%, transparent); }
+  .swatch-group--dots .swatch-group__option:has(input:checked) .swatch-group__chip { box-shadow: 0 0 0 2px var(--c-bg, #050505), 0 0 0 4px var(--c-primary-light, #d4a017); }
+  .swatch-group__name { flex: 1; }
+  .swatch-group__count { font: 500 0.75rem var(--font-mono, monospace); color: var(--c-text-3, #737373); }
+  .swatch-group__option.is-disabled { opacity: 0.4; cursor: not-allowed; }
+  .swatch-group__option.is-disabled .swatch-group__chip::after { content: ''; position: absolute; inset: 45% -2px; background: var(--c-text-1, #fff); transform: rotate(-45deg); }
+  .swatch-group__option:has(input:focus-visible) { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .swatch-group__option, .swatch-group__check { transition: none; } }
+</style>

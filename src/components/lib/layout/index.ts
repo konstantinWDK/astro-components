@@ -23,3 +23,7 @@ export { default as LandingSectionSplit } from './LandingSectionSplit.astro';
 export { default as FooterCenteredMinimal } from './FooterCenteredMinimal.astro';
 export { default as HolyGrailGrid } from './HolyGrailGrid.astro';
 export { default as DiagonalSectionDivider } from './DiagonalSectionDivider.astro';
+export { default as AspectRatio } from './AspectRatio.astro';
+export { default as Separator } from './Separator.astro';
+export { default as ResizablePanels } from './ResizablePanels.astro';
+export { default as Marquee } from './Marquee.astro';

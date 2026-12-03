@@ -1,0 +1,118 @@
+---
+/**
+ * Marquee — Generic infinite scroller for any content: words, badges,
+ * testimonials, logos or your own markup in the slot. Direction, speed,
+ * edge fade, pause on hover and a pause button.
+ *
+ * @param {string[]} items - Text items (used when no slot is passed).
+ * @param {string} direction - Scroll direction (left|right|up|down).
+ * @param {number} speed - Seconds per loop.
+ * @param {string} variant - Item style (pill|text|outline).
+ * @param {string} size - Text size (sm|md|lg).
+ * @param {boolean} fade - Fade the edges.
+ * @param {boolean} pauseOnHover - Pause while hovered.
+ * @param {string} label - Accessible name of the region.
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: content is rendered once for assistive tech (the copy is
+ * aria-hidden), a visible pause button satisfies WCAG 2.2.2, and motion
+ * stops with prefers-reduced-motion (items wrap statically instead).
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'section'> {
+  items?: string[];
+  direction?: 'left' | 'right' | 'up' | 'down';
+  speed?: number;
+  variant?: 'pill' | 'text' | 'outline';
+  size?: 'sm' | 'md' | 'lg';
+  fade?: boolean;
+  pauseOnHover?: boolean;
+  label?: string;
+}
+
+const {
+  items = ['Accessible', 'Zero dependencies', 'Dark mode first', 'TypeScript', 'Copy & paste', 'Design tokens', 'Keyboard ready', 'Astro native'],
+  direction = 'left',
+  speed = 30,
+  variant = 'pill',
+  size = 'md',
+  fade = true,
+  pauseOnHover = true,
+  label = 'Highlights',
+  class: className,
+  ...rest
+} = Astro.props;
+const hasSlot = Astro.slots.has('default');
+const vertical = direction === 'up' || direction === 'down';
+const slotHtml = hasSlot ? await Astro.slots.render('default') : '';
+---
+
+<section class:list={['marquee', `marquee--${direction}`, `marquee--${variant}`, `marquee--${size}`, { 'marquee--fade': fade, 'marquee--hover-pause': pauseOnHover, 'marquee--vertical': vertical }, className]} aria-label={label} style={`--mq-speed:${speed}s`} data-marquee {...rest}>
+  <div class="marquee__window">
+    {[false, true].map((copy) => (
+      <ul class="marquee__track" aria-hidden={copy ? 'true' : undefined}>
+        {hasSlot ? <Fragment set:html={slotHtml} /> : items.map((t) => (
+          <li class="marquee__item">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z" /></svg>
+            {t}
+          </li>
+        ))}
+      </ul>
+    ))}
+  </div>
+  <button type="button" class="marquee__pause" aria-pressed="false" data-pause>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path class="marquee__i-pause" d="M7 5h4v14H7zM13 5h4v14h-4z" /><path class="marquee__i-play" d="M8 5v14l11-7z" /></svg>
+    <span class="marquee__sr">Pause animation</span>
+  </button>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-marquee]').forEach((root) => {
+    const btn = root.querySelector<HTMLButtonElement>('[data-pause]');
+    const text = btn?.querySelector('.marquee__sr');
+    btn?.addEventListener('click', () => {
+      const paused = root.classList.toggle('is-paused');
+      btn.setAttribute('aria-pressed', String(paused));
+      if (text) text.textContent = paused ? 'Play animation' : 'Pause animation';
+    });
+  });
+</script>
+
+<style>
+  .marquee { --mq-gap: 1rem; --mq-fs: 0.9375rem; position: relative; width: 100%; }
+  .marquee--sm { --mq-fs: 0.8125rem; --mq-gap: 0.75rem; }
+  .marquee--lg { --mq-fs: 1.5rem; --mq-gap: 1.5rem; }
+  .marquee__window { display: flex; overflow: hidden; gap: var(--mq-gap); padding: 0.25rem 0; }
+  .marquee--vertical .marquee__window { flex-direction: column; height: 280px; }
+  .marquee--fade .marquee__window { mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
+  .marquee--fade.marquee--vertical .marquee__window { mask-image: linear-gradient(180deg, transparent, #000 14%, #000 86%, transparent); }
+  .marquee__track { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: var(--mq-gap); flex-shrink: 0; min-width: 100%; justify-content: space-around; animation: marquee-x var(--mq-speed) linear infinite; }
+  .marquee--vertical .marquee__track { flex-direction: column; min-width: 0; min-height: 100%; animation-name: marquee-y; }
+  .marquee--right .marquee__track, .marquee--down .marquee__track { animation-direction: reverse; }
+  .marquee--hover-pause:hover .marquee__track, .marquee.is-paused .marquee__track { animation-play-state: paused; }
+  @keyframes marquee-x { to { transform: translateX(calc(-100% - var(--mq-gap))); } }
+  @keyframes marquee-y { to { transform: translateY(calc(-100% - var(--mq-gap))); } }
+
+  .marquee__item { display: inline-flex; align-items: center; gap: 0.5rem; white-space: nowrap; font-size: var(--mq-fs); font-weight: 600; color: var(--c-text-1, #fff); }
+  .marquee__item svg { color: var(--c-primary-light, #d4a017); flex-shrink: 0; }
+  .marquee--pill .marquee__item { padding: 0.5rem 1rem; border-radius: var(--r-full, 999px); background: rgb(var(--ink-rgb, 255 255 255) / 0.05); border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.1); }
+  .marquee--outline .marquee__item { font-weight: 800; letter-spacing: -0.02em; text-transform: uppercase; color: transparent; -webkit-text-stroke: 1px rgb(var(--ink-rgb, 255 255 255) / 0.55); }
+  .marquee--outline .marquee__item svg { color: var(--c-primary, #d4a017); }
+  .marquee--text .marquee__item { font-weight: 700; letter-spacing: -0.01em; }
+
+  .marquee__pause { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.12); background: var(--c-bg, #050505); color: var(--c-text-2, #a3a3a3); cursor: pointer; opacity: 0; transition: opacity 0.2s ease; }
+  .marquee--vertical .marquee__pause { top: auto; bottom: 0; transform: none; }
+  .marquee:hover .marquee__pause, .marquee__pause:focus-visible, .marquee.is-paused .marquee__pause { opacity: 1; }
+  .marquee__pause:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  .marquee__i-play, .marquee.is-paused .marquee__i-pause { display: none; }
+  .marquee.is-paused .marquee__i-play { display: inline; }
+  .marquee__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @media (hover: none) { .marquee__pause { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) {
+    .marquee__track { animation: none; flex-wrap: wrap; justify-content: center; }
+    .marquee__track[aria-hidden='true'], .marquee__pause { display: none; }
+    .marquee--vertical .marquee__window { height: auto; }
+    .marquee--fade .marquee__window { mask-image: none; }
+  }
+</style>

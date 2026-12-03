@@ -25,3 +25,8 @@ export { default as MetricComparisonRow } from './MetricComparisonRow.astro';
 export { default as ActivityHeatmapGrid } from './ActivityHeatmapGrid.astro';
 export { default as StatusTimelineFeed } from './StatusTimelineFeed.astro';
 export { default as SortableTable } from './SortableTable.astro';
+export { default as Avatar } from './Avatar.astro';
+export { default as ListItem } from './ListItem.astro';
+export { default as PriceTag } from './PriceTag.astro';
+export { default as Collapsible } from './Collapsible.astro';
+export { default as VideoPlayer } from './VideoPlayer.astro';

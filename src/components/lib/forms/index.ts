@@ -28,3 +28,6 @@ export { default as TagsAutocompleteInput } from './TagsAutocompleteInput.astro'
 export { default as Combobox } from './Combobox.astro';
 export { default as GlassCheckbox } from './GlassCheckbox.astro';
 export { default as DateInput } from './DateInput.astro';
+export { default as InputGroup } from './InputGroup.astro';
+export { default as FormField } from './FormField.astro';
+export { default as SwatchGroup } from './SwatchGroup.astro';

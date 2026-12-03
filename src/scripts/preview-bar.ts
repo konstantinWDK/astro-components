@@ -68,6 +68,7 @@
     'festival': isEs ? 'Sonora · Festival de música' : isRu ? 'Sonora · Музыкальный фестиваль' : 'Sonora · Music Festival',
     'tech-event': isEs ? 'Pulse · Cumbre Tecnológica & Hackathon' : isRu ? 'Pulse · Технологический саммит' : 'Pulse · Tech Summit & Hackathon',
     'university': isEs ? 'Universidad Veritas · Campus & Grados' : isRu ? 'Universidad Veritas · Университет' : 'Veritas University · Higher Education',
+    'component-library': isEs ? 'Tessera UI · Web de librería de componentes' : isRu ? 'Tessera UI · Сайт библиотеки компонентов' : 'Tessera UI · Component Library Site',
     'dental': isEs ? 'Clínica Dental' : 'Dental Clinic SaaS',
     'moving': isEs ? 'Mudanzas & Flota' : 'Moving & Logistics',
     'saas-hotel': 'Hotel OS & Frontdesk',

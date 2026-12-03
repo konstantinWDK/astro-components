@@ -304,4 +304,49 @@ import { CustomRadioGroup } from 'astro-component-kit';
     code: source('forms/DateInput.astro'),
     usage: `<DateInput id="start" name="start" label="Start date" min="2026-01-01" hint="Pick a working day." />`,
   },
+  {
+    slug: 'input-group',
+    name: 'Input Group',
+    description: "Input with attached add-ons: leading icon or text, trailing unit and an inline action button such as Copy or Search.",
+    category: 'forms',
+    tags: ["forms", "input", "addon", "prefix", "suffix"],
+    featured: true,
+    code: source('forms/InputGroup.astro'),
+    usage: `---
+import { InputGroup } from 'astro-component-kit';
+---
+
+<InputGroup label="Website" prefix="https://" suffix=".com" />
+<InputGroup label="Invite link" prefix="" suffix="" value="kit.dev/i/8FQ2" action="Copy" actionType="copy" />`,
+  },
+  {
+    slug: 'form-field',
+    name: 'Form Field',
+    description: "Field wrapper with label, Optional/Required badge, description, live character counter and an accessible error message.",
+    category: 'forms',
+    tags: ["forms", "field", "label", "error", "counter"],
+    featured: true,
+    code: source('forms/FormField.astro'),
+    usage: `---
+import { FormField } from 'astro-component-kit';
+---
+
+<FormField label="Display name" maxlength={40} />
+<FormField label="Bio" control="textarea" maxlength={160} error="Bio is required" required />`,
+  },
+  {
+    slug: 'swatch-group',
+    name: 'Swatch Group',
+    description: "Colour and pattern swatches next to option names for product variants or shop filters, with counts and unavailable options.",
+    category: 'forms',
+    tags: ["forms", "swatch", "color", "filter", "ecommerce"],
+    featured: true,
+    code: source('forms/SwatchGroup.astro'),
+    usage: `---
+import { SwatchGroup } from 'astro-component-kit';
+---
+
+<SwatchGroup legend="Colour" mode="multiple" />
+<SwatchGroup variant="dots" mode="single" selected={['sand']} />`,
+  },
 ];

@@ -1,0 +1,154 @@
+---
+/**
+ * DocsArticleSection — Three-column documentation page: section nav on the
+ * left, the article (breadcrumb, title, lead, prose, callout, code, prev/
+ * next) in the middle and an "On this page" index with scroll-spy on the
+ * right. Columns collapse on smaller screens.
+ *
+ * @param {NavGroup[]} nav - Sidebar groups: { title, items: { label, href, active? }[] }.
+ * @param {string} title - Page title (h1).
+ * @param {string} lead - Intro paragraph.
+ * @param {string[]} breadcrumb - Breadcrumb labels.
+ * @param {Link} prev - Previous page: { label, href }.
+ * @param {Link} next - Next page: { label, href }.
+ * @param {string} variant - Look (bordered|plain|cards).
+ * @param {string} size - Prose size (sm|md|lg).
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: <nav aria-label="Docs"> with aria-current="page", a
+ * breadcrumb nav, headings with ids, callouts as <aside> with a text
+ * label, and the TOC from TableOfContents (aria-current="location").
+ * Article content can be replaced via the default slot.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import TableOfContents from '../navigation/TableOfContents.astro';
+
+interface NavGroup { title: string; items: { label: string; href: string; active?: boolean }[] }
+interface Link { label: string; href: string }
+interface Props extends HTMLAttributes<'section'> {
+  nav?: NavGroup[];
+  title?: string;
+  lead?: string;
+  breadcrumb?: string[];
+  prev?: Link | null;
+  next?: Link | null;
+  variant?: 'bordered' | 'plain' | 'cards';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  nav = [
+    { title: 'Getting started', items: [{ label: 'Introduction', href: '#' }, { label: 'Installation', href: '#', active: true }, { label: 'Theming', href: '#' }] },
+    { title: 'Guides', items: [{ label: 'Forms', href: '#' }, { label: 'Dark mode', href: '#' }, { label: 'Accessibility', href: '#' }] },
+    { title: 'Components', items: [{ label: 'Button', href: '#' }, { label: 'Dialog', href: '#' }, { label: 'Tabs', href: '#' }] },
+  ],
+  title = 'Installation',
+  lead = 'Add the kit to an Astro project in under a minute. Pick the npm package if you want updates, or copy single components with the CLI if you want to own the code.',
+  breadcrumb = ['Docs', 'Getting started', 'Installation'],
+  prev = { label: 'Introduction', href: '#' },
+  next = { label: 'Theming', href: '#' },
+  variant = 'bordered',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+const uid = `docs-${Math.random().toString(36).slice(2, 6)}`;
+const hasSlot = Astro.slots.has('default');
+---
+
+<section class:list={['docs-article', `docs-article--${variant}`, `docs-article--${size}`, className]} {...rest}>
+  <div class="docs-article__grid">
+  <nav class="docs-article__nav" aria-label="Docs">
+    {nav.map((g) => (
+      <div class="docs-article__group">
+        <p class="docs-article__group-title">{g.title}</p>
+        <ul>
+          {g.items.map((it) => (
+            <li><a href={it.href} aria-current={it.active ? 'page' : undefined}>{it.label}</a></li>
+          ))}
+        </ul>
+      </div>
+    ))}
+  </nav>
+
+  <article class="docs-article__main" id={`${uid}-article`}>
+    <nav class="docs-article__crumbs" aria-label="Breadcrumb">
+      <ol>{breadcrumb.map((b, i) => <li aria-current={i === breadcrumb.length - 1 ? 'page' : undefined}>{b}</li>)}</ol>
+    </nav>
+    <h1 class="docs-article__title">{title}</h1>
+    <p class="docs-article__lead">{lead}</p>
+    <div class="docs-article__prose">
+      {hasSlot ? <slot /> : (
+        <>
+          <h2 id={`${uid}-requirements`}>Requirements</h2>
+          <p>You need <strong>Node 20 or newer</strong> and an Astro 5 project. The kit has no runtime dependencies, so nothing else is installed.</p>
+          <h2 id={`${uid}-npm`}>Install from npm</h2>
+          <p>Install the package and import any component by name. Styles are scoped, so nothing leaks into the rest of your site.</p>
+          <pre><code>npm install astro-component-kit</code></pre>
+          <aside class="docs-article__callout"><strong>Tip</strong><span>Import <code>global.css</code> once in your layout to get the fonts and design tokens.</span></aside>
+          <h2 id={`${uid}-cli`}>Copy with the CLI</h2>
+          <p>Prefer to own the source? The CLI copies a component, its dependencies and any images it uses into your project.</p>
+          <pre><code>npx astro-component-kit add glass-button</code></pre>
+          <h3 id={`${uid}-flags`}>Useful flags</h3>
+          <p>Use <code>--dry-run</code> to preview the files and <code>--force</code> to overwrite existing ones.</p>
+        </>
+      )}
+    </div>
+    {(prev || next) && (
+      <nav class="docs-article__pager" aria-label="Pagination">
+        {prev ? <a href={prev.href} class="docs-article__page"><small>Previous</small><span>← {prev.label}</span></a> : <span></span>}
+        {next && <a href={next.href} class="docs-article__page docs-article__page--next"><small>Next</small><span>{next.label} →</span></a>}
+      </nav>
+    )}
+  </article>
+
+  <aside class="docs-article__toc">
+    <TableOfContents source={`#${uid}-article`} size="sm" headings={[]} />
+  </aside>
+  </div>
+</section>
+
+<style>
+  .docs-article { --da-fs: 1rem; container-type: inline-size; color: var(--c-text-1, #fff); }
+  .docs-article__grid { display: grid; grid-template-columns: 220px minmax(0, 1fr) 200px; gap: clamp(1.5rem, 3vw, 3rem); max-width: 1240px; margin: 0 auto; padding: clamp(1.5rem, 4vw, 3rem) 1.25rem; }
+  .docs-article--sm { --da-fs: 0.9375rem; }
+  .docs-article--lg { --da-fs: 1.0625rem; }
+  .docs-article__nav { position: sticky; top: calc(var(--header-h, 64px) + 1.5rem); align-self: start; display: grid; gap: 1.5rem; }
+  .docs-article--bordered .docs-article__nav { padding-right: 1.5rem; border-right: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.08); }
+  .docs-article__group-title { margin: 0 0 0.5rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--c-text-1, #fff); }
+  .docs-article__group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+  .docs-article__group a { display: flex; align-items: center; min-height: 36px; padding: 0 0.75rem; border-radius: var(--r-sm, 8px); font-size: 0.875rem; color: var(--c-text-2, #a3a3a3); text-decoration: none; }
+  .docs-article__group a:hover { color: var(--c-text-1, #fff); background: rgb(var(--ink-rgb, 255 255 255) / 0.04); }
+  .docs-article__group a[aria-current='page'] { color: var(--c-text-1, #fff); font-weight: 600; background: color-mix(in srgb, var(--c-primary, #d4a017) 14%, transparent); }
+
+  .docs-article__main { min-width: 0; }
+  .docs-article--cards .docs-article__main { padding: clamp(1.25rem, 3vw, 2.5rem); border-radius: var(--r-xl, 20px); border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.08); background: var(--c-bg-1, #0d0d0d); }
+  .docs-article__crumbs ol { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 1rem; padding: 0; list-style: none; font-size: 0.8125rem; color: var(--c-text-3, #737373); }
+  .docs-article__crumbs li + li::before { content: '/'; margin-right: 0.5rem; opacity: 0.6; }
+  .docs-article__crumbs li[aria-current='page'] { color: var(--c-text-2, #a3a3a3); }
+  .docs-article__title { margin: 0; font-size: clamp(2rem, 4vw, 2.75rem); font-weight: 800; letter-spacing: -0.035em; line-height: 1.1; }
+  .docs-article__lead { margin: 1rem 0 0; font-size: calc(var(--da-fs) * 1.15); line-height: 1.65; color: var(--c-text-2, #a3a3a3); }
+  .docs-article__prose { margin-top: 2rem; font-size: var(--da-fs); line-height: 1.75; color: var(--c-text-2, #a3a3a3); }
+  .docs-article__prose :global(h2) { margin: 2.5rem 0 0.75rem; padding-top: 1.5rem; border-top: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.08); font-size: 1.5rem; letter-spacing: -0.02em; color: var(--c-text-1, #fff); scroll-margin-top: calc(var(--header-h, 64px) + 1rem); }
+  .docs-article__prose :global(h3) { margin: 2rem 0 0.5rem; font-size: 1.125rem; color: var(--c-text-1, #fff); scroll-margin-top: calc(var(--header-h, 64px) + 1rem); }
+  .docs-article__prose :global(p) { margin: 0 0 1rem; }
+  .docs-article__prose :global(strong) { color: var(--c-text-1, #fff); }
+  .docs-article__prose :global(code) { padding: 0.125rem 0.375rem; border-radius: 6px; font: 500 0.875em var(--font-mono, monospace); color: var(--c-text-1, #fff); background: rgb(var(--ink-rgb, 255 255 255) / 0.07); }
+  .docs-article__prose :global(pre) { margin: 0 0 1.25rem; padding: 1rem 1.25rem; overflow-x: auto; border-radius: var(--r-md, 12px); border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.08); background: var(--c-bg-1, #0d0d0d); }
+  .docs-article__prose :global(pre code) { padding: 0; background: none; }
+  .docs-article__callout { display: flex; gap: 0.75rem; margin: 0 0 1.25rem; padding: 0.875rem 1rem; border-radius: var(--r-md, 12px); border: 1px solid color-mix(in srgb, var(--c-primary, #d4a017) 30%, transparent); background: color-mix(in srgb, var(--c-primary, #d4a017) 8%, transparent); font-size: 0.9375rem; }
+  .docs-article__callout strong { color: var(--c-primary-light, #d4a017); }
+  .docs-article__pager { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 3rem; }
+  .docs-article__page { display: grid; gap: 0.25rem; padding: 1rem 1.25rem; border-radius: var(--r-lg, 14px); border: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.1); text-decoration: none; color: var(--c-text-1, #fff); font-weight: 650; transition: border-color 0.2s ease; }
+  .docs-article__page small { font-size: 0.75rem; font-weight: 500; color: var(--c-text-3, #737373); }
+  .docs-article__page--next { text-align: right; }
+  .docs-article__page:hover { border-color: var(--c-primary-light, #d4a017); }
+  .docs-article__toc { align-self: start; position: sticky; top: calc(var(--header-h, 64px) + 1.5rem); }
+  .docs-article a:focus-visible { outline: 2px solid var(--c-primary-light, #d4a017); outline-offset: 2px; }
+  @container (max-width: 1040px) { .docs-article__grid { grid-template-columns: 190px minmax(0, 1fr); } .docs-article__toc { display: none; } }
+  @container (max-width: 700px) {
+    .docs-article__grid { grid-template-columns: 1fr; }
+    .docs-article__nav { position: static; grid-auto-flow: column; overflow-x: auto; padding: 0 0 1rem !important; border-right: 0 !important; border-bottom: 1px solid rgb(var(--ink-rgb, 255 255 255) / 0.08); }
+    .docs-article__group { min-width: 160px; }
+  }
+</style>

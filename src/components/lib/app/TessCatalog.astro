@@ -1,0 +1,292 @@
+---
+/**
+ * TessCatalog — Component catalogue: live search, category filter chips with
+ * counts, status filter and a grid of cards, each with a small drawn preview
+ * of the component, its status (New / Beta) and a link to its docs page.
+ *
+ * @param {TessComponent[]} components - Items to list.
+ * @param {TessCategory[]} categories - Filter chips.
+ * @param {TessRouteMap} routes - Page URLs (cards link to routes.component).
+ * @param {string} title - Heading.
+ * @param {boolean} filters - Show search and filters (off = compact teaser).
+ * @param {number} limit - Max cards when filters are off.
+ * @param {string} variant - Card style (outline|filled).
+ * @param {string} size - Grid density (sm|md|lg).
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: labelled search field (Ctrl/⌘K focuses it), chips are a
+ * radio group of native inputs, the result count is announced politely,
+ * cards are single links named after the component, previews decorative.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import { tessComponents, tessCategories, tessRoutes, type TessComponent, type TessCategory, type TessRouteMap } from '../templates/component-library/data';
+
+interface Props extends HTMLAttributes<'section'> {
+  components?: TessComponent[];
+  categories?: TessCategory[];
+  routes?: TessRouteMap;
+  title?: string;
+  filters?: boolean;
+  limit?: number;
+  variant?: 'outline' | 'filled';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  components = tessComponents,
+  categories = tessCategories,
+  routes = tessRoutes,
+  title = 'Components',
+  filters = true,
+  limit = 8,
+  variant = 'outline',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+
+const list = filters ? components : components.slice(0, limit);
+const count = (id: string) => components.filter((c) => c.category === id).length;
+const catName = (id: string) => categories.find((c) => c.id === id)?.name ?? id;
+const uid = `tc-${Math.random().toString(36).slice(2, 7)}`;
+---
+
+<section class:list={['tess-catalog', `tess-catalog--${variant}`, `tess-catalog--${size}`, { 'tess-catalog--compact': !filters }, className]} aria-labelledby={`${uid}-h`} data-tess-catalog {...rest}>
+  <div class="tess-catalog__inner">
+    <header class="tess-catalog__head">
+      <div>
+        <h2 id={`${uid}-h`} class="tess-catalog__title">{title}</h2>
+        <p class="tess-catalog__sub">{filters ? `${components.length} components in ${categories.length} categories. Every one is accessible, themeable and yours to edit.` : 'A few favourites. Every component ships with docs, variants and a copy button.'}</p>
+      </div>
+      {!filters && <a class="tess-catalog__all" href={routes.components}>View all {components.length} <span aria-hidden="true">→</span></a>}
+    </header>
+
+    {filters && (
+      <div class="tess-catalog__controls">
+        <label class="tess-catalog__search">
+          <span class="tess-catalog__sr">Search components</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3" /></svg>
+          <input type="search" placeholder="Search button, dialog, table…" autocomplete="off" data-tess-search-input />
+          <kbd aria-hidden="true">⌘K</kbd>
+        </label>
+        <fieldset class="tess-catalog__chips">
+          <legend class="tess-catalog__sr">Category</legend>
+          <label class="tess-catalog__chip"><input type="radio" name={`${uid}-cat`} value="all" checked /><span>All <small>{components.length}</small></span></label>
+          {categories.map((c) => (
+            <label class="tess-catalog__chip"><input type="radio" name={`${uid}-cat`} value={c.id} /><span>{c.name} <small>{count(c.id)}</small></span></label>
+          ))}
+        </fieldset>
+        <p class="tess-catalog__count" role="status" aria-live="polite" data-count>{components.length} components</p>
+      </div>
+    )}
+
+    <ul class="tess-catalog__grid">
+      {list.map((c) => (
+        <li class="tess-catalog__item" data-cat={c.category} data-text={`${c.name} ${c.description} ${catName(c.category)}`.toLowerCase()}>
+          <a class="tess-catalog__card" href={routes.component}>
+            <span class:list={['tess-catalog__preview', `tess-mini--${c.preview}`]} aria-hidden="true">
+              {c.preview === 'button' && <><i class="b b--solid">Save</i><i class="b">Cancel</i></>}
+              {c.preview === 'input' && <><i class="lbl"></i><i class="field"><i class="caret"></i></i></>}
+              {c.preview === 'switch' && <><i class="sw sw--on"><i></i></i><i class="sw"><i></i></i></>}
+              {c.preview === 'slider' && <i class="track"><i class="fill"></i><i class="knob"></i></i>}
+              {c.preview === 'select' && <i class="field field--select"><i class="txt"></i><i class="chev"></i></i>}
+              {c.preview === 'dialog' && <i class="win"><i class="ln ln--t"></i><i class="ln"></i><i class="ln ln--s"></i><i class="row"><i class="b b--sm"></i><i class="b b--sm b--solid"></i></i></i>}
+              {c.preview === 'menu' && <><i class="b b--sm">Menu</i><i class="pop"><i class="ln"></i><i class="ln ln--hl"></i><i class="ln"></i><i class="ln ln--s"></i></i></>}
+              {c.preview === 'tooltip' && <><i class="tip">Copied!</i><i class="b b--sm">Copy</i></>}
+              {c.preview === 'drawer' && <i class="screen"><i class="sheet"><i class="ln"></i><i class="ln"></i><i class="ln ln--s"></i></i></i>}
+              {c.preview === 'tabs' && <i class="tabs"><i class="tab tab--on">Code</i><i class="tab">Preview</i><i class="tab">Props</i></i>}
+              {c.preview === 'breadcrumb' && <i class="crumbs"><i>Docs</i>/<i>Forms</i>/<i class="on">Input</i></i>}
+              {c.preview === 'pagination' && <i class="pages"><i>‹</i><i>1</i><i class="on">2</i><i>3</i><i>…</i><i>›</i></i>}
+              {c.preview === 'command' && <i class="win win--cmd"><i class="field field--sm"></i><i class="ln ln--hl"></i><i class="ln"></i><i class="ln ln--s"></i></i>}
+              {c.preview === 'table' && <i class="table">{Array.from({ length: 4 }).map((_, r) => <i class:list={['tr', { 'tr--h': r === 0 }]}><i></i><i></i><i></i></i>)}</i>}
+              {c.preview === 'avatar' && <i class="avs"><i>AV</i><i>LP</i><i>IC</i><i>+4</i></i>}
+              {c.preview === 'badge' && <i class="badges"><i class="bd bd--ok">Live</i><i class="bd bd--warn">Beta</i><i class="bd">Draft</i></i>}
+              {c.preview === 'card' && <i class="win win--card"><i class="media"></i><i class="ln ln--t"></i><i class="ln ln--s"></i></i>}
+              {c.preview === 'toast' && <><i class="toast"><i class="dot"></i><i class="ln"></i></i><i class="toast toast--b"><i class="dot dot--b"></i><i class="ln ln--s"></i></i></>}
+              {c.preview === 'progress' && <><i class="bar"><i style="width:72%"></i></i><i class="bar"><i style="width:38%"></i></i></>}
+              {c.preview === 'skeleton' && <i class="skel"><i class="circle"></i><i class="col"><i class="ln"></i><i class="ln ln--s"></i></i></i>}
+              {c.preview === 'alert' && <i class="alert"><i class="dot dot--warn"></i><i class="col"><i class="ln ln--t"></i><i class="ln"></i></i></i>}
+              {c.preview === 'grid' && <i class="grid">{Array.from({ length: 6 }).map(() => <i></i>)}</i>}
+              {c.preview === 'separator' && <i class="sep"><i class="ln"></i><i class="or">or</i><i class="ln"></i></i>}
+              {c.preview === 'resizable' && <i class="split"><i></i><i class="handle"></i><i></i></i>}
+            </span>
+            <span class="tess-catalog__meta">
+              <span class="tess-catalog__name">{c.name}{c.status !== 'stable' && <span class:list={['tess-catalog__status', `tess-catalog__status--${c.status}`]}>{c.status === 'new' ? 'New' : 'Beta'}</span>}</span>
+              <span class="tess-catalog__desc">{c.description}</span>
+              <span class="tess-catalog__cat">{catName(c.category)}</span>
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+    {filters && (
+      <div class="tess-catalog__empty" hidden data-empty>
+        <p><strong>No components match.</strong> Try another word or clear the filters.</p>
+        <button type="button" data-reset>Clear filters</button>
+      </div>
+    )}
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-tess-catalog]').forEach((root) => {
+    const input = root.querySelector<HTMLInputElement>('[data-tess-search-input]');
+    if (!input) return;
+    const items = [...root.querySelectorAll<HTMLElement>('.tess-catalog__item')];
+    const radios = [...root.querySelectorAll<HTMLInputElement>('.tess-catalog__chips input')];
+    const count = root.querySelector<HTMLElement>('[data-count]');
+    const empty = root.querySelector<HTMLElement>('[data-empty]');
+    const apply = () => {
+      const q = input.value.trim().toLowerCase();
+      const cat = radios.find((r) => r.checked)?.value ?? 'all';
+      let n = 0;
+      items.forEach((it) => {
+        const show = (cat === 'all' || it.dataset.cat === cat) && (!q || (it.dataset.text ?? '').includes(q));
+        it.hidden = !show;
+        if (show) n++;
+      });
+      if (count) count.textContent = `${n} component${n === 1 ? '' : 's'}`;
+      if (empty) empty.hidden = n > 0;
+    };
+    let t = 0;
+    input.addEventListener('input', () => { clearTimeout(t); t = window.setTimeout(apply, 120); });
+    radios.forEach((r) => r.addEventListener('change', apply));
+    root.querySelector('[data-reset]')?.addEventListener('click', () => { input.value = ''; radios[0].checked = true; apply(); input.focus(); });
+    const param = new URLSearchParams(location.search).get('q');
+    if (param) { input.value = param; apply(); }
+  });
+</script>
+
+<style>
+  .tess-catalog { --tc-min: 260px; padding: clamp(3rem, 8vw, 6rem) 1.25rem; }
+  .tess-catalog--sm { --tc-min: 220px; }
+  .tess-catalog--lg { --tc-min: 320px; }
+  .tess-catalog [hidden] { display: none !important; }
+  .tess-catalog__inner { max-width: 1240px; margin: 0 auto; }
+  .tess-catalog__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1.5rem; margin-bottom: 2rem; }
+  .tess-catalog__title { margin: 0; font-size: clamp(2rem, 4.5vw, 3.25rem); font-weight: 850; letter-spacing: -0.045em; color: var(--tess-ink); }
+  .tess-catalog__sub { margin: 0.75rem 0 0; max-width: 56ch; font-size: 1.0625rem; line-height: 1.6; color: var(--tess-muted); }
+  .tess-catalog__all { display: inline-flex; align-items: center; gap: 0.375rem; min-height: 44px; flex-shrink: 0; padding: 0 1rem; border-radius: var(--r-md, 12px); border: 1px solid var(--tess-line-strong); color: var(--tess-ink); font-weight: 700; text-decoration: none; }
+  .tess-catalog__all:hover { background: var(--tess-soft); }
+
+  .tess-catalog__controls { display: grid; gap: 1rem; margin-bottom: 1.5rem; }
+  .tess-catalog__search { display: flex; align-items: center; gap: 0.75rem; max-width: 520px; min-height: 52px; padding: 0 0.75rem 0 1rem; border-radius: var(--r-md, 12px); border: 1px solid var(--tess-line-strong); background: var(--tess-surface); color: var(--tess-muted); }
+  .tess-catalog__search:focus-within { border-color: var(--tess-accent); box-shadow: 0 0 0 3px var(--tess-accent-soft); }
+  .tess-catalog__search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--tess-ink); font: 500 1rem var(--font-sans, system-ui); }
+  .tess-catalog__search input::placeholder { color: var(--tess-muted); }
+  .tess-catalog__search kbd { padding: 0.125rem 0.375rem; border-radius: 6px; border: 1px solid var(--tess-line); font: 600 0.6875rem var(--font-mono, monospace); }
+  .tess-catalog__chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; border: 0; }
+  .tess-catalog__chip { position: relative; }
+  .tess-catalog__chip input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+  .tess-catalog__chip span { display: inline-flex; align-items: center; gap: 0.375rem; min-height: 40px; padding: 0 0.875rem; border-radius: var(--r-full, 999px); border: 1px solid var(--tess-line); color: var(--tess-muted); font-size: 0.875rem; font-weight: 600; transition: background 0.2s ease, color 0.2s ease; }
+  .tess-catalog__chip small { font: 600 0.75rem var(--font-mono, monospace); opacity: 0.7; }
+  .tess-catalog__chip:hover span { color: var(--tess-ink); }
+  .tess-catalog__chip input:checked + span { background: var(--tess-ink); border-color: var(--tess-ink); color: var(--tess-bg); }
+  .tess-catalog__chip input:focus-visible + span { outline: 2px solid var(--tess-accent); outline-offset: 2px; }
+  .tess-catalog__count { margin: 0; font: 600 0.8125rem var(--font-mono, monospace); color: var(--tess-muted); }
+
+  .tess-catalog__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tc-min), 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
+  .tess-catalog__card { display: flex; flex-direction: column; height: 100%; overflow: hidden; border-radius: var(--r-lg, 16px); border: 1px solid var(--tess-line); background: var(--tess-bg); color: inherit; text-decoration: none; transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease; }
+  .tess-catalog--filled .tess-catalog__card { background: var(--tess-surface); }
+  .tess-catalog__card:hover { border-color: var(--tess-line-strong); transform: translateY(-2px); box-shadow: 0 20px 40px -28px rgb(0 0 0 / 0.6); }
+  .tess-catalog__card:focus-visible { outline: 2px solid var(--tess-accent); outline-offset: 3px; }
+  .tess-catalog__meta { display: grid; gap: 0.375rem; padding: 1rem 1.125rem 1.125rem; }
+  .tess-catalog__name { display: flex; align-items: center; gap: 0.5rem; font-weight: 750; color: var(--tess-ink); }
+  .tess-catalog__status { padding: 0.0625rem 0.4375rem; border-radius: var(--r-full, 999px); font-size: 0.6875rem; font-weight: 800; background: var(--tess-accent-soft); color: var(--tess-accent); }
+  .tess-catalog__status--beta { background: var(--tess-soft); color: var(--tess-muted); }
+  .tess-catalog__desc { font-size: 0.875rem; line-height: 1.5; color: var(--tess-muted); }
+  .tess-catalog__cat { margin-top: 0.25rem; font: 600 0.75rem var(--font-mono, monospace); color: var(--tess-muted); opacity: 0.8; }
+  .tess-catalog__empty { display: grid; justify-items: center; gap: 1rem; padding: 3rem 1rem; text-align: center; color: var(--tess-muted); border: 1px dashed var(--tess-line-strong); border-radius: var(--r-lg, 16px); }
+  .tess-catalog__empty p { margin: 0; }
+  .tess-catalog__empty strong { color: var(--tess-ink); }
+  .tess-catalog__empty button { min-height: 44px; padding: 0 1rem; border-radius: var(--r-md, 12px); border: 1px solid var(--tess-line-strong); background: transparent; color: var(--tess-ink); font: 600 0.875rem var(--font-sans, system-ui); cursor: pointer; }
+  .tess-catalog__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* Mini previews: drawn with CSS, purely decorative */
+  .tess-catalog__preview { position: relative; display: flex; align-items: center; justify-content: center; gap: 0.5rem; flex-wrap: wrap; height: 150px; padding: 1rem; background: radial-gradient(circle at 1px 1px, var(--tess-line) 1px, transparent 0) 0 0 / 14px 14px, var(--tess-surface); border-bottom: 1px solid var(--tess-line); font-style: normal; }
+  .tess-catalog__preview i { font-style: normal; display: block; }
+  .tess-catalog__preview .b { display: inline-grid; place-items: center; height: 32px; padding: 0 0.875rem; border-radius: 8px; border: 1px solid var(--tess-line-strong); font: 600 0.75rem var(--font-sans, system-ui); color: var(--tess-ink); }
+  .tess-catalog__preview .b--solid { background: var(--tess-accent); border-color: var(--tess-accent); color: var(--tess-on-accent); }
+  .tess-catalog__preview .b--sm { height: 26px; min-width: 44px; padding: 0 0.625rem; font-size: 0.6875rem; }
+  .tess-catalog__preview .ln { height: 6px; width: 100%; border-radius: 4px; background: var(--tess-line-strong); }
+  .tess-catalog__preview .ln--t { width: 55%; height: 8px; background: var(--tess-ink); opacity: 0.8; }
+  .tess-catalog__preview .ln--s { width: 60%; }
+  .tess-catalog__preview .ln--hl { background: var(--tess-accent); opacity: 0.7; }
+  .tess-catalog__preview .field { position: relative; width: 78%; height: 34px; border-radius: 8px; border: 1px solid var(--tess-accent); background: var(--tess-bg); box-shadow: 0 0 0 3px var(--tess-accent-soft); }
+  .tess-catalog__preview .field--sm { width: 100%; height: 24px; box-shadow: none; border-color: var(--tess-line-strong); }
+  .tess-catalog__preview .lbl { width: 78%; height: 6px; border-radius: 4px; background: var(--tess-line-strong); flex-basis: 100%; max-width: 78%; }
+  .tess-mini--input { flex-direction: column; }
+  .tess-catalog__preview .caret { position: absolute; left: 12px; top: 8px; width: 1.5px; height: 16px; background: var(--tess-ink); animation: tess-caret 1s steps(1) infinite; }
+  @keyframes tess-caret { 50% { opacity: 0; } }
+  .tess-catalog__preview .field--select { border-color: var(--tess-line-strong); box-shadow: none; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; }
+  .tess-catalog__preview .txt { width: 50%; height: 6px; border-radius: 4px; background: var(--tess-ink); opacity: 0.6; }
+  .tess-catalog__preview .chev { width: 8px; height: 8px; border-right: 2px solid var(--tess-muted); border-bottom: 2px solid var(--tess-muted); transform: rotate(45deg) translateY(-3px); }
+  .tess-catalog__preview .sw { position: relative; width: 44px; height: 24px; border-radius: 99px; background: var(--tess-line-strong); }
+  .tess-catalog__preview .sw i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--tess-ink); }
+  .tess-catalog__preview .sw--on { background: var(--tess-accent); }
+  .tess-catalog__preview .sw--on i { left: 23px; background: var(--tess-on-accent); }
+  .tess-catalog__preview .track { position: relative; width: 80%; height: 6px; border-radius: 99px; background: var(--tess-line-strong); }
+  .tess-catalog__preview .fill { width: 62%; height: 100%; border-radius: inherit; background: var(--tess-accent); }
+  .tess-catalog__preview .knob { position: absolute; left: 62%; top: 50%; width: 18px; height: 18px; border-radius: 50%; background: var(--tess-ink); transform: translate(-50%, -50%); box-shadow: 0 0 0 4px var(--tess-accent-soft); }
+  .tess-catalog__preview .win { display: grid; gap: 8px; width: 72%; padding: 12px; border-radius: 10px; border: 1px solid var(--tess-line-strong); background: var(--tess-bg); box-shadow: 0 16px 30px -18px rgb(0 0 0 / 0.6); }
+  .tess-catalog__preview .row { display: flex; justify-content: flex-end; gap: 6px; }
+  .tess-mini--menu { flex-direction: column; align-items: flex-start; padding-left: 22%; }
+  .tess-catalog__preview .pop { display: grid; gap: 7px; width: 55%; padding: 10px; border-radius: 10px; border: 1px solid var(--tess-line-strong); background: var(--tess-bg); }
+  .tess-mini--tooltip { flex-direction: column; gap: 6px; }
+  .tess-catalog__preview .tip { padding: 4px 8px; border-radius: 6px; background: var(--tess-ink); color: var(--tess-bg); font: 600 0.6875rem var(--font-sans, system-ui); }
+  .tess-catalog__preview .screen { position: relative; width: 80%; height: 100px; border-radius: 10px; border: 1px solid var(--tess-line-strong); background: color-mix(in srgb, var(--tess-bg) 50%, transparent); overflow: hidden; }
+  .tess-catalog__preview .sheet { position: absolute; inset: 0 0 0 45%; display: grid; align-content: start; gap: 8px; padding: 12px; background: var(--tess-bg); box-shadow: -12px 0 24px -12px rgb(0 0 0 / 0.6); }
+  .tess-catalog__preview .tabs { display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: var(--tess-bg); border: 1px solid var(--tess-line-strong); }
+  .tess-catalog__preview .tab { padding: 6px 10px; border-radius: 7px; font: 600 0.6875rem var(--font-sans, system-ui); color: var(--tess-muted); }
+  .tess-catalog__preview .tab--on { background: var(--tess-soft); color: var(--tess-ink); }
+  .tess-catalog__preview .crumbs { display: flex; gap: 6px; font: 600 0.75rem var(--font-sans, system-ui); color: var(--tess-muted); }
+  .tess-catalog__preview .crumbs .on, .tess-catalog__preview .pages .on { color: var(--tess-ink); }
+  .tess-catalog__preview .pages { display: flex; gap: 4px; }
+  .tess-catalog__preview .pages i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; font: 600 0.6875rem var(--font-mono, monospace); color: var(--tess-muted); }
+  .tess-catalog__preview .pages .on { background: var(--tess-accent); color: var(--tess-on-accent); }
+  .tess-catalog__preview .win--cmd { width: 78%; }
+  .tess-catalog__preview .table { display: grid; width: 82%; border-radius: 8px; border: 1px solid var(--tess-line-strong); overflow: hidden; }
+  .tess-catalog__preview .tr { display: grid; grid-template-columns: 1.4fr 1fr 0.6fr; gap: 10px; padding: 7px 10px; border-top: 1px solid var(--tess-line); }
+  .tess-catalog__preview .tr i { height: 5px; border-radius: 3px; background: var(--tess-line-strong); }
+  .tess-catalog__preview .tr--h { border-top: 0; background: var(--tess-soft); }
+  .tess-catalog__preview .tr--h i { background: var(--tess-muted); opacity: 0.6; }
+  .tess-catalog__preview .avs { display: flex; }
+  .tess-catalog__preview .avs i { display: grid; place-items: center; width: 40px; height: 40px; margin-left: -10px; border-radius: 50%; box-shadow: 0 0 0 3px var(--tess-surface); font: 700 0.75rem var(--font-sans, system-ui); background: hsl(20 60% 30%); color: hsl(20 80% 85%); }
+  .tess-catalog__preview .avs i:nth-child(2) { background: hsl(200 50% 28%); color: hsl(200 80% 85%); }
+  .tess-catalog__preview .avs i:nth-child(3) { background: hsl(280 40% 30%); color: hsl(280 70% 86%); }
+  .tess-catalog__preview .avs i:nth-child(4) { background: var(--tess-soft); color: var(--tess-ink); }
+  .tess-catalog__preview .badges { display: flex; gap: 6px; }
+  .tess-catalog__preview .bd { padding: 3px 9px; border-radius: 99px; font: 700 0.6875rem var(--font-sans, system-ui); background: var(--tess-soft); color: var(--tess-muted); }
+  .tess-catalog__preview .bd--ok { background: rgb(74 222 128 / 0.14); color: #4ade80; }
+  .tess-catalog__preview .bd--warn { background: rgb(251 191 36 / 0.14); color: #fbbf24; }
+  .tess-catalog__preview .win--card { width: 56%; padding: 0 0 10px; overflow: hidden; }
+  .tess-catalog__preview .win--card .ln { margin-left: 10px; width: calc(100% - 20px); }
+  .tess-catalog__preview .win--card .ln--t, .tess-catalog__preview .win--card .ln--s { width: 55%; }
+  .tess-catalog__preview .media { height: 52px; background: linear-gradient(135deg, var(--tess-accent-soft), var(--tess-soft)); }
+  .tess-mini--toast { flex-direction: column; align-items: flex-end; padding-right: 12%; }
+  .tess-catalog__preview .toast { display: flex; align-items: center; gap: 8px; width: 60%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--tess-line-strong); background: var(--tess-bg); }
+  .tess-catalog__preview .toast--b { width: 52%; opacity: 0.6; }
+  .tess-catalog__preview .dot { width: 10px; height: 10px; flex-shrink: 0; border-radius: 50%; background: #4ade80; }
+  .tess-catalog__preview .dot--b { background: var(--tess-accent); }
+  .tess-catalog__preview .dot--warn { background: #fbbf24; }
+  .tess-mini--progress { flex-direction: column; }
+  .tess-catalog__preview .bar { width: 78%; height: 8px; border-radius: 99px; background: var(--tess-line-strong); overflow: hidden; }
+  .tess-catalog__preview .bar i { height: 100%; border-radius: inherit; background: var(--tess-accent); }
+  .tess-catalog__preview .skel { display: flex; align-items: center; gap: 12px; width: 78%; }
+  .tess-catalog__preview .circle { width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; background: var(--tess-line-strong); }
+  .tess-catalog__preview .col { display: grid; gap: 8px; flex: 1; }
+  .tess-catalog__preview .skel .ln, .tess-catalog__preview .skel .circle { animation: tess-pulse 1.4s ease-in-out infinite; }
+  @keyframes tess-pulse { 50% { opacity: 0.45; } }
+  .tess-catalog__preview .alert { display: flex; align-items: flex-start; gap: 10px; width: 80%; padding: 12px; border-radius: 10px; border: 1px solid rgb(251 191 36 / 0.4); background: rgb(251 191 36 / 0.08); }
+  .tess-catalog__preview .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 70%; }
+  .tess-catalog__preview .grid i { height: 30px; border-radius: 6px; background: var(--tess-line-strong); }
+  .tess-catalog__preview .grid i:first-child { grid-column: span 2; background: var(--tess-accent-soft); }
+  .tess-catalog__preview .sep { display: flex; align-items: center; gap: 10px; width: 80%; }
+  .tess-catalog__preview .sep .ln { height: 1px; flex: 1; }
+  .tess-catalog__preview .or { font: 700 0.6875rem var(--font-sans, system-ui); text-transform: uppercase; color: var(--tess-muted); }
+  .tess-catalog__preview .split { display: grid; grid-template-columns: 1fr 6px 1.6fr; width: 80%; height: 90px; border-radius: 10px; border: 1px solid var(--tess-line-strong); overflow: hidden; }
+  .tess-catalog__preview .split i:not(.handle) { background: var(--tess-bg); }
+  .tess-catalog__preview .handle { background: var(--tess-accent); opacity: 0.8; }
+  @media (max-width: 640px) { .tess-catalog__head { flex-direction: column; align-items: flex-start; } }
+  @media (prefers-reduced-motion: reduce) { .tess-catalog__card { transition: none; } .tess-catalog__card:hover { transform: none; } .tess-catalog__preview .caret, .tess-catalog__preview .skel .ln, .tess-catalog__preview .skel .circle { animation: none; } }
+</style>
