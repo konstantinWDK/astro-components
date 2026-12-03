@@ -26,3 +26,7 @@ export { default as GradientTextMarquee } from './GradientTextMarquee.astro';
 export { default as CurvedPathHeading } from './CurvedPathHeading.astro';
 export { default as HackerDecodeText } from './HackerDecodeText.astro';
 export { default as CodeSnippet } from './CodeSnippet.astro';
+export { default as InkText } from './InkText.astro';
+export { default as BloomText } from './BloomText.astro';
+export { default as AuraText } from './AuraText.astro';
+export { default as ThermalText } from './ThermalText.astro';

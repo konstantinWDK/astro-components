@@ -1,0 +1,93 @@
+---
+/**
+ * AuraText — Gradient-filled text with a blurred halo that slowly breathes behind it.
+ * Pure CSS: the halo is a blurred copy of the text drawn with `attr(data-text)`.
+ *
+ * Accessibility: the halo is a decorative pseudo-element (given an empty alt text so screen
+ * readers do not repeat it); text contrast comes from a light gradient on dark backgrounds;
+ * `prefers-reduced-motion` freezes the breathing and the gradient drift.
+ *
+ * @param {string} text - The text to display. Default 'Aura'.
+ * @param {'h1'|'h2'|'h3'|'h4'|'p'|'span'} as - Element to render. Default 'h2'.
+ * @param {'neutral'|'primary'|'accent'} variant - Colour set of the gradient and halo. Default 'primary'.
+ * @param {'sm'|'md'|'lg'} size - Font size. Default 'md'.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  text?: string;
+  as?: 'h1' | 'h2' | 'h3' | 'h4' | 'p' | 'span';
+  variant?: 'neutral' | 'primary' | 'accent';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'h2'>, keyof OwnProps | 'class'> & {
+  class?: string;
+};
+
+const { text = 'Aura', as: Tag = 'h2', variant = 'primary', size = 'md', class: classAttr, ...rest } = Astro.props;
+---
+
+<Tag {...rest} data-text={text} class:list={['aura-text', `aura-text--${variant}`, `aura-text--${size}`, classAttr]}>{text}</Tag>
+
+<style>
+  .aura-text {
+    --aura-1: var(--c-primary-light);
+    --aura-2: var(--c-accent);
+    --aura-3: var(--c-success);
+    position: relative;
+    display: inline-block;
+    margin: 0;
+    font-weight: 900;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    isolation: isolate;
+    color: transparent;
+    background: linear-gradient(100deg, var(--aura-1), var(--aura-2), var(--aura-3), var(--aura-1));
+    background-size: 250% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    animation: aura-text-drift 8s linear infinite;
+  }
+
+  .aura-text--neutral { --aura-1: var(--c-text-1); --aura-2: var(--c-text-2); --aura-3: var(--c-text-1); }
+  .aura-text--accent { --aura-1: var(--c-accent); --aura-2: var(--c-success); --aura-3: var(--c-primary-light); }
+
+  .aura-text--sm { font-size: 1.6rem; }
+  .aura-text--md { font-size: 2.6rem; }
+  .aura-text--lg { font-size: clamp(3rem, 9vw, 5.5rem); }
+
+  /* The halo: a blurred copy of the text, behind it. */
+  .aura-text::before {
+    content: attr(data-text);
+    content: attr(data-text) / '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    color: transparent;
+    background: inherit;
+    -webkit-background-clip: text;
+    background-clip: text;
+    filter: blur(0.35em);
+    opacity: 0.75;
+    animation: aura-text-breathe 3.6s ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  @keyframes aura-text-drift {
+    to { background-position: 250% 0; }
+  }
+
+  @keyframes aura-text-breathe {
+    0%, 100% { opacity: 0.35; transform: scale(1); }
+    50% { opacity: 0.95; transform: scale(1.04); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .aura-text,
+    .aura-text::before {
+      animation: none;
+    }
+  }
+</style>

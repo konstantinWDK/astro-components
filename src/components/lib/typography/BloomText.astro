@@ -1,0 +1,114 @@
+---
+/**
+ * BloomText — Letters blossom one by one: each character grows from a tiny, rotated seed
+ * with an elastic overshoot and a soft glow that fades as it opens. Starts when the text
+ * scrolls into view (tiny IntersectionObserver script).
+ *
+ * Accessibility: the full text is available to screen readers as one string (visually
+ * hidden copy); the animated letters are `aria-hidden`. Without JavaScript, or with
+ * `prefers-reduced-motion`, the text is simply shown.
+ *
+ * @param {string} text - The text to display. Default 'In full bloom'.
+ * @param {'h1'|'h2'|'h3'|'h4'|'p'|'span'} as - Element to render. Default 'h2'.
+ * @param {'neutral'|'primary'|'accent'} variant - Glow colour. Default 'primary'.
+ * @param {'sm'|'md'|'lg'} size - Font size. Default 'md'.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  text?: string;
+  as?: 'h1' | 'h2' | 'h3' | 'h4' | 'p' | 'span';
+  variant?: 'neutral' | 'primary' | 'accent';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'h2'>, keyof OwnProps | 'class'> & {
+  class?: string;
+};
+
+const { text = 'In full bloom', as: Tag = 'h2', variant = 'primary', size = 'md', class: classAttr, ...rest } = Astro.props;
+
+const chars = Array.from(text);
+---
+
+<Tag {...rest} data-bloom-text class:list={['bloom-text', `bloom-text--${variant}`, `bloom-text--${size}`, classAttr]}>
+  <span class="bloom-text__sr">{text}</span>
+  <span class="bloom-text__visual" aria-hidden="true">
+    {chars.map((ch, i) => (
+      <span class="bloom-text__char" style={`--i:${i};--r:${i % 2 === 0 ? -24 : 24}deg`}>{ch === ' ' ? ' ' : ch}</span>
+    ))}
+  </span>
+</Tag>
+
+<style>
+  .bloom-text {
+    --bloom-glow: var(--c-primary-light);
+    margin: 0;
+    font-weight: 800;
+    line-height: 1.15;
+    color: var(--c-text-1);
+  }
+
+  .bloom-text--neutral { --bloom-glow: var(--c-text-2); }
+  .bloom-text--accent { --bloom-glow: var(--c-accent); }
+
+  .bloom-text--sm { font-size: 1.4rem; }
+  .bloom-text--md { font-size: 2.2rem; }
+  .bloom-text--lg { font-size: clamp(2.6rem, 7vw, 4.5rem); }
+
+  .bloom-text__sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .bloom-text__char {
+    display: inline-block;
+    opacity: 0;
+    transform: translateY(0.35em) rotate(var(--r)) scale(0.2);
+    transform-origin: 50% 100%;
+  }
+
+  [data-inview='true'] .bloom-text__char {
+    animation: bloom-text-open 0.85s cubic-bezier(0.34, 1.7, 0.5, 1) forwards;
+    animation-delay: calc(var(--i) * 70ms);
+  }
+
+  @keyframes bloom-text-open {
+    0% { opacity: 0; transform: translateY(0.35em) rotate(var(--r)) scale(0.2); text-shadow: 0 0 0 transparent; }
+    40% { opacity: 1; text-shadow: 0 0 0.6em var(--bloom-glow); }
+    100% { opacity: 1; transform: none; text-shadow: 0 0 0 transparent; }
+  }
+
+  @media (scripting: none) {
+    .bloom-text__char { opacity: 1; transform: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bloom-text__char,
+    [data-inview='true'] .bloom-text__char {
+      opacity: 1;
+      transform: none;
+      animation: none;
+    }
+  }
+</style>
+
+<script>
+  const targets = document.querySelectorAll<HTMLElement>('[data-bloom-text]');
+  const io = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        (entry.target as HTMLElement).dataset.inview = 'true';
+        io.unobserve(entry.target);
+      });
+    },
+    { threshold: 0.4 },
+  );
+  targets.forEach((el) => io.observe(el));
+</script>

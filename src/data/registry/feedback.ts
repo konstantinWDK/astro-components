@@ -334,4 +334,32 @@ import { ChompLoader } from 'astro-component-kit/feedback';
 
 <ChompLoader size="md" />`,
   },
+  {
+    slug: 'liquid-progress',
+    name: 'Liquid Progress',
+    description: 'Linear progress bar whose leading edge is a rippling liquid front. Pure CSS.',
+    category: 'feedback',
+    tags: ["progress","liquid","bar","css"],
+    featured: true,
+    code: source('feedback/LiquidProgress.astro'),
+    usage: `---
+import { LiquidProgress } from 'astro-component-kit/feedback';
+---
+
+<LiquidProgress value={62} label="Upload" showValue />`,
+  },
+  {
+    slug: 'segmented-ring-progress',
+    name: 'Segmented Ring Progress',
+    description: 'Circular progress made of arc segments that light up in sequence. Inline SVG.',
+    category: 'feedback',
+    tags: ["progress","ring","svg","circular"],
+    featured: true,
+    code: source('feedback/SegmentedRingProgress.astro'),
+    usage: `---
+import { SegmentedRingProgress } from 'astro-component-kit/feedback';
+---
+
+<SegmentedRingProgress value={68} segments={24} label="Storage used" />`,
+  },
 ];

@@ -1,0 +1,108 @@
+---
+/**
+ * ThermalText — Heat-map text: a cold-to-hot gradient follows the pointer across the
+ * letters, as if the cursor warmed them up. A tiny script only updates one CSS variable;
+ * without hover (touch) the heat drifts slowly on its own.
+ *
+ * The spectrum uses theme tokens (accent → primary → warning → danger).
+ *
+ * Accessibility: real text with a gradient fill (no duplicated content); the script does not
+ * change the DOM; `prefers-reduced-motion` keeps a static gradient and ignores the pointer.
+ *
+ * @param {string} text - The text to display. Default 'Thermal'.
+ * @param {'h1'|'h2'|'h3'|'h4'|'p'|'span'} as - Element to render. Default 'h2'.
+ * @param {'sm'|'md'|'lg'} size - Font size. Default 'md'.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  text?: string;
+  as?: 'h1' | 'h2' | 'h3' | 'h4' | 'p' | 'span';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'h2'>, keyof OwnProps | 'class'> & {
+  class?: string;
+};
+
+const { text = 'Thermal', as: Tag = 'h2', size = 'md', class: classAttr, ...rest } = Astro.props;
+---
+
+<Tag {...rest} data-thermal-text class:list={['thermal-text', `thermal-text--${size}`, classAttr]}>{text}</Tag>
+
+<style>
+  .thermal-text {
+    --heat-x: 50%;
+    display: inline-block;
+    margin: 0;
+    font-weight: 900;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    cursor: default;
+    color: transparent;
+    /* Cool base everywhere, with a hot band centred on the pointer. */
+    background:
+      radial-gradient(
+        circle at var(--heat-x) 50%,
+        var(--c-danger) 0,
+        var(--c-warning) 14%,
+        var(--c-primary-light) 28%,
+        transparent 55%
+      ),
+      linear-gradient(90deg, var(--c-text-2), var(--c-accent));
+    -webkit-background-clip: text;
+    background-clip: text;
+    transition: --heat-x 0.2s ease-out;
+    animation: thermal-text-drift 6s ease-in-out infinite alternate;
+  }
+
+  .thermal-text--sm { font-size: 1.6rem; }
+  .thermal-text--md { font-size: 2.6rem; }
+  .thermal-text--lg { font-size: clamp(3rem, 9vw, 5.5rem); }
+
+  /* While the pointer drives --heat-x, stop the idle drift. */
+  .thermal-text[data-hot='true'] {
+    animation: none;
+  }
+
+  @keyframes thermal-text-drift {
+    from { --heat-x: 15%; }
+    to { --heat-x: 85%; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .thermal-text {
+      animation: none;
+      --heat-x: 60%;
+    }
+  }
+</style>
+
+<style is:global>
+  @property --heat-x {
+    syntax: '<percentage>';
+    inherits: true;
+    initial-value: 50%;
+  }
+</style>
+
+<script>
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  document.querySelectorAll<HTMLElement>('[data-thermal-text]').forEach((el) => {
+    if (reduce || el.dataset.thermalReady) return;
+    el.dataset.thermalReady = 'true';
+
+    el.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
+      const rect = el.getBoundingClientRect();
+      el.dataset.hot = 'true';
+      el.style.setProperty('--heat-x', `${(((e.clientX - rect.left) / rect.width) * 100).toFixed(1)}%`);
+    });
+    el.addEventListener('pointerleave', () => {
+      delete el.dataset.hot;
+      el.style.removeProperty('--heat-x');
+    });
+  });
+</script>

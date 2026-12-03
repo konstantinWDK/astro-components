@@ -1,0 +1,142 @@
+---
+/**
+ * SegmentedRingProgress — Circular progress made of separate arc segments that light up one
+ * after another. Inline SVG, no JS, no dependencies.
+ *
+ * Accessibility: `role="progressbar"` with `aria-valuenow/min/max` and an accessible name
+ * (`label`); the SVG is decorative; the percentage is also visible as text in the centre;
+ * `prefers-reduced-motion` lights every segment at once.
+ *
+ * @param {number} value - Current progress from 0 to 100.
+ * @param {string} label - Accessible name. Default 'Progress'.
+ * @param {number} segments - Number of segments (8–60). Default 24.
+ * @param {boolean} showValue - Show the percentage in the centre. Default true.
+ * @param {'neutral'|'primary'|'accent'} variant - Lit-segment colour. Default 'primary'.
+ * @param {'sm'|'md'|'lg'} size - Diameter 96px / 140px / 200px. Default 'md'.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  value?: number;
+  label?: string;
+  segments?: number;
+  showValue?: boolean;
+  variant?: 'neutral' | 'primary' | 'accent';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'div'>, keyof OwnProps | 'class' | 'role'> & {
+  class?: string;
+};
+
+const {
+  value = 68,
+  label = 'Progress',
+  segments = 24,
+  showValue = true,
+  variant = 'primary',
+  size = 'md',
+  class: classAttr,
+  ...rest
+} = Astro.props;
+
+const pct = Math.max(0, Math.min(100, Math.round(value)));
+const n = Math.max(8, Math.min(60, Math.round(segments)));
+const lit = Math.round((pct / 100) * n);
+
+// Geometry in a 100×100 viewBox: ring radius 42, a small angular gap between segments.
+const R = 42;
+const step = 360 / n;
+const gap = Math.min(6, step * 0.3);
+const point = (deg: number) => {
+  const rad = ((deg - 90) * Math.PI) / 180;
+  return `${(50 + R * Math.cos(rad)).toFixed(2)} ${(50 + R * Math.sin(rad)).toFixed(2)}`;
+};
+const arcs = Array.from({ length: n }, (_, i) => {
+  const a0 = i * step + gap / 2;
+  const a1 = (i + 1) * step - gap / 2;
+  return { d: `M ${point(a0)} A ${R} ${R} 0 0 1 ${point(a1)}`, on: i < lit, i };
+});
+---
+
+<div
+  {...rest}
+  class:list={['seg-ring', `seg-ring--${variant}`, `seg-ring--${size}`, classAttr]}
+  role="progressbar"
+  aria-valuenow={pct}
+  aria-valuemin="0"
+  aria-valuemax="100"
+  aria-label={label}
+>
+  <svg class="seg-ring__svg" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+    {arcs.map((a) => (
+      <path d={a.d} class:list={['seg-ring__seg', { 'seg-ring__seg--on': a.on }]} style={`--i:${a.i}`} />
+    ))}
+  </svg>
+  {showValue && <span class="seg-ring__value" aria-hidden="true">{pct}<small>%</small></span>}
+</div>
+
+<style>
+  .seg-ring {
+    --ring-color: var(--c-primary-light);
+    --ring-size: 140px;
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: var(--ring-size);
+    height: var(--ring-size);
+  }
+
+  .seg-ring--neutral { --ring-color: var(--c-text-1); }
+  .seg-ring--accent { --ring-color: var(--c-accent); }
+
+  .seg-ring--sm { --ring-size: 96px; }
+  .seg-ring--md { --ring-size: 140px; }
+  .seg-ring--lg { --ring-size: 200px; }
+
+  .seg-ring__svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .seg-ring__seg {
+    fill: none;
+    stroke: var(--c-border);
+    stroke-width: 6;
+    stroke-linecap: round;
+    transition: stroke 0.3s ease;
+  }
+
+  .seg-ring__seg--on {
+    stroke: var(--ring-color);
+    animation: seg-ring-light 0.45s ease-out backwards;
+    animation-delay: calc(var(--i) * 28ms);
+    filter: drop-shadow(0 0 3px color-mix(in srgb, var(--ring-color) 55%, transparent));
+  }
+
+  @keyframes seg-ring-light {
+    from { stroke: var(--c-border); opacity: 0.3; filter: none; }
+  }
+
+  .seg-ring__value {
+    position: relative;
+    font-size: calc(var(--ring-size) * 0.24);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: var(--c-text-1);
+  }
+
+  .seg-ring__value small {
+    font-size: 0.5em;
+    font-weight: 600;
+    margin-left: 1px;
+    color: var(--c-text-2);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .seg-ring__seg--on { animation: none; }
+  }
+</style>

@@ -28,3 +28,5 @@ export { default as AttachmentList } from './AttachmentList.astro';
 export { default as TideLoader } from './TideLoader.astro';
 export { default as HourglassLoader } from './HourglassLoader.astro';
 export { default as ChompLoader } from './ChompLoader.astro';
+export { default as LiquidProgress } from './LiquidProgress.astro';
+export { default as SegmentedRingProgress } from './SegmentedRingProgress.astro';

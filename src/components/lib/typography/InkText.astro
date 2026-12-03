@@ -1,0 +1,116 @@
+---
+/**
+ * InkText — Text that materialises letter by letter like ink bleeding into paper: each
+ * character starts blurred, oversized and transparent, then sharpens into place when the
+ * text scrolls into view. A tiny IntersectionObserver script starts the animation.
+ *
+ * Accessibility: the full text is available to screen readers as one string (visually
+ * hidden copy); the animated letters are `aria-hidden`. Without JavaScript, or with
+ * `prefers-reduced-motion`, the text is simply shown.
+ *
+ * @param {string} text - The text to display. Default 'Ink on paper'.
+ * @param {'h1'|'h2'|'h3'|'h4'|'p'|'span'} as - Element to render. Default 'h2'.
+ * @param {'neutral'|'primary'|'accent'} variant - Text colour. Default 'neutral'.
+ * @param {'sm'|'md'|'lg'} size - Font size. Default 'md'.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  text?: string;
+  as?: 'h1' | 'h2' | 'h3' | 'h4' | 'p' | 'span';
+  variant?: 'neutral' | 'primary' | 'accent';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'h2'>, keyof OwnProps | 'class'> & {
+  class?: string;
+};
+
+const { text = 'Ink on paper', as: Tag = 'h2', variant = 'neutral', size = 'md', class: classAttr, ...rest } = Astro.props;
+
+const chars = Array.from(text);
+---
+
+<Tag {...rest} data-ink-text class:list={['ink-text', `ink-text--${variant}`, `ink-text--${size}`, classAttr]}>
+  <span class="ink-text__sr">{text}</span>
+  <span class="ink-text__visual" aria-hidden="true">
+    {chars.map((ch, i) => (
+      <span class="ink-text__char" style={`--i:${i}`}>{ch === ' ' ? ' ' : ch}</span>
+    ))}
+  </span>
+</Tag>
+
+<style>
+  .ink-text {
+    --ink-color: var(--c-text-1);
+    margin: 0;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    color: var(--ink-color);
+  }
+
+  .ink-text--primary { --ink-color: var(--c-primary-light); }
+  .ink-text--accent { --ink-color: var(--c-accent); }
+
+  .ink-text--sm { font-size: 1.4rem; }
+  .ink-text--md { font-size: 2.2rem; }
+  .ink-text--lg { font-size: clamp(2.6rem, 7vw, 4.5rem); }
+
+  .ink-text__sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .ink-text__char {
+    display: inline-block;
+    opacity: 0;
+    filter: blur(14px);
+    transform: scale(1.35);
+  }
+
+  [data-inview='true'] .ink-text__char {
+    animation: ink-text-in 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+    animation-delay: calc(var(--i) * 45ms);
+  }
+
+  @keyframes ink-text-in {
+    60% { opacity: 0.9; }
+    to { opacity: 1; filter: blur(0); transform: scale(1); }
+  }
+
+  /* No JS, or reduced motion: show the text. */
+  @media (scripting: none) {
+    .ink-text__char { opacity: 1; filter: none; transform: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ink-text__char,
+    [data-inview='true'] .ink-text__char {
+      opacity: 1;
+      filter: none;
+      transform: none;
+      animation: none;
+    }
+  }
+</style>
+
+<script>
+  const targets = document.querySelectorAll<HTMLElement>('[data-ink-text]');
+  const io = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        (entry.target as HTMLElement).dataset.inview = 'true';
+        io.unobserve(entry.target);
+      });
+    },
+    { threshold: 0.4 },
+  );
+  targets.forEach((el) => io.observe(el));
+</script>

@@ -238,4 +238,60 @@ import { CodeSnippet } from 'astro-component-kit';
 
 <CodeSnippet code="npm install astro-component-kit" lang="bash" filename="Terminal" variant="terminal" lineNumbers={false} highlight={[]} />`,
   },
+  {
+    slug: 'ink-text',
+    name: 'Ink Text',
+    description: 'Text that materialises letter by letter like ink bleeding into paper, triggered on scroll.',
+    category: 'typography',
+    tags: ["text","ink","reveal","scroll"],
+    featured: true,
+    code: source('typography/InkText.astro'),
+    usage: `---
+import { InkText } from 'astro-component-kit/typography';
+---
+
+<InkText text="Ink on paper" as="h2" size="lg" />`,
+  },
+  {
+    slug: 'bloom-text',
+    name: 'Bloom Text',
+    description: 'Letters blossom one by one with an elastic overshoot and a fading glow.',
+    category: 'typography',
+    tags: ["text","bloom","reveal","scroll"],
+    featured: true,
+    code: source('typography/BloomText.astro'),
+    usage: `---
+import { BloomText } from 'astro-component-kit/typography';
+---
+
+<BloomText text="In full bloom" variant="primary" />`,
+  },
+  {
+    slug: 'aura-text',
+    name: 'Aura Text',
+    description: 'Gradient text with a blurred halo that slowly breathes behind it.',
+    category: 'typography',
+    tags: ["text","gradient","glow","css"],
+    featured: true,
+    code: source('typography/AuraText.astro'),
+    usage: `---
+import { AuraText } from 'astro-component-kit/typography';
+---
+
+<AuraText text="Aura" size="lg" />`,
+  },
+  {
+    slug: 'thermal-text',
+    name: 'Thermal Text',
+    description: 'Heat-map text: a cold-to-hot gradient follows the pointer across the letters.',
+    category: 'typography',
+    tags: ["text","gradient","pointer","heat"],
+    featured: true,
+    code: source('typography/ThermalText.astro'),
+    usage: `---
+import { ThermalText } from 'astro-component-kit/typography';
+---
+
+<ThermalText text="Thermal" size="lg" />`,
+  },
 ];

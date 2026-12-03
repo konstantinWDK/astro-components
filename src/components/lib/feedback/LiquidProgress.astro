@@ -1,0 +1,122 @@
+---
+/**
+ * LiquidProgress — Linear progress bar filled with liquid: the leading edge is a rippling,
+ * scalloped front that keeps flowing while the bar fills. Pure CSS (no JS, no dependencies).
+ *
+ * Accessibility: `role="progressbar"` with `aria-valuenow/min/max` and a required accessible
+ * name (`label`); the ripple is decorative; `prefers-reduced-motion` stops the ripple and the
+ * fill transition.
+ *
+ * @param {number} value - Current progress from 0 to 100.
+ * @param {string} label - Accessible name. Default 'Progress'.
+ * @param {boolean} showValue - Show the percentage above the bar. Default false.
+ * @param {'neutral'|'primary'|'accent'} variant - Liquid colour. Default 'primary'.
+ * @param {'sm'|'md'|'lg'} size - Bar height 12px / 18px / 28px. Default 'md'.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  value?: number;
+  label?: string;
+  showValue?: boolean;
+  variant?: 'neutral' | 'primary' | 'accent';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'div'>, keyof OwnProps | 'class' | 'role'> & {
+  class?: string;
+};
+
+const {
+  value = 62,
+  label = 'Progress',
+  showValue = false,
+  variant = 'primary',
+  size = 'md',
+  class: classAttr,
+  ...rest
+} = Astro.props;
+
+const pct = Math.max(0, Math.min(100, Math.round(value)));
+---
+
+<div {...rest} class:list={['liquid-progress', `liquid-progress--${variant}`, `liquid-progress--${size}`, classAttr]} style={`--lp-value:${pct}%`}>
+  {showValue && (
+    <div class="liquid-progress__head">
+      <span class="liquid-progress__label">{label}</span>
+      <span class="liquid-progress__value">{pct}%</span>
+    </div>
+  )}
+  <div class="liquid-progress__track" role="progressbar" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100" aria-label={label}>
+    <div class="liquid-progress__fill" aria-hidden="true"></div>
+  </div>
+</div>
+
+<style>
+  .liquid-progress {
+    --lp-color: var(--c-primary-light);
+    --lp-height: 18px;
+    width: 100%;
+    max-width: 420px;
+  }
+
+  .liquid-progress--neutral { --lp-color: var(--c-text-2); }
+  .liquid-progress--accent { --lp-color: var(--c-accent); }
+
+  .liquid-progress--sm { --lp-height: 12px; }
+  .liquid-progress--md { --lp-height: 18px; }
+  .liquid-progress--lg { --lp-height: 28px; }
+
+  .liquid-progress__head {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: var(--sp-2, 0.5rem);
+    font-size: 0.85rem;
+    color: var(--c-text-2);
+  }
+
+  .liquid-progress__value {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--c-text-1);
+  }
+
+  .liquid-progress__track {
+    position: relative;
+    height: var(--lp-height);
+    overflow: hidden;
+    border-radius: var(--r-full, 9999px);
+    border: 1px solid var(--c-border);
+    background: color-mix(in srgb, var(--lp-color) 8%, var(--c-bg-1));
+  }
+
+  .liquid-progress__fill {
+    position: relative;
+    height: 100%;
+    width: var(--lp-value);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--lp-color) 85%, var(--c-text-1)), var(--lp-color));
+    transition: width 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* Rippling front: a column of bumps that scrolls vertically along the leading edge. */
+  .liquid-progress__fill::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(100% - 1px);
+    width: calc(var(--lp-height) * 0.5);
+    background: radial-gradient(circle at 0 50%, var(--lp-color) 0 62%, transparent 66%) 0 0 / 100% calc(var(--lp-height) * 0.8) repeat-y;
+    animation: liquid-progress-flow 1.6s linear infinite;
+  }
+
+  @keyframes liquid-progress-flow {
+    to { background-position-y: calc(var(--lp-height) * 0.8); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .liquid-progress__fill { transition: none; }
+    .liquid-progress__fill::after { animation: none; }
+  }
+</style>
