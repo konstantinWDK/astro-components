@@ -33,7 +33,7 @@ export function createMcpServer(): McpServer {
         .string()
         .optional()
         .describe(
-          'Filter by category: buttons, cards, forms, feedback, navigation, layout, overlays, data, typography, charts, ecommerce, app, sliders, sections'
+          'Filter by category: buttons, cards, forms, feedback, navigation, menus, layout, overlays, data, typography, charts, ecommerce, app, sliders, sections'
         ),
       tag: z.string().optional().describe('Filter by specific tag, e.g. "glass", "chart", "hero", "table"'),
       limit: z.number().int().min(1).max(50).optional().describe('Max results to return (default: 20)'),
@@ -231,6 +231,7 @@ export function createMcpServer(): McpServer {
                     'OverlayModal, SideDrawerRight and BottomSheetMobile are native <dialog>s: give them an `id`, open with any element carrying data-dialog-open="<id>", close with data-dialog-close, Escape or the backdrop.',
                     'Sliders & carousels (astro-component-kit/sliders) take a `slides`/`items`/`posts` array prop with demo defaults, support Left/Right arrow keys, touch swipe and prefers-reduced-motion; any autoplay has a visible pause button. Range sliders wrap native <input type="range"> and forward `name` so they submit with forms.',
                     'Primitives added in 0.9.2: ButtonGroup, ToggleButton (toggle-button:change), ThemeToggle (sets <html data-theme>, theme-toggle:change), InputGroup, FormField, SwatchGroup, AlertDialog (alert-dialog:confirm / alert-dialog:cancel), HoverCard, DropdownMenu (dropdown-menu:select), AnnouncementBanner, AttachmentList (attachment:remove), Avatar, ListItem, PriceTag, Collapsible, VideoPlayer, TableOfContents (`source` selector auto-collects h2/h3), AspectRatio, Separator, ResizablePanels (slots first/second), Marquee and CodeSnippet (Shiki via astro:components). Active/selected states use a tinted background or a full border, never a one-sided accent bar.',
+                    'Menus added in 0.10.0 (astro-component-kit/menus): MegaMenuColumns, MegaMenuTabs, MegaMenuShowcase and MegaMenuDocs take a `menus` array prop with demo defaults. They are built on MegaMenuShell + MegaMenuItem, so when copying one into a project also copy MegaMenuShell.astro, MegaMenuItem.astro, menu-icons.ts and menu-types.ts (the component\'s installationGuide says so). Keyboard: Enter/Space toggles, Escape closes, Left/Right moves between items; below 861px they become an accordion. New effects need no dependencies: HoldToConfirmButton dispatches a bubbling `confirm` CustomEvent; FlipCard, SpotlightCard and HoloCard render <a> when `href` is set.',
                   ],
                   recommendedCategoryImports: [
                     "import { StoreProductCard, CartDrawer } from 'astro-component-kit/ecommerce';",
@@ -240,6 +241,7 @@ export function createMcpServer(): McpServer {
                     "import { DropdownMenu, AlertDialog, HoverCard } from 'astro-component-kit/overlays';",
                     "import { HeroSlider, PostCarousel, RangeSlider } from 'astro-component-kit/sliders';",
                     "import { FeatureBentoGrid } from 'astro-component-kit/sections';",
+                    "import { MegaMenuColumns, MegaMenuDocs } from 'astro-component-kit/menus';",
                   ],
                 },
               },

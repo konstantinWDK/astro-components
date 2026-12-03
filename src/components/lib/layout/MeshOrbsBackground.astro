@@ -1,0 +1,133 @@
+---
+/**
+ * MeshOrbsBackground — Large, soft colour orbs floating and overlapping on a dark canvas,
+ * blended like a mesh gradient. Pure CSS (no JS, no dependencies).
+ *
+ * Orb positions and timings are generated from a fixed seed, so the markup is identical on
+ * every build. The orbs are decorative (`aria-hidden`); content in the default slot sits
+ * above them. `prefers-reduced-motion` freezes the orbs.
+ *
+ * @param {'neutral'|'primary'|'accent'} variant - Colour set of the orbs. Default 'primary'.
+ * @param {'sm'|'md'|'lg'} size - Minimum height 240px / 360px / 520px. Default 'md'.
+ * @param {number} orbs - Number of orbs (2–8). Default 5.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  variant?: 'neutral' | 'primary' | 'accent';
+  size?: 'sm' | 'md' | 'lg';
+  orbs?: number;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'div'>, keyof OwnProps | 'class'> & {
+  class?: string;
+};
+
+const { variant = 'primary', size = 'md', orbs = 5, class: classAttr, ...rest } = Astro.props;
+
+const rand = (i: number, salt: number) => {
+  const x = Math.sin(i * 57.3 + salt * 211.9) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+const count = Math.max(2, Math.min(8, Math.round(orbs)));
+const list = Array.from({ length: count }, (_, i) => ({
+  left: Math.round(rand(i, 1) * 80),
+  top: Math.round(rand(i, 2) * 70),
+  size: 120 + Math.round(rand(i, 3) * 160),
+  tone: (i % 3) + 1,
+  duration: (14 + rand(i, 4) * 14).toFixed(1),
+  delay: (rand(i, 5) * 10).toFixed(1),
+  dx: Math.round(rand(i, 6) * 120 - 60),
+  dy: Math.round(rand(i, 7) * 100 - 50),
+}));
+---
+
+<div {...rest} class:list={['mesh-bg', `mesh-bg--${variant}`, `mesh-bg--${size}`, classAttr]}>
+  <div class="mesh-bg__layer" aria-hidden="true">
+    {list.map((o) => (
+      <span
+        class={`mesh-bg__orb mesh-bg__orb--${o.tone}`}
+        style={`--l:${o.left}%;--t:${o.top}%;--s:${o.size}px;--du:${o.duration}s;--d:-${o.delay}s;--dx:${o.dx}px;--dy:${o.dy}px`}
+      ></span>
+    ))}
+  </div>
+  <div class="mesh-bg__content">
+    <slot>
+      <p class="mesh-bg__demo">Mesh orbs</p>
+    </slot>
+  </div>
+</div>
+
+<style>
+  .mesh-bg {
+    --mo-1: var(--c-primary);
+    --mo-2: var(--c-accent);
+    --mo-3: var(--c-success);
+    position: relative;
+    display: grid;
+    box-sizing: border-box;
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: var(--r-xl, 20px);
+    border: 1px solid var(--c-border);
+    background: var(--c-bg-1);
+  }
+
+  .mesh-bg--neutral { --mo-1: var(--c-text-3); --mo-2: var(--c-text-2); --mo-3: var(--c-text-1); }
+  .mesh-bg--accent { --mo-1: var(--c-accent); --mo-2: var(--c-success); --mo-3: var(--c-primary-light); }
+
+  .mesh-bg--sm { min-height: 240px; }
+  .mesh-bg--md { min-height: 360px; }
+  .mesh-bg--lg { min-height: 520px; }
+
+  .mesh-bg__layer {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    filter: blur(36px) saturate(1.2);
+  }
+
+  .mesh-bg__orb {
+    position: absolute;
+    left: var(--l);
+    top: var(--t);
+    width: var(--s);
+    height: var(--s);
+    border-radius: 50%;
+    opacity: 0.6;
+    animation: mesh-bg-float var(--du) ease-in-out var(--d) infinite alternate;
+  }
+
+  .mesh-bg__orb--1 { background: var(--mo-1); }
+  .mesh-bg__orb--2 { background: var(--mo-2); }
+  .mesh-bg__orb--3 { background: var(--mo-3); }
+
+  @keyframes mesh-bg-float {
+    from { transform: translate(0, 0) scale(1); }
+    to { transform: translate(var(--dx), var(--dy)) scale(1.18); }
+  }
+
+  .mesh-bg__content {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-content: center;
+    padding: var(--sp-8, 2rem);
+    color: var(--c-text-1);
+    text-shadow: 0 1px 12px color-mix(in srgb, var(--c-bg) 55%, transparent);
+  }
+
+  .mesh-bg__demo {
+    margin: 0;
+    font-size: 1.4rem;
+    font-weight: 700;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mesh-bg__orb { animation: none; }
+  }
+</style>

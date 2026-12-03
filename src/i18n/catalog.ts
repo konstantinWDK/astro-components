@@ -32,6 +32,11 @@ export const categoryTranslations: Record<string, Record<Locale, LocalizedMeta>>
     es: { name: 'Navegación', description: 'Barras de navegación, migas de pan, paginación, docks flotantes y menús móviles responsivos.' },
     ru: { name: 'Навигация', description: 'Навигационные панели, хлебные крошки, пагинация, доки и адаптивные мобильные меню.' },
   },
+  menus: {
+    en: { name: 'Menus', description: 'Mega menus with columns, tabs, visual tiles and docs search — keyboard accessible and responsive.' },
+    es: { name: 'Menús', description: 'Mega menús con columnas, pestañas, tarjetas visuales y búsqueda de documentación, accesibles por teclado y responsivos.' },
+    ru: { name: 'Меню', description: 'Мега-меню с колонками, вкладками, визуальными плитками и поиском по документации — с поддержкой клавиатуры и адаптивные.' },
+  },
   feedback: {
     en: { name: 'Feedback', description: 'Badges, toasts, spinners, skeletons, confetti, and notification banners.' },
     es: { name: 'Notificaciones', description: 'Insignias, notificaciones toast, spinners de carga, esqueletos, confeti y banners informativos.' },

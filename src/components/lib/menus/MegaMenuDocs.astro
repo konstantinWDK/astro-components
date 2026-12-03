@@ -1,0 +1,327 @@
+---
+/**
+ * MegaMenuDocs — Documentation mega menu with a live search field on top, sections of links
+ * (with optional badges) and a quick-links footer. Typing filters the links in the open
+ * panel and announces the result count.
+ *
+ * Built on MegaMenuShell + MegaMenuItem (copy `MegaMenuShell.astro`, `MegaMenuItem.astro`, `menu-icons.ts` and `menu-types.ts`
+ * next to this file). Items without `sections` render as plain links.
+ *
+ * Accessibility: search field wrapped in `role="search"` with a visible label for screen
+ * readers; the result count is announced through a polite live region; disclosure pattern
+ * with Escape and arrow-key support; `inert` closed panels. Without JavaScript the search is
+ * simply not filtering — all links stay available.
+ *
+ * @param {Array} menus - Top-level items: `{ label, href?, sections?: MenuSection[], footer?: {label, href}[] }`.
+ * @param {string} label - Accessible name of the nav. Default 'Documentation'.
+ * @param {string} searchPlaceholder - Placeholder of the filter field. Default 'Filter the docs…'.
+ * @param {boolean} hover - Also open on hover (desktop). Default true.
+ * @param {number} defaultOpen - Index of a panel that starts open (demos). Default -1.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import MegaMenuShell from './MegaMenuShell.astro';
+import MegaMenuItem from './MegaMenuItem.astro';
+import { menuIcon } from './menu-icons';
+import type { MenuSection } from './menu-types';
+
+interface MenuItem {
+  label: string;
+  href?: string;
+  sections?: MenuSection[];
+  footer?: { label: string; href: string }[];
+}
+
+interface OwnProps {
+  menus?: MenuItem[];
+  label?: string;
+  searchPlaceholder?: string;
+  hover?: boolean;
+  defaultOpen?: number;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'nav'>, keyof OwnProps | 'class'> & {
+  class?: string;
+};
+
+const demo: MenuItem[] = [
+  {
+    label: 'Docs',
+    sections: [
+      {
+        title: 'Get started',
+        links: [
+          { label: 'Introduction', href: '#', description: 'What this is and why.' },
+          { label: 'Installation', href: '#', description: 'Add it to your project.' },
+          { label: 'Quick start', href: '#', description: 'Build your first page.' },
+        ],
+      },
+      {
+        title: 'Components',
+        links: [
+          { label: 'Buttons', href: '#', description: 'Actions and toggles.' },
+          { label: 'Cards', href: '#', description: 'Content containers.', badge: 'New' },
+          { label: 'Forms', href: '#', description: 'Inputs and validation.' },
+          { label: 'Overlays', href: '#', description: 'Modals and drawers.' },
+        ],
+      },
+      {
+        title: 'Guides',
+        links: [
+          { label: 'Theming', href: '#', description: 'Design tokens and dark mode.' },
+          { label: 'Accessibility', href: '#', description: 'Keyboard and screen readers.' },
+          { label: 'Deploying', href: '#', description: 'Ship to production.', badge: 'Beta' },
+        ],
+      },
+    ],
+    footer: [
+      { label: 'Browse all components', href: '#' },
+      { label: 'Changelog', href: '#' },
+      { label: 'GitHub', href: '#' },
+    ],
+  },
+  { label: 'Blog', href: '#' },
+  { label: 'Support', href: '#' },
+];
+
+const {
+  menus = demo,
+  label = 'Documentation',
+  searchPlaceholder = 'Filter the docs…',
+  hover = true,
+  defaultOpen = -1,
+  class: classAttr,
+  ...rest
+} = Astro.props;
+const uid = crypto.randomUUID().slice(0, 6);
+---
+
+<MegaMenuShell {...rest} class={classAttr} label={label} hover={hover} defaultOpen={defaultOpen} panelWidth={900} demoHeight={520}>
+  {menus.map((m, i) =>
+    m.sections?.length ? (
+      <MegaMenuItem label={m.label} panel open={i === defaultOpen}>
+        <div class="mmd" data-mm-docs>
+          <div class="mmd__search" role="search">
+            <label class="mmd__search-label" for={`mmd-${uid}-${i}`}>Filter links</label>
+            <span class="mmd__search-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={menuIcon('search')} /></svg>
+            </span>
+            <input class="mmd__input" id={`mmd-${uid}-${i}`} type="search" placeholder={searchPlaceholder} autocomplete="off" data-mm-input />
+            <p class="mmd__status" role="status" aria-live="polite" data-mm-status></p>
+          </div>
+
+          <div class="mmd__sections">
+            {m.sections.map((section) => (
+              <section class="mmd__section" data-mm-section>
+                <h3 class="mmd__title">{section.title}</h3>
+                <ul class="mmd__list">
+                  {section.links.map((link) => (
+                    <li data-mm-item data-text={`${link.label} ${link.description ?? ''}`.toLowerCase()}>
+                      <a class="mmd__link" href={link.href}>
+                        <span class="mmd__label">{link.label}{link.badge && <span class="mmd__badge">{link.badge}</span>}</span>
+                        {link.description && <span class="mmd__desc">{link.description}</span>}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+
+          {m.footer?.length ? (
+            <div class="mmd__footer">
+              {m.footer.map((f) => (
+                <a class="mmd__footer-link" href={f.href}>
+                  {f.label}
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={menuIcon('arrow')} /></svg>
+                </a>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </MegaMenuItem>
+    ) : (
+      <MegaMenuItem label={m.label} href={m.href} />
+    ),
+  )}
+</MegaMenuShell>
+
+<style>
+  .mmd__search {
+    position: relative;
+    padding: var(--sp-4, 1rem) var(--sp-6, 1.5rem);
+    border-bottom: 1px solid var(--c-border);
+    background: var(--c-bg-2);
+  }
+
+  .mmd__search-label,
+  .mmd__status:empty {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .mmd__search-icon {
+    position: absolute;
+    top: 50%;
+    left: calc(var(--sp-6, 1.5rem) + 14px);
+    transform: translateY(-50%);
+    color: var(--c-text-2);
+    pointer-events: none;
+  }
+
+  .mmd__input {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 14px 0 44px;
+    box-sizing: border-box;
+    border: 1px solid var(--c-border);
+    border-radius: var(--r-lg, 12px);
+    background: var(--c-bg-1);
+    color: var(--c-text-1);
+    font-family: var(--font-sans, inherit);
+    font-size: 1rem;
+  }
+
+  .mmd__input::placeholder { color: var(--c-text-2); }
+
+  .mmd__input:focus-visible {
+    outline: 2px solid var(--c-primary-light);
+    outline-offset: 1px;
+  }
+
+  .mmd__status {
+    margin: 6px 4px 0;
+    font-size: 0.8rem;
+    color: var(--c-text-2);
+  }
+
+  .mmd__sections {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--sp-6, 1.5rem);
+    padding: var(--sp-6, 1.5rem);
+    min-height: 220px;
+    align-content: start;
+  }
+
+  .mmd__section[hidden],
+  .mmd__list > li[hidden] { display: none; }
+
+  .mmd__title {
+    margin: 0 0 var(--sp-2, 0.5rem);
+    padding: 0 10px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--c-text-2);
+  }
+
+  .mmd__list {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .mmd__link {
+    display: grid;
+    gap: 2px;
+    min-height: 44px;
+    padding: 8px 10px;
+    box-sizing: border-box;
+    border-radius: var(--r-lg, 12px);
+    color: var(--c-text-1);
+    text-decoration: none;
+    transition: background 0.2s ease;
+  }
+
+  .mmd__link:hover { background: color-mix(in srgb, var(--c-text-1) 7%, transparent); }
+
+  .mmd__link:focus-visible {
+    outline: 2px solid var(--c-primary-light);
+    outline-offset: -2px;
+  }
+
+  .mmd__label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  .mmd__badge {
+    padding: 1px 8px;
+    border-radius: var(--r-full, 9999px);
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--c-on-primary);
+    background: var(--c-primary-light);
+  }
+
+  .mmd__desc { font-size: 0.85rem; line-height: 1.4; color: var(--c-text-2); }
+
+  .mmd__footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2, 0.5rem) var(--sp-5, 1.25rem);
+    padding: var(--sp-3, 0.75rem) var(--sp-6, 1.5rem);
+    border-top: 1px solid var(--c-border);
+    background: var(--c-bg-2);
+  }
+
+  .mmd__footer-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    color: var(--c-primary-light);
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .mmd__footer-link:hover { text-decoration: underline; }
+
+  .mmd__footer-link:focus-visible {
+    outline: 2px solid var(--c-primary-light);
+    outline-offset: 2px;
+    border-radius: var(--r-sm, 6px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mmd__link { transition: none; }
+  }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-mm-docs]').forEach((box) => {
+    if (box.dataset.docsReady) return;
+    box.dataset.docsReady = 'true';
+
+    const input = box.querySelector<HTMLInputElement>('[data-mm-input]');
+    const status = box.querySelector<HTMLElement>('[data-mm-status]');
+    const items = Array.from(box.querySelectorAll<HTMLElement>('[data-mm-item]'));
+    const sections = Array.from(box.querySelectorAll<HTMLElement>('[data-mm-section]'));
+
+    input?.addEventListener('input', () => {
+      const query = input.value.trim().toLowerCase();
+      let shown = 0;
+      items.forEach((item) => {
+        const match = !query || (item.dataset.text ?? '').includes(query);
+        item.hidden = !match;
+        if (match) shown++;
+      });
+      sections.forEach((section) => {
+        section.hidden = !section.querySelector('[data-mm-item]:not([hidden])');
+      });
+      if (status) status.textContent = query ? (shown ? `${shown} result${shown === 1 ? '' : 's'}` : 'No results') : '';
+    });
+  });
+</script>

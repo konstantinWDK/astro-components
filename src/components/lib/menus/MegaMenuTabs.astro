@@ -1,0 +1,333 @@
+---
+/**
+ * MegaMenuTabs — Mega menu with a vertical category list on the left; hovering or focusing a
+ * category swaps the links shown on the right (Stripe-style). Great for large catalogues.
+ *
+ * Built on MegaMenuShell + MegaMenuItem (copy `MegaMenuShell.astro`, `MegaMenuItem.astro`, `menu-icons.ts` and `menu-types.ts`
+ * next to this file). Items without `tabs` render as plain links.
+ *
+ * Accessibility: the category list is an ARIA vertical tablist (Up/Down/Home/End move and
+ * activate); the right side is a labelled `tabpanel`; on hover devices, pointing at a category
+ * activates it. Below 861px the categories become a horizontal scrollable row above the links.
+ *
+ * @param {Array} menus - Top-level items: `{ label, href?, tabs?: MenuTab[] }`.
+ * @param {string} label - Accessible name of the nav. Default 'Main'.
+ * @param {boolean} hover - Also open on hover (desktop). Default true.
+ * @param {number} defaultOpen - Index of a panel that starts open (demos). Default -1.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import MegaMenuShell from './MegaMenuShell.astro';
+import MegaMenuItem from './MegaMenuItem.astro';
+import { menuIcon } from './menu-icons';
+import type { MenuTab } from './menu-types';
+
+interface MenuItem {
+  label: string;
+  href?: string;
+  tabs?: MenuTab[];
+}
+
+interface OwnProps {
+  menus?: MenuItem[];
+  label?: string;
+  hover?: boolean;
+  defaultOpen?: number;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'nav'>, keyof OwnProps | 'class'> & {
+  class?: string;
+};
+
+const demo: MenuItem[] = [
+  {
+    label: 'Platform',
+    tabs: [
+      {
+        label: 'Analytics',
+        icon: 'chart',
+        description: 'Understand what your users do.',
+        links: [
+          { label: 'Dashboards', href: '#', description: 'Drag-and-drop reports.' },
+          { label: 'Funnels', href: '#', description: 'Find where people drop off.' },
+          { label: 'Retention', href: '#', description: 'Cohorts over time.' },
+          { label: 'Experiments', href: '#', description: 'A/B tests with stats.', badge: 'New' },
+        ],
+      },
+      {
+        label: 'Automation',
+        icon: 'zap',
+        description: 'Do more with less manual work.',
+        links: [
+          { label: 'Workflows', href: '#', description: 'Triggers, filters, actions.' },
+          { label: 'Scheduled jobs', href: '#', description: 'Cron without servers.' },
+          { label: 'Webhooks', href: '#', description: 'Connect any tool.' },
+        ],
+      },
+      {
+        label: 'Security',
+        icon: 'shield',
+        description: 'Enterprise-grade controls.',
+        links: [
+          { label: 'Single sign-on', href: '#', description: 'SAML and OIDC.' },
+          { label: 'Audit log', href: '#', description: 'Every action, searchable.' },
+          { label: 'Roles & permissions', href: '#', description: 'Least privilege by default.' },
+        ],
+      },
+    ],
+  },
+  {
+    label: 'Resources',
+    tabs: [
+      {
+        label: 'Learn',
+        icon: 'book',
+        description: 'Guides and courses.',
+        links: [
+          { label: 'Documentation', href: '#', description: 'Everything in depth.' },
+          { label: 'Tutorials', href: '#', description: 'Step-by-step builds.' },
+        ],
+      },
+      {
+        label: 'Community',
+        icon: 'users',
+        description: 'Meet other builders.',
+        links: [
+          { label: 'Forum', href: '#', description: 'Ask and answer.' },
+          { label: 'Events', href: '#', description: 'Meetups and webinars.' },
+        ],
+      },
+    ],
+  },
+  { label: 'Pricing', href: '#' },
+];
+
+const { menus = demo, label = 'Main', hover = true, defaultOpen = -1, class: classAttr, ...rest } = Astro.props;
+const uid = crypto.randomUUID().slice(0, 6);
+---
+
+<MegaMenuShell {...rest} class={classAttr} label={label} hover={hover} defaultOpen={defaultOpen} panelWidth={860}>
+  {menus.map((m, i) =>
+    m.tabs?.length ? (
+      <MegaMenuItem label={m.label} panel open={i === defaultOpen}>
+        <div class="mmt" data-mm-tabs>
+          <div class="mmt__tabs" role="tablist" aria-orientation="vertical" aria-label={`${m.label} categories`}>
+            {m.tabs.map((tab, t) => (
+              <button
+                type="button"
+                role="tab"
+                class="mmt__tab"
+                id={`mmt-${uid}-${i}-tab-${t}`}
+                aria-selected={t === 0 ? 'true' : 'false'}
+                aria-controls={`mmt-${uid}-${i}-pane-${t}`}
+                tabindex={t === 0 ? 0 : -1}
+              >
+                {menuIcon(tab.icon) && (
+                  <span class="mmt__icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={menuIcon(tab.icon)} /></svg>
+                  </span>
+                )}
+                <span class="mmt__tab-text">
+                  <span class="mmt__tab-label">{tab.label}</span>
+                  {tab.description && <span class="mmt__tab-desc">{tab.description}</span>}
+                </span>
+              </button>
+            ))}
+          </div>
+          <div class="mmt__panes">
+            {m.tabs.map((tab, t) => (
+              <div
+                class="mmt__pane"
+                role="tabpanel"
+                id={`mmt-${uid}-${i}-pane-${t}`}
+                aria-labelledby={`mmt-${uid}-${i}-tab-${t}`}
+                hidden={t !== 0}
+              >
+                <ul class="mmt__links">
+                  {tab.links.map((link) => (
+                    <li>
+                      <a class="mmt__link" href={link.href}>
+                        <span class="mmt__link-label">{link.label}{link.badge && <span class="mmt__badge">{link.badge}</span>}</span>
+                        {link.description && <span class="mmt__link-desc">{link.description}</span>}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+      </MegaMenuItem>
+    ) : (
+      <MegaMenuItem label={m.label} href={m.href} />
+    ),
+  )}
+</MegaMenuShell>
+
+<style>
+  .mmt {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    min-height: 280px;
+  }
+
+  .mmt__tabs {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: var(--sp-3, 0.75rem);
+    border-inline-end: 1px solid var(--c-border);
+    background: var(--c-bg-2);
+  }
+
+  .mmt__tab {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 10px 12px;
+    box-sizing: border-box;
+    border: 1px solid transparent;
+    border-radius: var(--r-lg, 12px);
+    background: transparent;
+    color: var(--c-text-1);
+    font-family: var(--font-sans, inherit);
+    text-align: start;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease;
+  }
+
+  .mmt__tab:hover { background: color-mix(in srgb, var(--c-text-1) 6%, transparent); }
+
+  .mmt__tab[aria-selected='true'] {
+    background: color-mix(in srgb, var(--c-primary-light) 12%, transparent);
+    border-color: color-mix(in srgb, var(--c-primary-light) 35%, transparent);
+  }
+
+  .mmt__tab:focus-visible {
+    outline: 2px solid var(--c-primary-light);
+    outline-offset: -2px;
+  }
+
+  .mmt__icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--r-md, 10px);
+    color: var(--c-primary-light);
+    background: color-mix(in srgb, var(--c-primary-light) 12%, transparent);
+  }
+
+  .mmt__tab-text { display: grid; gap: 2px; min-width: 0; }
+  .mmt__tab-label { font-size: 0.95rem; font-weight: 700; }
+  .mmt__tab-desc { font-size: 0.8rem; line-height: 1.35; color: var(--c-text-2); }
+
+  .mmt__panes { padding: var(--sp-6, 1.5rem); }
+
+  .mmt__links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px var(--sp-4, 1rem);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .mmt__link {
+    display: grid;
+    gap: 2px;
+    min-height: 44px;
+    padding: 10px 12px;
+    box-sizing: border-box;
+    border-radius: var(--r-lg, 12px);
+    color: var(--c-text-1);
+    text-decoration: none;
+    transition: background 0.2s ease;
+  }
+
+  .mmt__link:hover { background: color-mix(in srgb, var(--c-text-1) 7%, transparent); }
+
+  .mmt__link:focus-visible {
+    outline: 2px solid var(--c-primary-light);
+    outline-offset: -2px;
+  }
+
+  .mmt__link-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  .mmt__badge {
+    padding: 1px 8px;
+    border-radius: var(--r-full, 9999px);
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--c-on-primary);
+    background: var(--c-primary-light);
+  }
+
+  .mmt__link-desc { font-size: 0.85rem; line-height: 1.4; color: var(--c-text-2); }
+
+  @media (max-width: 860px) {
+    .mmt { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+    .mmt__tabs {
+      flex-direction: row;
+      overflow-x: auto;
+      border-inline-end: 0;
+      border-bottom: 1px solid var(--c-border);
+    }
+    .mmt__tab { flex: none; }
+    .mmt__tab-desc { display: none; }
+    .mmt__links { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mmt__tab,
+    .mmt__link { transition: none; }
+  }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-mm-tabs]').forEach((box) => {
+    if (box.dataset.tabsReady) return;
+    box.dataset.tabsReady = 'true';
+
+    const tabs = Array.from(box.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const panes = Array.from(box.querySelectorAll<HTMLElement>('[role="tabpanel"]'));
+
+    const activate = (index: number, focus = false) => {
+      tabs.forEach((tab, i) => {
+        const on = i === index;
+        tab.setAttribute('aria-selected', String(on));
+        tab.tabIndex = on ? 0 : -1;
+        panes[i].hidden = !on;
+      });
+      if (focus) tabs[index].focus();
+    };
+
+    tabs.forEach((tab, i) => {
+      tab.addEventListener('click', () => activate(i));
+      tab.addEventListener('focus', () => activate(i));
+      tab.addEventListener('pointerenter', (e) => {
+        if ((e as PointerEvent).pointerType === 'mouse') activate(i);
+      });
+      tab.addEventListener('keydown', (e) => {
+        const last = tabs.length - 1;
+        let next = -1;
+        if (e.key === 'ArrowDown') next = i === last ? 0 : i + 1;
+        if (e.key === 'ArrowUp') next = i === 0 ? last : i - 1;
+        if (e.key === 'Home') next = 0;
+        if (e.key === 'End') next = last;
+        if (next === -1) return;
+        e.preventDefault();
+        e.stopPropagation();
+        activate(next, true);
+      });
+    });
+  });
+</script>

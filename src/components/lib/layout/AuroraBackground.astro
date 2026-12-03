@@ -1,0 +1,110 @@
+---
+/**
+ * AuroraBackground — Section wrapper with slow, drifting aurora bands of blurred colour
+ * behind its content. Pure CSS (no JS, no dependencies).
+ *
+ * The animated layer is decorative (`aria-hidden`, no pointer events); content in the default
+ * slot sits above it. `prefers-reduced-motion` freezes the bands.
+ *
+ * @param {'neutral'|'primary'|'accent'} variant - Colour set of the aurora. Default 'primary'.
+ * @param {'sm'|'md'|'lg'} size - Minimum height 240px / 360px / 520px. Default 'md'.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  variant?: 'neutral' | 'primary' | 'accent';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'div'>, keyof OwnProps | 'class'> & {
+  class?: string;
+};
+
+const { variant = 'primary', size = 'md', class: classAttr, ...rest } = Astro.props;
+---
+
+<div {...rest} class:list={['aurora-bg', `aurora-bg--${variant}`, `aurora-bg--${size}`, classAttr]}>
+  <div class="aurora-bg__layer" aria-hidden="true">
+    <span class="aurora-bg__band aurora-bg__band--1"></span>
+    <span class="aurora-bg__band aurora-bg__band--2"></span>
+    <span class="aurora-bg__band aurora-bg__band--3"></span>
+  </div>
+  <div class="aurora-bg__content">
+    <slot>
+      <p class="aurora-bg__demo">Aurora background</p>
+    </slot>
+  </div>
+</div>
+
+<style>
+  .aurora-bg {
+    --au-1: var(--c-primary-light);
+    --au-2: var(--c-accent);
+    --au-3: var(--c-success);
+    position: relative;
+    display: grid;
+    box-sizing: border-box;
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: var(--r-xl, 20px);
+    border: 1px solid var(--c-border);
+    background: var(--c-bg-1);
+  }
+
+  .aurora-bg--neutral { --au-1: var(--c-text-2); --au-2: var(--c-text-1); --au-3: var(--c-text-3); }
+  .aurora-bg--accent { --au-1: var(--c-accent); --au-2: var(--c-success); --au-3: var(--c-primary-light); }
+
+  .aurora-bg--sm { min-height: 240px; }
+  .aurora-bg--md { min-height: 360px; }
+  .aurora-bg--lg { min-height: 520px; }
+
+  .aurora-bg__layer {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .aurora-bg__band {
+    position: absolute;
+    left: -20%;
+    width: 140%;
+    height: 42%;
+    border-radius: 50%;
+    filter: blur(58px);
+    opacity: 0.45;
+    transform: skewY(-9deg);
+    animation: aurora-bg-drift 16s ease-in-out infinite alternate;
+  }
+
+  .aurora-bg__band--1 { top: 4%; background: linear-gradient(90deg, transparent, var(--au-1), var(--au-2), transparent); }
+  .aurora-bg__band--2 { top: 32%; background: linear-gradient(90deg, transparent, var(--au-2), var(--au-3), transparent); animation-duration: 21s; animation-delay: -6s; }
+  .aurora-bg__band--3 { top: 58%; background: linear-gradient(90deg, transparent, var(--au-3), var(--au-1), transparent); animation-duration: 25s; animation-delay: -12s; }
+
+  @keyframes aurora-bg-drift {
+    from { transform: translateX(-9%) skewY(-9deg) scaleY(0.85); opacity: 0.3; }
+    to { transform: translateX(9%) skewY(-4deg) scaleY(1.15); opacity: 0.55; }
+  }
+
+  .aurora-bg__content {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-content: center;
+    padding: var(--sp-8, 2rem);
+    color: var(--c-text-1);
+  }
+
+  .aurora-bg__demo {
+    margin: 0;
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--c-text-1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .aurora-bg__band { animation: none; }
+  }
+</style>

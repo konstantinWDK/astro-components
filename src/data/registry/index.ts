@@ -14,6 +14,7 @@ import { chartsSvg } from './charts-svg';
 import { ecommerce } from './ecommerce';
 import { app } from './app';
 import { sliders } from './sliders';
+import { menus } from './menus';
 
 import { type ComponentDoc, type Category, type SectionCategory } from './types';
 export type { ComponentDoc, Category, SectionCategory };
@@ -25,6 +26,7 @@ export const categories: Category[] = [
   { id: 'cards', name: 'Cards', icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 15h18"/></svg>`, description: 'Versatile card containers for content display.' },
   { id: 'feedback', name: 'Feedback', icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>`, description: 'Badges, alerts, and notification components.' },
   { id: 'navigation', name: 'Navigation', icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18M3 6h18M3 18h18"/></svg>`, description: 'Navbars, tabs, breadcrumbs and navigation patterns.' },
+  { id: 'menus', name: 'Menus', icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="2"/><path d="M3 14h5M3 18h5M12 13h9v7h-9z"/></svg>`, description: 'Mega menus with columns, tabs, visual tiles and docs search — keyboard accessible and responsive.' },
   { id: 'layout', name: 'Layout', icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>`, description: 'Grids, containers, and structural sections.' },
   { id: 'overlays', name: 'Overlays', icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M10 4v16"/></svg>`, description: 'Modals, drawers, and popovers.' },
   { id: 'data', name: 'Data Display', icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`, description: 'Stats, tables, and visualization elements.' },
@@ -42,6 +44,7 @@ export const components: ComponentDoc[] = [
   ...cards,
   ...feedback,
   ...navigation,
+  ...menus,
   ...layout,
   ...overlays,
   ...data,

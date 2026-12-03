@@ -1,0 +1,132 @@
+---
+/**
+ * BeamsBackground — Thin vertical beams of light that fade in, drift and fade out at
+ * staggered times, like searchlights through haze. Pure CSS (no JS, no dependencies).
+ *
+ * Beam positions are generated from a fixed seed, so the markup is identical on every build.
+ * The beams are decorative (`aria-hidden`); content in the default slot sits above them.
+ * `prefers-reduced-motion` shows faint static beams.
+ *
+ * @param {'neutral'|'primary'|'accent'} variant - Beam colour. Default 'primary'.
+ * @param {'sm'|'md'|'lg'} size - Minimum height 240px / 360px / 520px. Default 'md'.
+ * @param {number} beams - Number of beams (3–14). Default 8.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  variant?: 'neutral' | 'primary' | 'accent';
+  size?: 'sm' | 'md' | 'lg';
+  beams?: number;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'div'>, keyof OwnProps | 'class'> & {
+  class?: string;
+};
+
+const { variant = 'primary', size = 'md', beams = 8, class: classAttr, ...rest } = Astro.props;
+
+const rand = (i: number, salt: number) => {
+  const x = Math.sin(i * 91.7 + salt * 173.3) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+const count = Math.max(3, Math.min(14, Math.round(beams)));
+const list = Array.from({ length: count }, (_, i) => ({
+  left: Math.round(((i + 0.5) / count) * 100 + (rand(i, 1) - 0.5) * 6),
+  width: 1 + Math.round(rand(i, 2) * 3),
+  tilt: (rand(i, 3) * 14 - 7).toFixed(1),
+  delay: (rand(i, 4) * 8).toFixed(2),
+  duration: (6 + rand(i, 5) * 6).toFixed(2),
+  drift: Math.round(rand(i, 6) * 60 - 30),
+}));
+---
+
+<div {...rest} class:list={['beams-bg', `beams-bg--${variant}`, `beams-bg--${size}`, classAttr]}>
+  <div class="beams-bg__layer" aria-hidden="true">
+    {list.map((b) => (
+      <span
+        class="beams-bg__beam"
+        style={`--l:${b.left}%;--w:${b.width}px;--t:${b.tilt}deg;--d:-${b.delay}s;--du:${b.duration}s;--dr:${b.drift}px`}
+      ></span>
+    ))}
+  </div>
+  <div class="beams-bg__content">
+    <slot>
+      <p class="beams-bg__demo">Beams background</p>
+    </slot>
+  </div>
+</div>
+
+<style>
+  .beams-bg {
+    --beam-color: var(--c-primary-light);
+    position: relative;
+    display: grid;
+    box-sizing: border-box;
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: var(--r-xl, 20px);
+    border: 1px solid var(--c-border);
+    background:
+      radial-gradient(70% 60% at 50% 0%, color-mix(in srgb, var(--beam-color) 12%, transparent), transparent 70%),
+      var(--c-bg-1);
+  }
+
+  .beams-bg--neutral { --beam-color: var(--c-text-1); }
+  .beams-bg--accent { --beam-color: var(--c-accent); }
+
+  .beams-bg--sm { min-height: 240px; }
+  .beams-bg--md { min-height: 360px; }
+  .beams-bg--lg { min-height: 520px; }
+
+  .beams-bg__layer {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .beams-bg__beam {
+    position: absolute;
+    top: -10%;
+    left: var(--l);
+    width: var(--w);
+    height: 120%;
+    transform-origin: top center;
+    transform: rotate(var(--t));
+    background: linear-gradient(180deg, var(--beam-color), color-mix(in srgb, var(--beam-color) 40%, transparent) 45%, transparent);
+    filter: blur(1px) drop-shadow(0 0 8px var(--beam-color));
+    opacity: 0;
+    animation: beams-bg-sweep var(--du) ease-in-out var(--d) infinite;
+  }
+
+  @keyframes beams-bg-sweep {
+    0% { opacity: 0; transform: translateX(0) rotate(var(--t)); }
+    35%, 55% { opacity: 0.7; }
+    100% { opacity: 0; transform: translateX(var(--dr)) rotate(var(--t)); }
+  }
+
+  .beams-bg__content {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-content: center;
+    padding: var(--sp-8, 2rem);
+    color: var(--c-text-1);
+  }
+
+  .beams-bg__demo {
+    margin: 0;
+    font-size: 1.4rem;
+    font-weight: 700;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .beams-bg__beam {
+      animation: none;
+      opacity: 0.25;
+    }
+  }
+</style>

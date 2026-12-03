@@ -1,0 +1,112 @@
+---
+/**
+ * GrainGradientBackground — Soft multi-colour gradient with a film-grain texture on top,
+ * for a tactile, print-like look. The grain is an inline SVG noise filter (no image files,
+ * no JS, no dependencies) and the colour blobs drift slowly.
+ *
+ * The decorative layers are `aria-hidden`; content in the default slot sits above them.
+ * `prefers-reduced-motion` stops the drift.
+ *
+ * @param {'neutral'|'primary'|'accent'} variant - Colour set of the gradient. Default 'primary'.
+ * @param {'sm'|'md'|'lg'} size - Minimum height 240px / 360px / 520px. Default 'md'.
+ * @param {number} grain - Grain strength from 0 to 1. Default 0.35.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  variant?: 'neutral' | 'primary' | 'accent';
+  size?: 'sm' | 'md' | 'lg';
+  grain?: number;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'div'>, keyof OwnProps | 'class'> & {
+  class?: string;
+};
+
+const { variant = 'primary', size = 'md', grain = 0.35, class: classAttr, ...rest } = Astro.props;
+const strength = Math.max(0, Math.min(1, grain));
+---
+
+<div {...rest} class:list={['grain-bg', `grain-bg--${variant}`, `grain-bg--${size}`, classAttr]} style={`--grain-o:${strength}`}>
+  <div class="grain-bg__blobs" aria-hidden="true"></div>
+  <div class="grain-bg__grain" aria-hidden="true"></div>
+  <div class="grain-bg__content">
+    <slot>
+      <p class="grain-bg__demo">Grain gradient</p>
+    </slot>
+  </div>
+</div>
+
+<style>
+  .grain-bg {
+    --gr-1: var(--c-primary);
+    --gr-2: var(--c-accent);
+    --gr-3: var(--c-primary-light);
+    position: relative;
+    display: grid;
+    box-sizing: border-box;
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: var(--r-xl, 20px);
+    border: 1px solid var(--c-border);
+    background: var(--c-bg-1);
+  }
+
+  .grain-bg--neutral { --gr-1: var(--c-text-3); --gr-2: var(--c-text-2); --gr-3: var(--c-text-1); }
+  .grain-bg--accent { --gr-1: var(--c-accent); --gr-2: var(--c-success); --gr-3: var(--c-primary-light); }
+
+  .grain-bg--sm { min-height: 240px; }
+  .grain-bg--md { min-height: 360px; }
+  .grain-bg--lg { min-height: 520px; }
+
+  .grain-bg__blobs {
+    position: absolute;
+    inset: -20%;
+    z-index: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(40% 45% at 22% 28%, color-mix(in srgb, var(--gr-1) 80%, transparent), transparent 70%),
+      radial-gradient(38% 42% at 78% 24%, color-mix(in srgb, var(--gr-2) 65%, transparent), transparent 70%),
+      radial-gradient(45% 50% at 60% 82%, color-mix(in srgb, var(--gr-3) 70%, transparent), transparent 70%);
+    filter: blur(20px);
+    animation: grain-bg-drift 22s ease-in-out infinite alternate;
+  }
+
+  /* Film grain: fractal noise as an inline SVG data URI (greyscale, so no colours to tokenise). */
+  .grain-bg__grain {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    opacity: var(--grain-o);
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 1.4 -0.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 220px 220px;
+  }
+
+  @keyframes grain-bg-drift {
+    from { transform: translate(-4%, -3%) rotate(0deg) scale(1); }
+    to { transform: translate(4%, 3%) rotate(8deg) scale(1.08); }
+  }
+
+  .grain-bg__content {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    place-content: center;
+    padding: var(--sp-8, 2rem);
+    color: var(--c-text-1);
+    text-shadow: 0 1px 12px color-mix(in srgb, var(--c-bg) 55%, transparent);
+  }
+
+  .grain-bg__demo {
+    margin: 0;
+    font-size: 1.4rem;
+    font-weight: 700;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .grain-bg__blobs { animation: none; }
+  }
+</style>

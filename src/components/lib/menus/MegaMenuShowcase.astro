@@ -1,0 +1,282 @@
+---
+/**
+ * MegaMenuShowcase — Shop-style mega menu: link columns on the left and a row of large
+ * visual tiles on the right (collections, drops, sale). Tiles are pure CSS gradients, so no
+ * images are required — swap them for your own artwork if you like.
+ *
+ * Built on MegaMenuShell + MegaMenuItem (copy `MegaMenuShell.astro`, `MegaMenuItem.astro`, `menu-icons.ts` and `menu-types.ts`
+ * next to this file). Items without `columns`/`tiles` render as plain links.
+ *
+ * Accessibility: disclosure pattern with Escape and arrow-key support; every tile is a link
+ * with a visible text label; text on tiles sits over a darkened gradient for contrast;
+ * `inert` closed panels. Below 861px it becomes an accordion with stacked tiles.
+ *
+ * @param {Array} menus - Top-level items: `{ label, href?, columns?: MenuColumn[], tiles?: MenuTile[] }`.
+ * @param {string} label - Accessible name of the nav. Default 'Shop'.
+ * @param {boolean} hover - Also open on hover (desktop). Default true.
+ * @param {number} defaultOpen - Index of a panel that starts open (demos). Default -1.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import MegaMenuShell from './MegaMenuShell.astro';
+import MegaMenuItem from './MegaMenuItem.astro';
+import type { MenuColumn, MenuTile } from './menu-types';
+
+interface MenuItem {
+  label: string;
+  href?: string;
+  columns?: MenuColumn[];
+  tiles?: MenuTile[];
+}
+
+interface OwnProps {
+  menus?: MenuItem[];
+  label?: string;
+  hover?: boolean;
+  defaultOpen?: number;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'nav'>, keyof OwnProps | 'class'> & {
+  class?: string;
+};
+
+const demo: MenuItem[] = [
+  {
+    label: 'Shop',
+    columns: [
+      {
+        title: 'Categories',
+        links: [
+          { label: 'New arrivals', href: '#', badge: 'New' },
+          { label: 'Outerwear', href: '#' },
+          { label: 'Knitwear', href: '#' },
+          { label: 'Accessories', href: '#' },
+        ],
+      },
+      {
+        title: 'Collections',
+        links: [
+          { label: 'Autumn edit', href: '#' },
+          { label: 'Essentials', href: '#' },
+          { label: 'Gift guide', href: '#' },
+        ],
+      },
+    ],
+    tiles: [
+      { label: 'The Autumn Edit', caption: 'Layers for cooler days', href: '#', tone: 'primary' },
+      { label: 'Essentials', caption: 'Wear them on repeat', href: '#', tone: 'accent' },
+      { label: 'Up to 40% off', caption: 'Last chance styles', href: '#', tone: 'success' },
+    ],
+  },
+  {
+    label: 'Brands',
+    columns: [
+      {
+        title: 'Featured',
+        links: [
+          { label: 'Northfield', href: '#' },
+          { label: 'Atelier Nord', href: '#' },
+          { label: 'Kiln & Co.', href: '#' },
+        ],
+      },
+    ],
+    tiles: [{ label: 'Brand of the month', caption: 'Atelier Nord', href: '#', tone: 'accent' }],
+  },
+  { label: 'Sale', href: '#' },
+  { label: 'Journal', href: '#' },
+];
+
+const { menus = demo, label = 'Shop', hover = true, defaultOpen = -1, class: classAttr, ...rest } = Astro.props;
+---
+
+<MegaMenuShell {...rest} class={classAttr} label={label} hover={hover} defaultOpen={defaultOpen} panelWidth={980}>
+  {menus.map((m, i) =>
+    m.columns?.length || m.tiles?.length ? (
+      <MegaMenuItem label={m.label} panel open={i === defaultOpen}>
+        <div class="mms">
+          <div class="mms__cols">
+            {m.columns?.map((col) => (
+              <div class="mms__col">
+                <p class="mms__title">{col.title}</p>
+                <ul class="mms__list">
+                  {col.links.map((link) => (
+                    <li>
+                      <a class="mms__link" href={link.href}>
+                        {link.label}
+                        {link.badge && <span class="mms__badge">{link.badge}</span>}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+          {m.tiles?.length ? (
+            <div class="mms__tiles">
+              {m.tiles.map((tile) => (
+                <a class={`mms__tile mms__tile--${tile.tone ?? 'primary'}`} href={tile.href}>
+                  <span class="mms__tile-label">{tile.label}</span>
+                  {tile.caption && <span class="mms__tile-caption">{tile.caption}</span>}
+                </a>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </MegaMenuItem>
+    ) : (
+      <MegaMenuItem label={m.label} href={m.href} />
+    ),
+  )}
+</MegaMenuShell>
+
+<style>
+  .mms {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.5fr);
+    gap: var(--sp-6, 1.5rem);
+    padding: var(--sp-6, 1.5rem);
+  }
+
+  .mms__cols {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: var(--sp-5, 1.25rem);
+    align-content: start;
+  }
+
+  .mms__title {
+    margin: 0 0 var(--sp-2, 0.5rem);
+    padding: 0 10px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--c-text-2);
+  }
+
+  .mms__list {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .mms__link {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 10px;
+    box-sizing: border-box;
+    border-radius: var(--r-lg, 12px);
+    color: var(--c-text-1);
+    font-size: 0.95rem;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background 0.2s ease;
+  }
+
+  .mms__link:hover { background: color-mix(in srgb, var(--c-text-1) 7%, transparent); }
+
+  .mms__link:focus-visible {
+    outline: 2px solid var(--c-primary-light);
+    outline-offset: -2px;
+  }
+
+  .mms__badge {
+    padding: 1px 8px;
+    border-radius: var(--r-full, 9999px);
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--c-on-primary);
+    background: var(--c-primary-light);
+  }
+
+  .mms__tiles {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: var(--sp-3, 0.75rem);
+  }
+
+  .mms__tile {
+    --tile-color: var(--c-primary-light);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 2px;
+    min-height: 220px;
+    padding: var(--sp-4, 1rem);
+    box-sizing: border-box;
+    overflow: hidden;
+    isolation: isolate;
+    border: 1px solid var(--c-border);
+    border-radius: var(--r-xl, 20px);
+    color: var(--c-text-1);
+    text-decoration: none;
+    background:
+      radial-gradient(90% 70% at 20% 10%, color-mix(in srgb, var(--tile-color) 55%, transparent), transparent 70%),
+      linear-gradient(160deg, color-mix(in srgb, var(--tile-color) 22%, var(--c-bg-2)), var(--c-bg-1));
+    transition: transform 0.3s ease, border-color 0.3s ease;
+  }
+
+  .mms__tile--accent { --tile-color: var(--c-accent); }
+  .mms__tile--success { --tile-color: var(--c-success); }
+
+  /* Decorative ring, drawn with CSS only. */
+  .mms__tile::before {
+    content: '';
+    position: absolute;
+    top: -30%;
+    right: -25%;
+    width: 80%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 2px solid color-mix(in srgb, var(--tile-color) 45%, transparent);
+    z-index: -1;
+  }
+
+  /* Dark scrim keeps the text readable on any tile colour. */
+  .mms__tile::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(180deg, transparent 35%, color-mix(in srgb, var(--c-bg) 70%, transparent));
+  }
+
+  .mms__tile:hover {
+    transform: translateY(-3px);
+    border-color: color-mix(in srgb, var(--tile-color) 55%, var(--c-border));
+  }
+
+  .mms__tile:focus-visible {
+    outline: 2px solid var(--c-primary-light);
+    outline-offset: 2px;
+  }
+
+  .mms__tile-label {
+    font-size: 1.05rem;
+    font-weight: 800;
+  }
+
+  .mms__tile-caption {
+    font-size: 0.85rem;
+    color: var(--c-text-1);
+    opacity: 0.85;
+  }
+
+  @media (max-width: 860px) {
+    .mms { grid-template-columns: minmax(0, 1fr); }
+    .mms__tiles { grid-auto-flow: row; }
+    .mms__tile { min-height: 120px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mms__tile,
+    .mms__link { transition: none; }
+    .mms__tile:hover { transform: none; }
+  }
+</style>

@@ -1,0 +1,296 @@
+---
+/**
+ * MegaMenuColumns — Classic SaaS mega menu: each top-level item opens a wide panel with
+ * several columns of icon + title + description links and an optional featured card.
+ *
+ * Built on MegaMenuShell + MegaMenuItem (copy `MegaMenuShell.astro`, `MegaMenuItem.astro`, `menu-icons.ts` and `menu-types.ts`
+ * next to this file). Items without `columns` render as plain links.
+ *
+ * Accessibility: disclosure pattern (`aria-expanded`/`aria-controls`), Escape and arrow-key
+ * support, `inert` closed panels, descriptions use the high-contrast secondary text colour.
+ * Below 861px the menu becomes a vertical accordion.
+ *
+ * @param {Array} menus - Top-level items: `{ label, href?, columns?: MenuColumn[], featured?: MenuFeatured }`.
+ * @param {string} label - Accessible name of the nav. Default 'Main'.
+ * @param {boolean} hover - Also open on hover (desktop). Default true.
+ * @param {number} defaultOpen - Index of a panel that starts open (demos). Default -1.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import MegaMenuShell from './MegaMenuShell.astro';
+import MegaMenuItem from './MegaMenuItem.astro';
+import { menuIcon } from './menu-icons';
+import type { MenuColumn, MenuFeatured } from './menu-types';
+
+interface MenuItem {
+  label: string;
+  href?: string;
+  columns?: MenuColumn[];
+  featured?: MenuFeatured;
+}
+
+interface OwnProps {
+  menus?: MenuItem[];
+  label?: string;
+  hover?: boolean;
+  defaultOpen?: number;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'nav'>, keyof OwnProps | 'class'> & {
+  class?: string;
+};
+
+const demo: MenuItem[] = [
+  {
+    label: 'Products',
+    columns: [
+      {
+        title: 'Platform',
+        links: [
+          { label: 'Analytics', href: '#', description: 'Dashboards and live reports.', icon: 'chart' },
+          { label: 'Automation', href: '#', description: 'Workflows without code.', icon: 'zap' },
+          { label: 'Security', href: '#', description: 'SSO, audit logs and roles.', icon: 'shield' },
+        ],
+      },
+      {
+        title: 'Developers',
+        links: [
+          { label: 'API reference', href: '#', description: 'REST and webhooks.', icon: 'code' },
+          { label: 'SDKs', href: '#', description: 'Typed clients for 6 languages.', icon: 'terminal' },
+          { label: 'Changelog', href: '#', description: 'What shipped this week.', icon: 'file' },
+        ],
+      },
+      {
+        title: 'Teams',
+        links: [
+          { label: 'Sales', href: '#', description: 'Pipeline in one view.', icon: 'users' },
+          { label: 'Support', href: '#', description: 'Shared inbox and macros.', icon: 'lifebuoy' },
+          { label: 'Marketing', href: '#', description: 'Campaigns and email.', icon: 'mail' },
+        ],
+      },
+    ],
+    featured: { title: 'Launch week', text: 'Everything we shipped this month, in one place.', cta: 'See what is new', href: '#' },
+  },
+  {
+    label: 'Solutions',
+    columns: [
+      {
+        title: 'By industry',
+        links: [
+          { label: 'E-commerce', href: '#', description: 'Convert more visitors.', icon: 'cart' },
+          { label: 'Fintech', href: '#', description: 'Compliance built in.', icon: 'shield' },
+        ],
+      },
+      {
+        title: 'By goal',
+        links: [
+          { label: 'Grow revenue', href: '#', description: 'Find your best channels.', icon: 'chart' },
+          { label: 'Ship faster', href: '#', description: 'Cut review time in half.', icon: 'rocket' },
+        ],
+      },
+    ],
+  },
+  { label: 'Pricing', href: '#' },
+  { label: 'Customers', href: '#' },
+];
+
+const { menus = demo, label = 'Main', hover = true, defaultOpen = -1, class: classAttr, ...rest } = Astro.props;
+---
+
+<MegaMenuShell {...rest} class={classAttr} label={label} hover={hover} defaultOpen={defaultOpen}>
+  {menus.map((m, i) =>
+    m.columns?.length ? (
+      <MegaMenuItem label={m.label} panel open={i === defaultOpen}>
+        <div class:list={['mmc', { 'mmc--featured': !!m.featured }]}>
+          <div class="mmc__cols">
+            {m.columns.map((col) => (
+              <div class="mmc__col">
+                <p class="mmc__title">{col.title}</p>
+                <ul class="mmc__list">
+                  {col.links.map((link) => (
+                    <li>
+                      <a class="mmc__link" href={link.href}>
+                        {menuIcon(link.icon) && (
+                          <span class="mmc__icon" aria-hidden="true">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={menuIcon(link.icon)} /></svg>
+                          </span>
+                        )}
+                        <span class="mmc__text">
+                          <span class="mmc__label">{link.label}{link.badge && <span class="mmc__badge">{link.badge}</span>}</span>
+                          {link.description && <span class="mmc__desc">{link.description}</span>}
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+          {m.featured && (
+            <a class="mmc__feature" href={m.featured.href}>
+              <span class="mmc__feature-title">{m.featured.title}</span>
+              <span class="mmc__feature-text">{m.featured.text}</span>
+              <span class="mmc__feature-cta">
+                {m.featured.cta}
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={menuIcon('arrow')} /></svg>
+              </span>
+            </a>
+          )}
+        </div>
+      </MegaMenuItem>
+    ) : (
+      <MegaMenuItem label={m.label} href={m.href} />
+    ),
+  )}
+</MegaMenuShell>
+
+<style>
+  .mmc {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mmc--featured {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+
+  .mmc__cols {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: var(--sp-6, 1.5rem);
+    padding: var(--sp-6, 1.5rem);
+  }
+
+  .mmc__title {
+    margin: 0 0 var(--sp-2, 0.5rem);
+    padding: 0 10px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--c-text-2);
+  }
+
+  .mmc__list {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .mmc__link {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    min-height: 44px;
+    padding: 10px;
+    box-sizing: border-box;
+    border-radius: var(--r-lg, 12px);
+    color: var(--c-text-1);
+    text-decoration: none;
+    transition: background 0.2s ease;
+  }
+
+  .mmc__link:hover {
+    background: color-mix(in srgb, var(--c-text-1) 7%, transparent);
+  }
+
+  .mmc__link:focus-visible {
+    outline: 2px solid var(--c-primary-light);
+    outline-offset: -2px;
+  }
+
+  .mmc__icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--r-md, 10px);
+    color: var(--c-primary-light);
+    background: color-mix(in srgb, var(--c-primary-light) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--c-primary-light) 25%, transparent);
+  }
+
+  .mmc__text {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .mmc__label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  .mmc__badge {
+    padding: 1px 8px;
+    border-radius: var(--r-full, 9999px);
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--c-on-primary);
+    background: var(--c-primary-light);
+  }
+
+  .mmc__desc {
+    font-size: 0.85rem;
+    line-height: 1.4;
+    color: var(--c-text-2);
+  }
+
+  .mmc__feature {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: var(--sp-6, 1.5rem);
+    color: var(--c-text-1);
+    text-decoration: none;
+    border-inline-start: 1px solid var(--c-border);
+    background:
+      radial-gradient(120% 80% at 100% 0%, color-mix(in srgb, var(--c-primary-light) 28%, transparent), transparent 65%),
+      var(--c-bg-2);
+  }
+
+  .mmc__feature:hover .mmc__feature-cta { gap: 10px; }
+
+  .mmc__feature:focus-visible {
+    outline: 2px solid var(--c-primary-light);
+    outline-offset: -3px;
+  }
+
+  .mmc__feature-title {
+    font-size: 1.15rem;
+    font-weight: 800;
+  }
+
+  .mmc__feature-text {
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: var(--c-text-2);
+  }
+
+  .mmc__feature-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--c-primary-light);
+    transition: gap 0.2s ease;
+  }
+
+  @media (max-width: 860px) {
+    .mmc--featured { grid-template-columns: minmax(0, 1fr); }
+    .mmc__feature { border-inline-start: 0; border-top: 1px solid var(--c-border); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mmc__link,
+    .mmc__feature-cta { transition: none; }
+  }
+</style>

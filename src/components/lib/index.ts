@@ -9,6 +9,7 @@ export * from './feedback/index';
 export * from './forms/index';
 export * from './layout/index';
 export * from './navigation/index';
+export * from './menus/index';
 export * from './overlays/index';
 export * from './sections/index';
 export * from './sliders/index';

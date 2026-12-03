@@ -125,4 +125,16 @@ export const extraPreview: Record<string, SliderExample[]> = {
     { label: 'Terminal', props: { code: 'npm install astro-component-kit\nnpx astro-component-kit add glass-button', lang: 'bash', filename: 'Terminal', variant: 'terminal', lineNumbers: false, highlight: [] }, maxWidth: '720px' },
     { label: 'Tabs · several files', props: { files: [{ name: 'Button.astro', lang: 'astro', code: '---\nconst { label } = Astro.props;\n---\n<button class="btn">{label}</button>' }, { name: 'button.css', lang: 'css', code: '.btn {\n  padding: 0 1rem;\n  border-radius: 12px;\n}' }], highlight: [], size: 'sm' }, maxWidth: '720px' },
   ],
+  'mega-menu-columns': [
+    { label: 'Products panel open · columns + featured card', props: { defaultOpen: 0 } },
+  ],
+  'mega-menu-tabs': [
+    { label: 'Platform panel open · hover a category', props: { defaultOpen: 0 } },
+  ],
+  'mega-menu-showcase': [
+    { label: 'Shop panel open · link columns + tiles', props: { defaultOpen: 0 }, maxWidth: '1000px' },
+  ],
+  'mega-menu-docs': [
+    { label: 'Docs panel open · type to filter', props: { defaultOpen: 0 }, maxWidth: '920px' },
+  ],
 };

@@ -24,6 +24,7 @@ export * from './lib/feedback';
 export * from './lib/forms';
 export * from './lib/layout';
 export * from './lib/navigation';
+export * from './lib/menus';
 export * from './lib/overlays';
 export * from './lib/sections';
 export * from './lib/sliders';

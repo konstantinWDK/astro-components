@@ -266,4 +266,98 @@ import { Marquee } from 'astro-component-kit';
 <Marquee items={['Accessible', 'Zero dependencies', 'Dark mode first']} />
 <Marquee direction="right" variant="outline" size="lg" />`,
   },
+  {
+    slug: 'aurora-background',
+    name: 'Aurora Background',
+    description: 'Section wrapper with slow drifting aurora bands of blurred colour behind its content. Pure CSS.',
+    category: 'layout',
+    tags: ["background","aurora","gradient","hero"],
+    featured: true,
+    code: source('layout/AuroraBackground.astro'),
+    usage: `---
+import { AuroraBackground } from 'astro-component-kit/layout';
+---
+
+<AuroraBackground size="lg" variant="primary">
+  <h2>Your content</h2>
+</AuroraBackground>`,
+  },
+  {
+    slug: 'grain-gradient-background',
+    name: 'Grain Gradient Background',
+    description: 'Soft multi-colour gradient with an inline-SVG film-grain texture for a tactile, print-like look.',
+    category: 'layout',
+    tags: ["background","grain","gradient","texture"],
+    featured: true,
+    code: source('layout/GrainGradientBackground.astro'),
+    usage: `---
+import { GrainGradientBackground } from 'astro-component-kit/layout';
+---
+
+<GrainGradientBackground grain={0.35}>
+  <h2>Your content</h2>
+</GrainGradientBackground>`,
+  },
+  {
+    slug: 'dot-grid-spotlight-background',
+    name: 'Dot Grid Spotlight Background',
+    description: 'Quiet dot grid that lights up in a soft circle under the pointer.',
+    category: 'layout',
+    tags: ["background","dots","grid","spotlight"],
+    featured: true,
+    code: source('layout/DotGridSpotlightBackground.astro'),
+    usage: `---
+import { DotGridSpotlightBackground } from 'astro-component-kit/layout';
+---
+
+<DotGridSpotlightBackground spacing={26}>
+  <h2>Your content</h2>
+</DotGridSpotlightBackground>`,
+  },
+  {
+    slug: 'beams-background',
+    name: 'Beams Background',
+    description: 'Thin vertical light beams that fade in, drift and fade out like searchlights through haze.',
+    category: 'layout',
+    tags: ["background","beams","light","hero"],
+    featured: true,
+    code: source('layout/BeamsBackground.astro'),
+    usage: `---
+import { BeamsBackground } from 'astro-component-kit/layout';
+---
+
+<BeamsBackground beams={8}>
+  <h2>Your content</h2>
+</BeamsBackground>`,
+  },
+  {
+    slug: 'mesh-orbs-background',
+    name: 'Mesh Orbs Background',
+    description: 'Large soft colour orbs floating and overlapping, blended like a mesh gradient.',
+    category: 'layout',
+    tags: ["background","orbs","mesh","gradient"],
+    featured: true,
+    code: source('layout/MeshOrbsBackground.astro'),
+    usage: `---
+import { MeshOrbsBackground } from 'astro-component-kit/layout';
+---
+
+<MeshOrbsBackground orbs={5}>
+  <h2>Your content</h2>
+</MeshOrbsBackground>`,
+  },
+  {
+    slug: 'liquid-orb',
+    name: 'Liquid Orb',
+    description: 'Glossy shape-shifting orb whose silhouette morphs like a drop of liquid. Decorative, pure CSS.',
+    category: 'layout',
+    tags: ["orb","liquid","decorative","hero"],
+    featured: true,
+    code: source('layout/LiquidOrb.astro'),
+    usage: `---
+import { LiquidOrb } from 'astro-component-kit/layout';
+---
+
+<LiquidOrb size="md" variant="primary" />`,
+  },
 ];

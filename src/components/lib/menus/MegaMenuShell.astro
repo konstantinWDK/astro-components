@@ -1,0 +1,281 @@
+---
+/**
+ * MegaMenuShell — Behaviour and chrome shared by the mega menus: a glass menu bar with
+ * disclosure triggers, large panels that open below it, and the keyboard/pointer logic.
+ * You normally use one of the ready-made layouts (MegaMenuColumns, MegaMenuTabs,
+ * MegaMenuShowcase, MegaMenuDocs); use the shell directly to build your own panel content.
+ *
+ * Compose it with `MegaMenuItem`: each item is either a link (`href`) or a trigger plus a
+ * panel (`panel`) whose content goes in the item's default slot.
+ *
+ * Interaction: click or Enter/Space toggles a panel; on devices with hover (≥ 861px) a panel
+ * also opens on pointer hover; Escape closes and returns focus to the trigger; Left/Right
+ * arrows move between top-level items; clicking outside or tabbing out closes. Closed panels
+ * are `inert`, so their links are neither focusable nor read.
+ *
+ * Responsive: below 861px the bar stacks vertically and panels open inline as an accordion.
+ *
+ * Accessibility: `<nav>` with a label, `aria-expanded` + `aria-controls` on triggers,
+ * 44px touch targets, 2px focus rings, `prefers-reduced-motion` removes transitions.
+ *
+ * @param {string} label - Accessible name of the nav. Default 'Main'.
+ * @param {boolean} hover - Also open panels on hover. Default true.
+ * @param {number} defaultOpen - Index of a panel that starts open (demos), -1 for none. Default -1.
+ * @param {number} panelWidth - Max panel width in px. Default 1040.
+ * @param {number} demoHeight - Reserved height in px while `defaultOpen` is used. Default 480.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  label?: string;
+  hover?: boolean;
+  defaultOpen?: number;
+  panelWidth?: number;
+  demoHeight?: number;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'nav'>, keyof OwnProps | 'class'> & {
+  class?: string;
+};
+
+const {
+  label = 'Main',
+  hover = true,
+  defaultOpen = -1,
+  panelWidth = 1040,
+  demoHeight = 480,
+  class: classAttr,
+  ...rest
+} = Astro.props;
+---
+
+<nav
+  {...rest}
+  aria-label={label}
+  data-megamenu
+  data-hover={hover ? 'true' : 'false'}
+  data-demo={defaultOpen >= 0 ? 'true' : 'false'}
+  class:list={['mm', classAttr]}
+  style={`--mm-panel-width:${panelWidth}px;--mm-demo-height:${demoHeight}px`}
+>
+  <ul class="mm__bar">
+    <slot />
+  </ul>
+</nav>
+
+<style>
+  .mm {
+    position: relative;
+    width: 100%;
+  }
+
+  .mm[data-demo='true'] {
+    min-height: var(--mm-demo-height);
+  }
+
+  .mm__bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 0;
+    padding: 6px;
+    list-style: none;
+    box-sizing: border-box;
+    border: 1px solid var(--c-border);
+    border-radius: var(--r-xl, 20px);
+    background: color-mix(in srgb, var(--c-bg-1) 82%, transparent);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
+
+  :global(.mm__trigger),
+  :global(.mm__link) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 16px;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: var(--r-lg, 12px);
+    background: transparent;
+    color: var(--c-text-2);
+    font-family: var(--font-sans, inherit);
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+
+  :global(.mm__trigger:hover),
+  :global(.mm__link:hover) {
+    color: var(--c-text-1);
+    background: color-mix(in srgb, var(--c-text-1) 7%, transparent);
+  }
+
+  :global(.mm__trigger[aria-expanded='true']) {
+    color: var(--c-text-1);
+    background: color-mix(in srgb, var(--c-text-1) 10%, transparent);
+  }
+
+  :global(.mm__trigger:focus-visible),
+  :global(.mm__link:focus-visible) {
+    outline: 2px solid var(--c-primary-light);
+    outline-offset: 2px;
+  }
+
+  :global(.mm__chevron) {
+    transition: transform 0.25s ease;
+  }
+
+  :global(.mm__trigger[aria-expanded='true']) :global(.mm__chevron) {
+    transform: rotate(180deg);
+  }
+
+  :global(.mm__panel) {
+    position: absolute;
+    top: calc(100% + 10px);
+    left: 0;
+    z-index: 30;
+    width: min(var(--mm-panel-width), 100%);
+    box-sizing: border-box;
+    overflow: hidden;
+    border: 1px solid var(--c-border);
+    border-radius: var(--r-xl, 20px);
+    background: var(--c-bg-1);
+    box-shadow: 0 30px 70px color-mix(in srgb, var(--c-bg) 70%, transparent);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-6px);
+    transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s linear 0.2s;
+  }
+
+  /* Invisible bridge so the pointer can travel from trigger to panel without closing it. */
+  :global(.mm__panel::before) {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -12px;
+    height: 12px;
+  }
+
+  :global(.mm__panel[data-open='true']) {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition-delay: 0s;
+  }
+
+  @media (max-width: 860px) {
+    .mm[data-demo='true'] { min-height: 0; }
+
+    .mm__bar {
+      flex-direction: column;
+      flex-wrap: nowrap;
+    }
+
+    :global(.mm__trigger),
+    :global(.mm__link) {
+      width: 100%;
+      justify-content: space-between;
+    }
+
+    :global(.mm__panel) {
+      position: static;
+      display: none;
+      width: auto;
+      margin: 4px 0 8px;
+      opacity: 1;
+      visibility: visible;
+      transform: none;
+      box-shadow: none;
+      transition: none;
+    }
+
+    :global(.mm__panel::before) { display: none; }
+    :global(.mm__panel[data-open='true']) { display: block; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :global(.mm__panel),
+    :global(.mm__chevron),
+    :global(.mm__trigger),
+    :global(.mm__link) {
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-megamenu]').forEach((root) => {
+    if (root.dataset.mmReady) return;
+    root.dataset.mmReady = 'true';
+
+    const triggers = Array.from(root.querySelectorAll<HTMLButtonElement>('.mm__trigger'));
+    const barItems = Array.from(root.querySelectorAll<HTMLElement>('.mm__trigger, .mm__link'));
+    const panelOf = (t: HTMLElement) => document.getElementById(t.getAttribute('aria-controls') ?? '');
+    let timer: number | undefined;
+
+    const setOpen = (t: HTMLButtonElement, open: boolean) => {
+      const panel = panelOf(t);
+      t.setAttribute('aria-expanded', String(open));
+      if (panel) {
+        panel.dataset.open = String(open);
+        panel.inert = !open;
+      }
+    };
+    const closeAll = () => triggers.forEach((t) => setOpen(t, false));
+    const canHover = () =>
+      root.dataset.hover === 'true' && window.matchMedia('(hover: hover) and (min-width: 861px)').matches;
+
+    triggers.forEach((t) => {
+      t.addEventListener('click', () => {
+        const wasOpen = t.getAttribute('aria-expanded') === 'true';
+        closeAll();
+        if (!wasOpen) setOpen(t, true);
+      });
+      t.closest('.mm__item')?.addEventListener('pointerenter', (e) => {
+        if (!canHover() || (e as PointerEvent).pointerType === 'touch') return;
+        window.clearTimeout(timer);
+        closeAll();
+        setOpen(t, true);
+      });
+    });
+
+    root.addEventListener('pointerenter', () => window.clearTimeout(timer));
+    root.addEventListener('pointerleave', (e) => {
+      if (!canHover() || (e as PointerEvent).pointerType === 'touch') return;
+      timer = window.setTimeout(closeAll, 180);
+    });
+
+    root.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const open = triggers.find((t) => t.getAttribute('aria-expanded') === 'true');
+        if (open) {
+          closeAll();
+          open.focus();
+        }
+        return;
+      }
+      const current = barItems.indexOf(document.activeElement as HTMLElement);
+      if (current === -1) return;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        const step = e.key === 'ArrowRight' ? 1 : -1;
+        barItems[(current + step + barItems.length) % barItems.length].focus();
+      }
+    });
+
+    // Tabbing out of the menu closes it (a null relatedTarget, e.g. a click on plain text, does not).
+    root.addEventListener('focusout', (e) => {
+      const next = e.relatedTarget as Node | null;
+      if (next && !root.contains(next)) closeAll();
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (!root.contains(e.target as Node)) closeAll();
+    });
+  });
+</script>

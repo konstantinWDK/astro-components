@@ -1,0 +1,118 @@
+---
+/**
+ * DotGridSpotlightBackground — A quiet dot grid that lights up in a soft circle under the
+ * pointer, like a flashlight over a pegboard. A tiny script only updates two CSS variables;
+ * on touch devices the light rests in the centre.
+ *
+ * The grid is decorative (`aria-hidden`); content in the default slot sits above it.
+ * `prefers-reduced-motion` keeps the light fixed in the centre.
+ *
+ * @param {'neutral'|'primary'|'accent'} variant - Colour of the lit dots. Default 'primary'.
+ * @param {'sm'|'md'|'lg'} size - Minimum height 240px / 360px / 520px. Default 'md'.
+ * @param {number} spacing - Distance between dots in px (14–48). Default 26.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  variant?: 'neutral' | 'primary' | 'accent';
+  size?: 'sm' | 'md' | 'lg';
+  spacing?: number;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'div'>, keyof OwnProps | 'class'> & {
+  class?: string;
+};
+
+const { variant = 'primary', size = 'md', spacing = 26, class: classAttr, ...rest } = Astro.props;
+const gap = Math.max(14, Math.min(48, Math.round(spacing)));
+---
+
+<div {...rest} data-dotgrid class:list={['dot-bg', `dot-bg--${variant}`, `dot-bg--${size}`, classAttr]} style={`--dg-gap:${gap}px`}>
+  <div class="dot-bg__dots dot-bg__dots--base" aria-hidden="true"></div>
+  <div class="dot-bg__dots dot-bg__dots--lit" aria-hidden="true"></div>
+  <div class="dot-bg__content">
+    <slot>
+      <p class="dot-bg__demo">Dot grid spotlight</p>
+    </slot>
+  </div>
+</div>
+
+<style>
+  .dot-bg {
+    --dg-color: var(--c-primary-light);
+    --dg-x: 50%;
+    --dg-y: 50%;
+    position: relative;
+    display: grid;
+    box-sizing: border-box;
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: var(--r-xl, 20px);
+    border: 1px solid var(--c-border);
+    background: var(--c-bg-1);
+  }
+
+  .dot-bg--neutral { --dg-color: var(--c-text-1); }
+  .dot-bg--accent { --dg-color: var(--c-accent); }
+
+  .dot-bg--sm { min-height: 240px; }
+  .dot-bg--md { min-height: 360px; }
+  .dot-bg--lg { min-height: 520px; }
+
+  .dot-bg__dots {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-size: var(--dg-gap) var(--dg-gap);
+    background-position: center;
+  }
+
+  .dot-bg__dots--base {
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--c-text-1) 22%, transparent) 1.2px, transparent 1.8px);
+  }
+
+  /* Bright dots, revealed only inside a soft circle that follows the pointer. */
+  .dot-bg__dots--lit {
+    background-image: radial-gradient(circle, var(--dg-color) 1.6px, transparent 2.2px);
+    -webkit-mask-image: radial-gradient(220px circle at var(--dg-x) var(--dg-y), #000 0%, transparent 100%);
+    mask-image: radial-gradient(220px circle at var(--dg-x) var(--dg-y), #000 0%, transparent 100%);
+    transition: opacity 0.3s ease;
+  }
+
+  .dot-bg__content {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-content: center;
+    padding: var(--sp-8, 2rem);
+    color: var(--c-text-1);
+  }
+
+  .dot-bg__demo {
+    margin: 0;
+    font-size: 1.4rem;
+    font-weight: 700;
+  }
+</style>
+
+<script>
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  document.querySelectorAll<HTMLElement>('[data-dotgrid]').forEach((el) => {
+    if (reduce || el.dataset.dotgridReady) return;
+    el.dataset.dotgridReady = 'true';
+
+    el.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
+      const rect = el.getBoundingClientRect();
+      el.style.setProperty('--dg-x', `${e.clientX - rect.left}px`);
+      el.style.setProperty('--dg-y', `${e.clientY - rect.top}px`);
+    });
+    el.addEventListener('pointerleave', () => {
+      el.style.removeProperty('--dg-x');
+      el.style.removeProperty('--dg-y');
+    });
+  });
+</script>
