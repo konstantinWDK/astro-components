@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-03
+
+### Added
+- **New category: Menus** (`astro-component-kit/menus`) with four keyboard-accessible mega menus. Each takes your own data through a `menus` prop:
+  - `MegaMenuColumns`: columns of icon links plus an optional featured card.
+  - `MegaMenuTabs`: a vertical category list that swaps the links on the right.
+  - `MegaMenuShowcase`: shop-style link columns with large gradient tiles.
+  - `MegaMenuDocs`: documentation menu with live filtering, badges and a quick-links footer.
+  - They share `MegaMenuShell` and `MegaMenuItem` (copy them together with `menu-icons.ts` and `menu-types.ts`). Below 861px they become an accordion.
+- **12 cards, buttons and loaders** with no dependencies, inspired by the effects people like in shader galleries but written from scratch:
+  - Cards: `RainGlassCard`, `LiquidGlassCard`, `AuroraBorderCard`, `SpotlightCard`, `HoloCard`, `FlipCard`.
+  - Buttons: `JellyButton`, `FireworksButton`, `HoldToConfirmButton`.
+  - Feedback: `TideLoader`, `HourglassLoader`, `ChompLoader`.
+- **6 progress and text effects:** `LiquidProgress`, `SegmentedRingProgress`, `InkText`, `BloomText`, `AuraText`, `ThermalText`.
+- **6 backgrounds and orbs** in Layout: `AuroraBackground`, `GrainGradientBackground`, `DotGridSpotlightBackground`, `BeamsBackground`, `MeshOrbsBackground`, `LiquidOrb`.
+- Docs: the manual-installation section now shows extra install notes when a component needs helper files.
+- MCP: the `menus` category is listed, searchable and filterable; installation notes for helper files are returned with each component.
+
+All new components use design tokens, ship `variant` and `size` where they apply, respect `prefers-reduced-motion`, and need no runtime dependency.
+
 ## [0.9.2] - 2026-12-03
 
 ### Added

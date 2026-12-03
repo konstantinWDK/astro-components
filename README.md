@@ -186,7 +186,7 @@ Add this endpoint to your editor's MCP settings (`claude_desktop_config.json`, C
 
 ## 📚 Component & Section Library
 
-**700+ components & full-page sections** across 13 categories plus 30 complete templates:
+**700+ components & full-page sections** across 15 categories plus 30 complete templates:
 
 | Category | Components | Description |
 |----------|:----------:|-------------|
@@ -194,15 +194,17 @@ Add this endpoint to your editor's MCP settings (`claude_desktop_config.json`, C
 | **App & Dashboard** | 15 | SaaS building blocks: DataTable, collapsible AppSidebar, AppTopbar, RoomRack, ArrivalsBoard, HousekeepingBoard, AuthCard |
 | **Charts & Stats** | 47 | 41 zero-dependency SVG charts rendered at build time (line, area, bars, waterfall, pie, gauge, treemap, sankey, radar, heatmap, candlestick, KPI tiles…) plus 3 ApexCharts wrappers |
 | **Sections** | 41 | Heroes, features, pricing, testimonials, CTAs, stats dashboards, careers, FAQs, contact, logo walls, shop sections, blog, footers |
-| **Buttons** | 22 | Glass, glow, neumorphic, 3D push, magnetic, cyberpunk, and animated |
-| **Cards** | 22 | Ecommerce, profile, pricing, weather, tilt, portfolio, kanban |
-| **Layout** | 22 | Bento grids, masonry, split screens, sticky sidebars, card grids, full-bleed sections |
+| **Buttons** | 28 | Glass, glow, neumorphic, 3D push, magnetic, cyberpunk, jelly, fireworks, hold-to-confirm, and animated |
+| **Cards** | 28 | Ecommerce, profile, pricing, weather, tilt, portfolio, kanban, glass (rain, liquid), aurora border, spotlight, holographic, flip |
+| **Layout** | 32 | Bento grids, masonry, split screens, sticky sidebars, card grids, full-bleed sections, aurora / grain / beams / mesh backgrounds, liquid orb |
 | **Forms** | 24 | Floating inputs, OTP, currency, tags, custom select, color picker, rating stars |
-| **Navigation** | 23 | Glass navbars, mega menus, breadcrumbs, vertical tabs, command palettes |
+| **Navigation** | 24 | Glass navbars, breadcrumbs, vertical tabs, command palettes, floating docks |
+| **Menus** | 4 | Mega menus: columns with featured card, vertical tabs, shop tiles, docs search — keyboard accessible, responsive accordion on mobile |
 | **Overlays** | 23 | Modals, drawers, lightboxes, popovers, bottom sheets, age verifications |
-| **Feedback** | 22 | Alerts, modal dialogs, toasts, spinners, progress bars, confetti |
+| **Feedback** | 29 | Alerts, modal dialogs, toasts, spinners, tide / hourglass / chomp loaders, liquid and segmented-ring progress, confetti |
 | **Data Display** | 23 | Tables, vertical/horizontal timelines, stats grids, sparklines, tree views |
-| **Typography** | 24 | Gradient headings, glitch text, typewriter, 3D text layers, drop caps |
+| **Sliders & Carousels** | 38 | Photo carousels, post rails, galleries and range sliders with keyboard and touch support |
+| **Typography** | 29 | Gradient headings, glitch text, typewriter, 3D text layers, drop caps, ink / bloom / aura / thermal text effects |
 
 ---
 
