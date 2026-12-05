@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-05
+
+### Fixed
+- MCP: `search_components` now reports the real number of matches in `totalFound` (it was capped at the `limit`, so `app` and `sections` showed 50). A new `returned` field gives the number of items in the page.
+
 ## [0.10.0] - 2026-12-03
 
 ### Added

@@ -73,7 +73,7 @@ export function searchComponents(opts: {
   category?: string;
   tag?: string;
   limit?: number;
-}): ComponentSearchResult[] {
+}): { total: number; results: ComponentSearchResult[] } {
   const query = (opts.query || '').trim().toLowerCase();
   const targetCategory = opts.category?.trim().toLowerCase();
   const targetTag = opts.tag?.trim().toLowerCase();
@@ -108,15 +108,18 @@ export function searchComponents(opts: {
     });
   }
 
-  return results.slice(0, limit).map((c) => ({
-    slug: c.slug,
-    name: c.name,
-    category: c.category,
-    description: c.description,
-    tags: c.tags,
-    importPath: `astro-component-kit/${c.category}`,
-    featured: Boolean(c.featured),
-  }));
+  return {
+    total: results.length,
+    results: results.slice(0, limit).map((c) => ({
+      slug: c.slug,
+      name: c.name,
+      category: c.category,
+      description: c.description,
+      tags: c.tags,
+      importPath: `astro-component-kit/${c.category}`,
+      featured: Boolean(c.featured),
+    })),
+  };
 }
 
 /**

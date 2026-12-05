@@ -39,14 +39,15 @@ export function createMcpServer(): McpServer {
       limit: z.number().int().min(1).max(50).optional().describe('Max results to return (default: 20)'),
     },
     async (args) => {
-      const results = searchComponents(args);
+      const { total, results } = searchComponents(args);
       return {
         content: [
           {
             type: 'text',
             text: JSON.stringify(
               {
-                totalFound: results.length,
+                totalFound: total,
+                returned: results.length,
                 components: results,
               },
               null,
