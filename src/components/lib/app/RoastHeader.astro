@@ -1,0 +1,549 @@
+---
+/**
+ * RoastHeader — Packaging-inspired sticky header for Tala Roasters:
+ * risograph brand stamp, live roast batch date strip, primary navigation,
+ * espresso-bar dark/light theme toggle, interactive bag counter pill, and
+ * accessible mobile drawer.
+ *
+ * @param {RoastRouteMap} routes - Navigation route URLs.
+ * @param {string} currentPath - Current active URL path.
+ * @param {RoastBrand} brand - Roastery brand metadata.
+ * @param {number} initialBagCount - Initial bag item count.
+ * @param {string} variant - Surface style (paper|parchment|bordered).
+ * @param {string} size - Vertical rhythm (sm|md|lg).
+ * @param {string} class - Additional CSS class.
+ *
+ * Accessibility: <header> with <nav aria-label>, aria-current="page" on active
+ * links, live-region bag count updates, aria-pressed theme toggle, and Escape-
+ * dismissible mobile menu with aria-expanded.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import '../templates/coffee-roastery/roast-theme.css';
+import {
+  roastRoutes,
+  roastBrand,
+  type RoastRouteMap,
+  type RoastBrand,
+} from '../templates/coffee-roastery/data';
+
+interface Props extends HTMLAttributes<'header'> {
+  routes?: RoastRouteMap;
+  currentPath?: string;
+  brand?: RoastBrand;
+  initialBagCount?: number;
+  variant?: 'paper' | 'parchment' | 'bordered';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  routes = roastRoutes,
+  currentPath = roastRoutes.home,
+  brand = roastBrand,
+  initialBagCount = 0,
+  variant = 'paper',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+
+const trim = (p: string) => p.replace(/\/$/, '') || '/';
+const navLinks = [
+  { label: 'Micro-Lots', href: routes.lots },
+  { label: 'Brew Lab', href: routes.brewLab },
+  { label: 'Traceability', href: routes.traceability },
+  { label: 'Subscribe', href: routes.subscribe },
+];
+
+const isActive = (href: string) => {
+  const cur = trim(currentPath);
+  const target = trim(href);
+  if (target === trim(routes.lots) && cur.startsWith(target)) return true;
+  return cur === target;
+};
+---
+
+<header
+  class:list={[
+    'roast-surface',
+    'roast-header',
+    `roast-header--${variant}`,
+    `roast-header--${size}`,
+    className,
+  ]}
+  data-roast-header
+  {...rest}
+>
+  <div class="roast-header__strip">
+    <div class="roast-header__strip-inner">
+      <span class="roast-header__batch">
+        <span class="roast-header__dot" aria-hidden="true"></span>
+        {brand.currentBatch}
+      </span>
+      <span class="roast-header__roaster">{brand.city} · {brand.roasterMachine}</span>
+    </div>
+  </div>
+
+  <div class="roast-header__bar">
+    <a class="roast-header__brand" href={routes.home} aria-label={`${brand.name} — Home`}>
+      <span class="roast-header__stamp" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 28 28" fill="none">
+          <rect x="2" y="2" width="24" height="24" rx="2" stroke="currentColor" stroke-width="1.75" />
+          <path d="M8 9.5h12M14 9.5v10" stroke="currentColor" stroke-width="2" stroke-linecap="square" />
+          <circle cx="19.5" cy="18.5" r="2.2" fill="var(--roast-terracotta)" />
+        </svg>
+      </span>
+      <span class="roast-header__wordmark">
+        <span class="roast-header__name">{brand.name}</span>
+        <span class="roast-header__sub">NORDHAVN ROASTERY</span>
+      </span>
+    </a>
+
+    <nav class="roast-header__nav" aria-label="Primary navigation">
+      <ul class="roast-header__list">
+        {navLinks.map((link) => (
+          <li>
+            <a
+              class="roast-header__link"
+              href={link.href}
+              aria-current={isActive(link.href) ? 'page' : undefined}
+            >
+              {link.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+
+    <div class="roast-header__actions">
+      <button
+        type="button"
+        class="roast-header__theme"
+        aria-label="Toggle espresso bar dark mode"
+        aria-pressed="false"
+        data-roast-theme-toggle
+      >
+        <svg class="roast-header__icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
+        </svg>
+        <svg class="roast-header__icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+        </svg>
+        <span class="roast-header__theme-label" data-roast-theme-label>Dark</span>
+      </button>
+
+      <a
+        class="roast-header__bag"
+        href={routes.lots}
+        aria-label={`Roast bag, ${initialBagCount} items`}
+        data-roast-bag-pill
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M6 7h12l1.2 13H4.8L6 7Z" />
+          <path d="M9 7V5a3 3 0 0 1 6 0v2" />
+        </svg>
+        <span>Bag</span>
+        <span class="roast-header__bag-count" data-roast-bag-count aria-live="polite">
+          {initialBagCount}
+        </span>
+      </a>
+
+      <button
+        type="button"
+        class="roast-header__burger"
+        aria-label="Toggle navigation menu"
+        aria-expanded="false"
+        aria-controls="roast-mobile-drawer"
+        data-roast-burger
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <nav
+    id="roast-mobile-drawer"
+    class="roast-header__mobile"
+    aria-label="Mobile navigation"
+    hidden
+    data-roast-mobile
+  >
+    <ul class="roast-header__mobile-list">
+      {navLinks.map((link) => (
+        <li>
+          <a
+            class="roast-header__mobile-link"
+            href={link.href}
+            aria-current={isActive(link.href) ? 'page' : undefined}
+          >
+            <span>{link.label}</span>
+            <span class="roast-header__mobile-arrow" aria-hidden="true">→</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </nav>
+</header>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-roast-header]').forEach((root) => {
+    if (root.dataset.roastInit === 'true') return;
+    root.dataset.roastInit = 'true';
+
+    const burger = root.querySelector<HTMLButtonElement>('[data-roast-burger]');
+    const mobile = root.querySelector<HTMLElement>('[data-roast-mobile]');
+    const themeBtn = root.querySelector<HTMLButtonElement>('[data-roast-theme-toggle]');
+    const themeLabel = root.querySelector<HTMLElement>('[data-roast-theme-label]');
+    const bagPill = root.querySelector<HTMLAnchorElement>('[data-roast-bag-pill]');
+    const bagCountEl = root.querySelector<HTMLElement>('[data-roast-bag-count]');
+
+    const setMenuOpen = (open: boolean) => {
+      if (!burger || !mobile) return;
+      mobile.hidden = !open;
+      burger.setAttribute('aria-expanded', String(open));
+    };
+
+    burger?.addEventListener('click', () => setMenuOpen(mobile?.hidden ?? false));
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && mobile && !mobile.hidden) {
+        setMenuOpen(false);
+        burger?.focus();
+      }
+    });
+
+    const syncThemeUi = () => {
+      const isDark = document.documentElement.dataset.theme === 'dark';
+      if (themeBtn) themeBtn.setAttribute('aria-pressed', String(isDark));
+      if (themeLabel) themeLabel.textContent = isDark ? 'Paper' : 'Dark';
+    };
+
+    syncThemeUi();
+
+    themeBtn?.addEventListener('click', () => {
+      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      if (next === 'dark') {
+        document.documentElement.dataset.theme = 'dark';
+      } else {
+        delete document.documentElement.dataset.theme;
+      }
+      try {
+        localStorage.setItem('tala-roast-theme', next);
+      } catch {
+        // Ignore storage errors in sandboxed frames
+      }
+      syncThemeUi();
+    });
+
+    let bagCount = Number(bagCountEl?.textContent?.trim() || '0') || 0;
+    window.addEventListener('roast:bag-add', ((event: CustomEvent<{ quantity?: number }>) => {
+      const delta = event.detail?.quantity ?? 1;
+      bagCount += delta;
+      if (bagCountEl) bagCountEl.textContent = String(bagCount);
+      if (bagPill) bagPill.setAttribute('aria-label', `Roast bag, ${bagCount} items`);
+      bagPill?.classList.remove('is-pulsing');
+      void bagPill?.offsetWidth;
+      bagPill?.classList.add('is-pulsing');
+    }) as EventListener);
+  });
+</script>
+
+<style>
+  .roast-header {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    border-bottom: 1px solid var(--roast-line);
+    background-color: var(--roast-bg);
+    color: var(--roast-ink);
+  }
+
+  .roast-header--parchment {
+    background-color: var(--roast-parchment);
+  }
+
+  .roast-header--bordered {
+    border-top: 3px solid var(--roast-terracotta);
+  }
+
+  .roast-header__strip {
+    border-bottom: 1px solid var(--roast-line);
+    background-color: var(--roast-parchment);
+    font-family: var(--roast-font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    color: var(--roast-muted);
+  }
+
+  .roast-header__strip-inner {
+    max-width: var(--roast-container);
+    margin: 0 auto;
+    padding: 0.42rem 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .roast-header__batch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--roast-ink);
+    font-weight: 500;
+  }
+
+  .roast-header__dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--roast-terracotta);
+    flex-shrink: 0;
+  }
+
+  .roast-header__bar {
+    max-width: var(--roast-container);
+    margin: 0 auto;
+    padding: 0.85rem 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .roast-header--sm .roast-header__bar {
+    padding-top: 0.6rem;
+    padding-bottom: 0.6rem;
+  }
+
+  .roast-header--lg .roast-header__bar {
+    padding-top: 1.15rem;
+    padding-bottom: 1.15rem;
+  }
+
+  .roast-header__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    text-decoration: none;
+    color: var(--roast-ink);
+    min-height: 44px;
+  }
+
+  .roast-header__stamp {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--roast-ink);
+  }
+
+  .roast-header__wordmark {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.05;
+  }
+
+  .roast-header__name {
+    font-family: var(--roast-font-display);
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
+  .roast-header__sub {
+    font-family: var(--roast-font-mono);
+    font-size: 0.64rem;
+    letter-spacing: 0.14em;
+    color: var(--roast-muted);
+    margin-top: 2px;
+  }
+
+  .roast-header__nav {
+    display: none;
+  }
+
+  .roast-header__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .roast-header__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0.45rem 0.85rem;
+    border-radius: var(--roast-r-sm);
+    font-size: 0.92rem;
+    font-weight: 500;
+    color: var(--roast-muted);
+    text-decoration: none;
+    border: 1px solid transparent;
+    transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+  }
+
+  .roast-header__link:hover {
+    color: var(--roast-ink);
+    background-color: var(--roast-parchment);
+  }
+
+  .roast-header__link[aria-current='page'] {
+    color: var(--roast-ink);
+    background-color: var(--roast-parchment);
+    border-color: var(--roast-line-strong);
+    font-weight: 600;
+  }
+
+  .roast-header__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .roast-header__theme,
+  .roast-header__bag,
+  .roast-header__burger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0.4rem 0.75rem;
+    border: 1px solid var(--roast-line-strong);
+    border-radius: var(--roast-r-sm);
+    background-color: var(--roast-card);
+    color: var(--roast-ink);
+    font-family: var(--roast-font-mono);
+    font-size: 0.78rem;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+  }
+
+  .roast-header__theme:hover,
+  .roast-header__bag:hover,
+  .roast-header__burger:hover {
+    border-color: var(--roast-ink);
+  }
+
+  .roast-header__icon-sun {
+    display: none;
+  }
+
+  :global(:root[data-theme='dark']) .roast-header__icon-moon {
+    display: none;
+  }
+
+  :global(:root[data-theme='dark']) .roast-header__icon-sun {
+    display: inline;
+  }
+
+  .roast-header__theme-label {
+    display: none;
+  }
+
+  .roast-header__bag {
+    background-color: var(--roast-ink);
+    border-color: var(--roast-ink);
+    color: var(--roast-bg);
+  }
+
+  .roast-header__bag:hover {
+    background-color: var(--roast-terracotta);
+    border-color: var(--roast-terracotta);
+    color: var(--roast-on-accent);
+  }
+
+  .roast-header__bag-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.35rem;
+    height: 1.35rem;
+    padding: 0 0.3rem;
+    border-radius: 2px;
+    background-color: var(--roast-terracotta);
+    color: var(--roast-on-accent);
+    font-weight: 700;
+    font-size: 0.72rem;
+  }
+
+  .roast-header__bag.is-pulsing {
+    animation: roast-bag-bump 0.35s ease;
+  }
+
+  @keyframes roast-bag-bump {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.07); }
+    100% { transform: scale(1); }
+  }
+
+  .roast-header__mobile {
+    border-top: 1px solid var(--roast-line);
+    background-color: var(--roast-parchment);
+  }
+
+  .roast-header__mobile-list {
+    list-style: none;
+    margin: 0;
+    padding: 0.75rem 1.25rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .roast-header__mobile-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    padding: 0.65rem 0.75rem;
+    border-radius: var(--roast-r-sm);
+    color: var(--roast-ink);
+    text-decoration: none;
+    font-weight: 500;
+    border: 1px solid transparent;
+  }
+
+  .roast-header__mobile-link[aria-current='page'] {
+    background-color: var(--roast-card);
+    border-color: var(--roast-line-strong);
+    font-weight: 700;
+  }
+
+  .roast-header__mobile-arrow {
+    font-family: var(--roast-font-mono);
+    color: var(--roast-terracotta);
+  }
+
+  @media (min-width: 640px) {
+    .roast-header__theme-label {
+      display: inline;
+    }
+  }
+
+  @media (min-width: 900px) {
+    .roast-header__nav {
+      display: block;
+    }
+
+    .roast-header__burger,
+    .roast-header__mobile {
+      display: none;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .roast-header__roaster {
+      display: none;
+    }
+  }
+</style>

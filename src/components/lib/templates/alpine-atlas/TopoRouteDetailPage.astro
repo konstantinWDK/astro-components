@@ -1,0 +1,302 @@
+---
+/**
+ * TopoRouteDetailPage — Detailed cartographic route sheet for a high-mountain route
+ * (defaults to PYR-01 Aneto North-East Crest). Combines the route sheet telemetry header,
+ * interactive TopoElevationProfile, pacing-enabled TopoWaypointTable, and topo notes /
+ * emergency escape corridors.
+ *
+ * @param {TopoRoute} route - Alpine route to render (defaults to aneto-crest).
+ * @param {TopoRouteMap} routes - Template route URLs.
+ */
+import TopoSiteLayout from './TopoSiteLayout.astro';
+import TopoElevationProfile from '../../app/TopoElevationProfile.astro';
+import TopoWaypointTable from '../../app/TopoWaypointTable.astro';
+import {
+  topoBrand,
+  topoRoutes,
+  topoRoutesData,
+  type TopoRoute,
+  type TopoRouteMap,
+} from './data';
+
+interface Props {
+  route?: TopoRoute;
+  routes?: TopoRouteMap;
+}
+
+const {
+  route = topoRoutesData[0],
+  routes = topoRoutes,
+} = Astro.props;
+---
+
+<TopoSiteLayout
+  title={`${route.code} ${route.name} · ${topoBrand.name}`}
+  description={route.summary}
+  currentPath={routes.routeDetail}
+  routes={routes}
+>
+  <section class="topo-surface topo-detail-head">
+    <div class="topo-container">
+      <nav class="topo-detail-head__crumb topo-mono" aria-label="Breadcrumb">
+        <a href={routes.home}>Atlas</a>
+        <span aria-hidden="true">/</span>
+        <a href={routes.routes}>Routes</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">{route.code}</span>
+      </nav>
+
+      <div class="topo-detail-head__top">
+        <div>
+          <p class="topo-eyebrow">{route.code} · {route.massif} · {route.region}</p>
+          <h1 class="topo-heading topo-detail-head__title">{route.name}</h1>
+          <p class="topo-detail-head__summary">{route.summary}</p>
+        </div>
+        <div class="topo-detail-head__badges">
+          <span class={`topo-grade topo-grade--${route.sacGrade}`}>SAC {route.sacGrade}</span>
+          {route.glacierGear && (
+            <span class="topo-detail-head__alert topo-mono">CRAMPONS &amp; ICE AXE REQUIRED</span>
+          )}
+        </div>
+      </div>
+
+      <dl class="topo-detail-head__stats topo-mono">
+        <div>
+          <dt>Distance</dt>
+          <dd>{route.distanceKm.toFixed(1)} km</dd>
+        </div>
+        <div>
+          <dt>Ascent / Descent</dt>
+          <dd>+{route.elevationGainM} m / -{route.elevationLossM} m</dd>
+        </div>
+        <div>
+          <dt>Max Summit</dt>
+          <dd>{route.maxSummitM.toLocaleString('en-US')} m</dd>
+        </div>
+        <div>
+          <dt>Standard Time</dt>
+          <dd>{route.durationHours} hours</dd>
+        </div>
+        <div>
+          <dt>UTM Summit Grid</dt>
+          <dd>{route.utm}</dd>
+        </div>
+        <div>
+          <dt>Optimal Season</dt>
+          <dd>{route.season}</dd>
+        </div>
+      </dl>
+
+      <div class="topo-detail-head__exposure">
+        <strong class="topo-mono">EXPOSURE &amp; CRUX:</strong> {route.exposure}
+      </div>
+    </div>
+  </section>
+
+  <TopoElevationProfile
+    routes={[route]}
+    initialSlug={route.slug}
+    showSwitcher={false}
+    heading={`${route.code} Ridge Profile & Waypoint Scrubber`}
+  />
+
+  <TopoWaypointTable
+    route={route}
+    heading="Stage-by-Stage Alpine Itinerary"
+  />
+
+  <section class="topo-surface topo-detail-notes" aria-labelledby="topo-notes-heading">
+    <div class="topo-container topo-detail-notes__grid">
+      <div class="topo-detail-notes__card">
+        <p class="topo-eyebrow">CARTOGRAPHER FIELD NOTES</p>
+        <h2 id="topo-notes-heading" class="topo-heading topo-detail-notes__title">
+          Terrain &amp; Snow Conditions Advisory
+        </h2>
+        <ul class="topo-detail-notes__list">
+          {route.topoNotes.map((note) => (
+            <li>{note}</li>
+          ))}
+        </ul>
+      </div>
+
+      <div class="topo-detail-notes__card">
+        <p class="topo-eyebrow">BAILOUT CORRIDORS</p>
+        <h2 class="topo-heading topo-detail-notes__title">Escape Routes &amp; Storm Shelters</h2>
+        <ul class="topo-detail-notes__list">
+          {route.escapeRoutes.map((esc) => (
+            <li>{esc}</li>
+          ))}
+        </ul>
+        <div class="topo-detail-notes__actions">
+          <a href={routes.refuges} class="topo-btn topo-btn--outline">Check Refuge Telemetry</a>
+          <a href={routes.packLab} class="topo-btn">Plan Pack Load</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</TopoSiteLayout>
+
+<style>
+  .topo-detail-head {
+    padding: clamp(1.75rem, 4vw, 3rem) 0;
+    background-color: var(--topo-sheet);
+    color: var(--topo-ink);
+    border-bottom: 1px solid var(--topo-line-strong);
+  }
+
+  .topo-detail-head__crumb {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.72rem;
+    color: var(--topo-muted);
+    margin-bottom: 1.1rem;
+  }
+
+  .topo-detail-head__crumb a {
+    color: var(--topo-pine);
+    text-decoration: none;
+  }
+
+  .topo-detail-head__crumb a:hover {
+    text-decoration: underline;
+  }
+
+  .topo-detail-head__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .topo-detail-head__title {
+    font-size: clamp(2.1rem, 4.5vw, 3.35rem);
+    margin-bottom: 0.65rem;
+  }
+
+  .topo-detail-head__summary {
+    margin: 0;
+    max-width: 66ch;
+    color: var(--topo-muted);
+    font-size: 0.98rem;
+  }
+
+  .topo-detail-head__badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .topo-detail-head__alert {
+    padding: 0.25rem 0.6rem;
+    border-radius: 2px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    background: var(--topo-danger-soft);
+    color: var(--topo-danger);
+    border: 1px solid var(--topo-danger);
+  }
+
+  .topo-detail-head__stats {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin: 0 0 1.1rem;
+    padding: 1rem;
+    background: var(--topo-card);
+    border: 1px solid var(--topo-line-strong);
+  }
+
+  .topo-detail-head__stats dt {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--topo-muted);
+  }
+
+  .topo-detail-head__stats dd {
+    margin: 0.2rem 0 0;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--topo-ink);
+  }
+
+  .topo-detail-head__exposure {
+    padding: 0.75rem 1rem;
+    background: var(--topo-card);
+    border-left: 3px solid var(--topo-ochre);
+    border-top: 1px solid var(--topo-line);
+    border-right: 1px solid var(--topo-line);
+    border-bottom: 1px solid var(--topo-line);
+    font-size: 0.88rem;
+    color: var(--topo-ink);
+  }
+
+  .topo-detail-head__exposure strong {
+    font-size: 0.74rem;
+    color: var(--topo-ochre-text);
+    letter-spacing: 0.06em;
+  }
+
+  .topo-detail-notes {
+    padding: clamp(2.5rem, 5vw, 3.75rem) 0;
+    background-color: var(--topo-bg);
+    color: var(--topo-ink);
+  }
+
+  .topo-detail-notes__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+
+  .topo-detail-notes__card {
+    background: var(--topo-card);
+    border: 1px solid var(--topo-line-strong);
+    padding: 1.35rem;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .topo-detail-notes__title {
+    font-size: 1.55rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .topo-detail-notes__list {
+    margin: 0;
+    padding-left: 1.15rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    font-size: 0.9rem;
+    color: var(--topo-muted);
+    flex: 1;
+  }
+
+  .topo-detail-notes__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--topo-line);
+  }
+
+  @media (max-width: 960px) {
+    .topo-detail-head__stats {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 720px) {
+    .topo-detail-head__stats,
+    .topo-detail-notes__grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

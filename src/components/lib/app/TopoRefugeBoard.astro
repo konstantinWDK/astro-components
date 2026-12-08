@@ -1,0 +1,504 @@
+---
+/**
+ * TopoRefugeBoard — Alpine mountain refuge telemetry and bunk availability board.
+ * Filter shelters by operating mode (All / Guarded / Unmanned / Winter Room) and
+ * inspect altitude, open bunks, snowline, wind speed, water status, VHF channel,
+ * and expandable approach/booking notes.
+ *
+ * @param {TopoRefuge[]} refuges - List of alpine refuges and bivouac huts.
+ * @param {TopoRouteMap} routes - Template route URLs for teaser CTA.
+ * @param {number} limit - Optional max number of cards to display.
+ * @param {boolean} showFilters - Whether to render the status filter bar (default true).
+ * @param {string} heading - Section heading.
+ * @param {string} class - Additional CSS class applied to the root section.
+ */
+import '../templates/alpine-atlas/topo-theme.css';
+import {
+  topoRefugesData,
+  topoRoutes,
+  type RefugeStatus,
+  type TopoRefuge,
+  type TopoRouteMap,
+} from '../templates/alpine-atlas/data';
+
+interface Props {
+  refuges?: TopoRefuge[];
+  routes?: TopoRouteMap;
+  limit?: number;
+  showFilters?: boolean;
+  heading?: string;
+  class?: string;
+}
+
+const {
+  refuges = topoRefugesData,
+  routes = topoRoutes,
+  limit,
+  showFilters = true,
+  heading = 'Refuge Telemetry & Shelter Status',
+  class: className = '',
+} = Astro.props;
+
+const visibleRefuges = typeof limit === 'number' ? refuges.slice(0, limit) : refuges;
+
+const statusLabels: Record<RefugeStatus, string> = {
+  guarded: 'Guarded',
+  unmanned: 'Unmanned Bivouac',
+  'winter-room': 'Winter Room',
+};
+
+const filters: Array<{ key: 'all' | RefugeStatus; label: string }> = [
+  { key: 'all', label: 'All Shelters' },
+  { key: 'guarded', label: 'Guarded' },
+  { key: 'unmanned', label: 'Unmanned' },
+  { key: 'winter-room', label: 'Winter Room' },
+];
+---
+
+<section
+  class:list={['topo-surface topo-refuges', className]}
+  aria-labelledby="topo-refuges-heading"
+  data-topo-refuge-board
+>
+  <div class="topo-container">
+    <div class="topo-refuges__header">
+      <div>
+        <p class="topo-eyebrow">MOUNTAIN HUT TELEMETRY · VHF RELAY</p>
+        <h2 id="topo-refuges-heading" class="topo-heading topo-refuges__title">{heading}</h2>
+      </div>
+      {typeof limit === 'number' && limit < refuges.length && (
+        <a href={routes.refuges} class="topo-btn topo-btn--outline">
+          All {refuges.length} Shelters &amp; Conditions
+        </a>
+      )}
+    </div>
+
+    {showFilters && (
+      <div class="topo-refuges__bar">
+        <div class="topo-refuges__tabs" role="group" aria-label="Filter refuges by staffing status">
+          {filters.map((f, idx) => (
+            <button
+              type="button"
+              class:list={['topo-refuges__tab topo-mono', { 'is-active': idx === 0 }]}
+              aria-pressed={idx === 0 ? 'true' : 'false'}
+              data-topo-refuge-filter={f.key}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <span class="topo-refuges__count topo-mono" aria-live="polite" data-topo-refuge-count>
+          {visibleRefuges.length} stations reporting
+        </span>
+      </div>
+    )}
+
+    <div class="topo-refuges__grid">
+      {visibleRefuges.map((hut) => {
+        const occPct = Math.round((hut.bedsOpen / Math.max(1, hut.bedsTotal)) * 100);
+        const highWind = hut.windKmh >= 40;
+        return (
+          <article class="topo-hut-card" data-topo-hut-card data-status={hut.status}>
+            <div class="topo-hut-card__head">
+              <div>
+                <span class="topo-mono topo-hut-card__code">{hut.code} · {hut.massif}</span>
+                <h3 class="topo-heading topo-hut-card__name">{hut.name}</h3>
+              </div>
+              <span class="topo-mono topo-hut-card__alt">{hut.altitudeM.toLocaleString('en-US')} m</span>
+            </div>
+
+            <div class="topo-hut-card__status-row">
+              <span class={`topo-hut-pill topo-hut-pill--${hut.status} topo-mono`}>
+                <span class="topo-hut-pill__dot" aria-hidden="true"></span>
+                {statusLabels[hut.status]}
+              </span>
+              <span class="topo-mono topo-hut-card__updated">{hut.lastUpdated}</span>
+            </div>
+
+            <div class="topo-hut-card__bunks">
+              <div class="topo-hut-card__bunk-top topo-mono">
+                <span>OPEN BUNKS</span>
+                <strong>{hut.bedsOpen} / {hut.bedsTotal}</strong>
+              </div>
+              <div class="topo-hut-card__bar" aria-hidden="true">
+                <div class="topo-hut-card__bar-fill" style={`width: ${occPct}%`}></div>
+              </div>
+            </div>
+
+            <dl class="topo-hut-card__metrics">
+              <div>
+                <dt>Snowline</dt>
+                <dd class="topo-mono">{hut.snowlineM.toLocaleString('en-US')} m</dd>
+              </div>
+              <div>
+                <dt>Ridge Wind</dt>
+                <dd class:list={['topo-mono', { 'is-alert': highWind }]}>
+                  {hut.windKmh} km/h{highWind ? ' · GUSTS' : ''}
+                </dd>
+              </div>
+              <div>
+                <dt>06:00 Temp</dt>
+                <dd class="topo-mono">{hut.tempC > 0 ? `+${hut.tempC}°C` : `${hut.tempC}°C`}</dd>
+              </div>
+              <div>
+                <dt>VHF Radio</dt>
+                <dd class="topo-mono">{hut.radioChannel}</dd>
+              </div>
+            </dl>
+
+            <div class="topo-hut-card__water">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+              </svg>
+              <span>{hut.water}</span>
+            </div>
+
+            <details class="topo-hut-card__details">
+              <summary class="topo-hut-card__summary topo-mono">
+                <span>Approach &amp; Booking Protocol</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </summary>
+              <div class="topo-hut-card__notes">
+                <p><strong>Approach:</strong> {hut.approachNote}</p>
+                <p><strong>Booking:</strong> {hut.bookingNote}</p>
+                <p class="topo-mono topo-hut-card__utm">UTM: {hut.utm}</p>
+              </div>
+            </details>
+          </article>
+        );
+      })}
+    </div>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-topo-refuge-board]').forEach((root) => {
+    if (root.dataset.topoBound === 'true') return;
+    root.dataset.topoBound = 'true';
+
+    const tabs = root.querySelectorAll<HTMLButtonElement>('[data-topo-refuge-filter]');
+    const cards = root.querySelectorAll<HTMLElement>('[data-topo-hut-card]');
+    const countEl = root.querySelector<HTMLElement>('[data-topo-refuge-count]');
+
+    if (!tabs.length) return;
+
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const filter = tab.dataset.topoRefugeFilter || 'all';
+        tabs.forEach((btn) => {
+          const active = btn === tab;
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-pressed', String(active));
+        });
+
+        let visible = 0;
+        cards.forEach((card) => {
+          const show = filter === 'all' || card.dataset.status === filter;
+          card.hidden = !show;
+          if (show) visible += 1;
+        });
+
+        if (countEl) {
+          countEl.textContent = `${visible} ${visible === 1 ? 'station' : 'stations'} reporting`;
+        }
+      });
+    });
+  });
+</script>
+
+<style>
+  .topo-refuges {
+    padding: clamp(2.5rem, 5vw, 4rem) 0;
+    background-color: var(--topo-bg);
+    color: var(--topo-ink);
+    border-bottom: 1px solid var(--topo-line);
+  }
+
+  .topo-refuges__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .topo-refuges__title {
+    font-size: clamp(1.85rem, 3.6vw, 2.7rem);
+  }
+
+  .topo-refuges__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    padding: 0.85rem 1rem;
+    background: var(--topo-sheet);
+    border: 1px solid var(--topo-line);
+    margin-bottom: 1.25rem;
+  }
+
+  .topo-refuges__tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .topo-refuges__tab {
+    min-height: 44px;
+    padding: 0 0.85rem;
+    border: 1px solid var(--topo-line-strong);
+    border-radius: 2px;
+    background: var(--topo-card);
+    color: var(--topo-ink);
+    font-size: 0.76rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: background-color 0.16s ease, color 0.16s ease;
+  }
+
+  .topo-refuges__tab:hover {
+    background: var(--topo-bg);
+  }
+
+  .topo-refuges__tab.is-active {
+    background: var(--topo-pine);
+    border-color: var(--topo-pine);
+    color: var(--topo-on-pine);
+  }
+
+  .topo-refuges__count {
+    font-size: 0.72rem;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--topo-muted);
+  }
+
+  .topo-refuges__grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.15rem;
+  }
+
+  .topo-hut-card {
+    display: flex;
+    flex-direction: column;
+    background: var(--topo-card);
+    border: 1px solid var(--topo-line-strong);
+    padding: 1.1rem;
+  }
+
+  .topo-hut-card__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.65rem;
+  }
+
+  .topo-hut-card__code {
+    display: block;
+    font-size: 0.68rem;
+    color: var(--topo-muted);
+    letter-spacing: 0.06em;
+    margin-bottom: 0.2rem;
+  }
+
+  .topo-hut-card__name {
+    font-size: 1.38rem;
+    line-height: 1.08;
+  }
+
+  .topo-hut-card__alt {
+    flex-shrink: 0;
+    padding: 0.25rem 0.5rem;
+    background: var(--topo-sheet);
+    border: 1px solid var(--topo-line);
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--topo-ink);
+  }
+
+  .topo-hut-card__status-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.9rem;
+  }
+
+  .topo-hut-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: 2px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    border: 1px solid transparent;
+  }
+
+  .topo-hut-pill__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .topo-hut-pill--guarded {
+    background: var(--topo-pine-soft);
+    color: var(--topo-pine);
+    border-color: var(--topo-pine);
+  }
+
+  .topo-hut-pill--unmanned {
+    background: var(--topo-ochre-soft);
+    color: var(--topo-ochre-text);
+    border-color: var(--topo-ochre);
+  }
+
+  .topo-hut-pill--winter-room {
+    background: var(--topo-water-soft);
+    color: var(--topo-water);
+    border-color: var(--topo-water);
+  }
+
+  .topo-hut-card__updated {
+    font-size: 0.66rem;
+    color: var(--topo-muted);
+  }
+
+  .topo-hut-card__bunks {
+    margin-bottom: 0.9rem;
+  }
+
+  .topo-hut-card__bunk-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.7rem;
+    color: var(--topo-muted);
+    margin-bottom: 0.3rem;
+  }
+
+  .topo-hut-card__bunk-top strong {
+    color: var(--topo-ink);
+  }
+
+  .topo-hut-card__bar {
+    height: 6px;
+    background: var(--topo-sheet);
+    border: 1px solid var(--topo-line);
+    overflow: hidden;
+  }
+
+  .topo-hut-card__bar-fill {
+    height: 100%;
+    background: var(--topo-pine);
+  }
+
+  .topo-hut-card__metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem 0.85rem;
+    margin: 0 0 0.85rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--topo-line);
+    border-bottom: 1px solid var(--topo-line);
+  }
+
+  .topo-hut-card__metrics dt {
+    font-family: var(--topo-font-mono);
+    font-size: 0.64rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--topo-muted);
+  }
+
+  .topo-hut-card__metrics dd {
+    margin: 0.12rem 0 0;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--topo-ink);
+  }
+
+  .topo-hut-card__metrics dd.is-alert {
+    color: var(--topo-danger);
+  }
+
+  .topo-hut-card__water {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.82rem;
+    color: var(--topo-water);
+    margin-bottom: 0.85rem;
+    font-weight: 500;
+  }
+
+  .topo-hut-card__details {
+    margin-top: auto;
+    border-top: 1px dashed var(--topo-line);
+    padding-top: 0.6rem;
+  }
+
+  .topo-hut-card__summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 40px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--topo-pine);
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .topo-hut-card__summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .topo-hut-card__details[open] .topo-hut-card__summary svg {
+    transform: rotate(180deg);
+  }
+
+  .topo-hut-card__notes {
+    padding-top: 0.5rem;
+    font-size: 0.84rem;
+    color: var(--topo-muted);
+  }
+
+  .topo-hut-card__notes p {
+    margin: 0 0 0.5rem;
+  }
+
+  .topo-hut-card__notes strong {
+    color: var(--topo-ink);
+  }
+
+  .topo-hut-card__utm {
+    margin: 0.35rem 0 0;
+    font-size: 0.7rem;
+    color: var(--topo-ochre-text);
+  }
+
+  @media (max-width: 1020px) {
+    .topo-refuges__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 680px) {
+    .topo-refuges__grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

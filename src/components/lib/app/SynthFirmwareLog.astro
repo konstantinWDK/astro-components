@@ -1,0 +1,451 @@
+---
+/**
+ * SynthFirmwareLog — Filterable Eurorack firmware release log by hardware
+ * revision (All / Rev A / Rev B) with release notes, native expandable
+ * SHA-256 verification checksum (with one-click copy), and numbered USB-DFU
+ * bootloader flash procedure.
+ *
+ * @param {SynthFirmwareRelease[]} releases - Firmware releases list.
+ * @param {string} title - Section heading.
+ * @param {string} subtitle - Section description.
+ * @param {string} class - Additional CSS class for the root element.
+ *
+ * Accessibility: Revision filter buttons with aria-pressed, live release count,
+ * semantic <details>/<summary> disclosures for checksums & DFU instructions,
+ * 44px minimum touch targets, and WCAG AA contrast.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import '../templates/synth-lab/synth-theme.css';
+import { synthFirmwareReleases, type SynthFirmwareRelease } from '../templates/synth-lab/data';
+
+interface OwnProps {
+  releases?: SynthFirmwareRelease[];
+  title?: string;
+  subtitle?: string;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'section'>, keyof OwnProps | 'class'> & { class?: string };
+
+const {
+  releases = synthFirmwareReleases,
+  title = 'Firmware Releases & USB-DFU Archive',
+  subtitle = 'Signed STM32 firmware images for digital-clock and hybrid DSP modules. Filter by silkscreen PCB revision before flashing.',
+  class: classAttr,
+  ...rest
+} = Astro.props;
+
+const revisions = ['All', 'Rev B', 'Rev A'] as const;
+---
+
+<section class:list={['synth-surface', 'synth-fw', classAttr]} data-synth-firmware {...rest}>
+  <div class="synth-container">
+    <div class="synth-fw__top">
+      <div>
+        <span class="synth-micro synth-fw__eyebrow">BOOTLOADER // STM32 USB-DFU</span>
+        <h2 class="synth-fw__title">{title}</h2>
+        <p class="synth-fw__sub">{subtitle}</p>
+      </div>
+
+      <div class="synth-fw__filters" role="group" aria-label="Filter firmware by hardware revision">
+        {revisions.map((rev, idx) => (
+          <button
+            type="button"
+            class:list={['synth-fw__pill', idx === 0 && 'synth-fw__pill--active']}
+            data-fw-rev={rev}
+            aria-pressed={idx === 0 ? 'true' : 'false'}
+          >
+            {rev === 'All' ? 'All Revisions' : rev}
+          </button>
+        ))}
+      </div>
+    </div>
+
+    <p class="synth-micro synth-fw__count" data-fw-count aria-live="polite">
+      SHOWING {releases.length} VERIFIED IMAGES
+    </p>
+
+    <div class="synth-fw__list">
+      {releases.map((rel, idx) => (
+        <article class="synth-fw__item" data-fw-item data-rev={rel.revision}>
+          <div class="synth-fw__item-head">
+            <div class="synth-fw__meta-left">
+              <span class="synth-mono synth-fw__version">{rel.version}</span>
+              <span class="synth-micro synth-fw__module">{rel.module}</span>
+              <span class="synth-micro synth-fw__rev-tag">{rel.revision}</span>
+            </div>
+
+            <div class="synth-fw__meta-right">
+              <span
+                class:list={[
+                  'synth-micro',
+                  'synth-fw__status',
+                  rel.status === 'RECOMMENDED' && 'synth-fw__status--rec',
+                  rel.status === 'STABLE' && 'synth-fw__status--stable',
+                ]}
+              >
+                {rel.status}
+              </span>
+              <time class="synth-mono synth-fw__date" datetime={rel.date}>{rel.date}</time>
+              <span class="synth-mono synth-fw__size">{rel.sizeKb} KB</span>
+            </div>
+          </div>
+
+          <div class="synth-fw__body">
+            <p class="synth-fw__summary">{rel.summary}</p>
+            <ul class="synth-fw__changes">
+              {rel.changes.map((c) => (
+                <li>{c}</li>
+              ))}
+            </ul>
+
+            <details class="synth-fw__details" open={idx === 0}>
+              <summary class="synth-fw__summary-btn synth-micro">
+                <span>SHA-256 Checksum &amp; USB-DFU Flash Steps</span>
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </summary>
+
+              <div class="synth-fw__drawer">
+                <div class="synth-fw__hash-row">
+                  <div class="synth-fw__hash-box">
+                    <span class="synth-micro synth-fw__hash-lbl">SHA-256 DIGEST</span>
+                    <code class="synth-mono synth-fw__hash">{rel.sha256}</code>
+                  </div>
+                  <button
+                    type="button"
+                    class="synth-btn synth-btn--outline synth-fw__copy"
+                    data-fw-copy={rel.sha256}
+                  >
+                    Copy SHA-256
+                  </button>
+                </div>
+
+                <div class="synth-fw__steps-wrap">
+                  <span class="synth-micro synth-fw__hash-lbl">USB-DFU FLASH PROCEDURE</span>
+                  <ol class="synth-fw__steps">
+                    {rel.dfuSteps.map((step) => (
+                      <li class="synth-mono">{step}</li>
+                    ))}
+                  </ol>
+                </div>
+              </div>
+            </details>
+          </div>
+        </article>
+      ))}
+    </div>
+  </div>
+</section>
+
+<style>
+  .synth-fw {
+    background: var(--synth-bg);
+    color: var(--synth-ink);
+    padding-block: clamp(2.5rem, 5vw, 4rem);
+    border-bottom: 1px solid var(--synth-line);
+  }
+
+  .synth-fw__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .synth-fw__eyebrow {
+    display: block;
+    color: var(--synth-accent-ink);
+    margin-bottom: 0.35rem;
+  }
+
+  .synth-fw__title {
+    margin: 0;
+    font-size: clamp(1.5rem, 2.8vw, 2.1rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .synth-fw__sub {
+    margin: 0.45rem 0 0;
+    max-width: 60ch;
+    color: var(--synth-muted);
+    font-size: 0.96rem;
+  }
+
+  .synth-fw__filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .synth-fw__pill {
+    min-height: 44px;
+    padding: 0 0.9rem;
+    background: var(--synth-face);
+    color: var(--synth-ink);
+    border: 1px solid var(--synth-line-strong);
+    border-radius: var(--synth-r-xs);
+    font-family: var(--synth-font-mono);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .synth-fw__pill:hover {
+    border-color: var(--synth-ink);
+  }
+
+  .synth-fw__pill--active {
+    background: var(--synth-ink);
+    color: var(--synth-face);
+    border-color: var(--synth-ink);
+  }
+
+  .synth-fw__count {
+    margin: 0 0 1.25rem;
+    color: var(--synth-muted);
+  }
+
+  .synth-fw__list {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .synth-fw__item {
+    background: var(--synth-face);
+    border: 1px solid var(--synth-line-strong);
+    border-radius: var(--synth-r-sm);
+    overflow: hidden;
+  }
+
+  .synth-fw__item[hidden] {
+    display: none;
+  }
+
+  .synth-fw__item-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.85rem 1.15rem;
+    background: var(--synth-panel);
+    border-bottom: 1px solid var(--synth-line);
+  }
+
+  .synth-fw__meta-left,
+  .synth-fw__meta-right {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem;
+  }
+
+  .synth-fw__version {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--synth-ink);
+  }
+
+  .synth-fw__module {
+    padding: 0.22rem 0.5rem;
+    background: var(--synth-face);
+    border: 1px solid var(--synth-line-strong);
+    border-radius: var(--synth-r-xs);
+    color: var(--synth-ink);
+  }
+
+  .synth-fw__rev-tag {
+    padding: 0.22rem 0.5rem;
+    background: var(--synth-ink);
+    color: var(--synth-face);
+    border-radius: var(--synth-r-xs);
+  }
+
+  .synth-fw__status {
+    padding: 0.22rem 0.5rem;
+    border-radius: var(--synth-r-xs);
+    background: var(--synth-face);
+    border: 1px solid var(--synth-line);
+    color: var(--synth-muted);
+  }
+
+  .synth-fw__status--rec {
+    background: var(--synth-accent);
+    border-color: var(--synth-accent);
+    color: var(--synth-on-accent);
+    font-weight: 600;
+  }
+
+  .synth-fw__status--stable {
+    color: var(--synth-led-green-ink);
+    border-color: var(--synth-led-green);
+    font-weight: 600;
+  }
+
+  .synth-fw__date,
+  .synth-fw__size {
+    font-size: 0.78rem;
+    color: var(--synth-muted);
+  }
+
+  .synth-fw__body {
+    padding: 1.15rem;
+    display: grid;
+    gap: 0.85rem;
+  }
+
+  .synth-fw__summary {
+    margin: 0;
+    font-size: 0.96rem;
+    font-weight: 500;
+    color: var(--synth-ink);
+  }
+
+  .synth-fw__changes {
+    margin: 0;
+    padding-left: 1.2rem;
+    display: grid;
+    gap: 0.35rem;
+    color: var(--synth-muted);
+    font-size: 0.9rem;
+  }
+
+  .synth-fw__details {
+    border: 1px solid var(--synth-line);
+    border-radius: var(--synth-r-xs);
+    background: var(--synth-face-alt);
+  }
+
+  .synth-fw__summary-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0 0.9rem;
+    cursor: pointer;
+    color: var(--synth-ink);
+    font-weight: 600;
+    list-style: none;
+  }
+
+  .synth-fw__summary-btn::-webkit-details-marker {
+    display: none;
+  }
+
+  .synth-fw__details[open] .synth-fw__summary-btn svg {
+    transform: rotate(180deg);
+  }
+
+  .synth-fw__drawer {
+    padding: 0.9rem;
+    border-top: 1px solid var(--synth-line);
+    display: grid;
+    gap: 0.9rem;
+  }
+
+  .synth-fw__hash-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .synth-fw__hash-box {
+    display: grid;
+    gap: 0.25rem;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .synth-fw__hash-lbl {
+    color: var(--synth-muted);
+    font-size: 0.66rem;
+  }
+
+  .synth-fw__hash {
+    display: block;
+    padding: 0.45rem 0.65rem;
+    background: var(--synth-scope-bg);
+    color: var(--synth-scope-ink);
+    border-radius: var(--synth-r-xs);
+    font-size: 0.76rem;
+    word-break: break-all;
+  }
+
+  .synth-fw__copy {
+    flex-shrink: 0;
+  }
+
+  .synth-fw__steps-wrap {
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  .synth-fw__steps {
+    margin: 0;
+    padding-left: 1.35rem;
+    display: grid;
+    gap: 0.35rem;
+    font-size: 0.8rem;
+    color: var(--synth-ink);
+  }
+</style>
+
+<script>
+  function initSynthFirmware(root: HTMLElement) {
+    if (root.dataset.synthBound) return;
+    root.dataset.synthBound = 'true';
+
+    const pills = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-fw-rev]'));
+    const items = Array.from(root.querySelectorAll<HTMLElement>('[data-fw-item]'));
+    const countEl = root.querySelector<HTMLElement>('[data-fw-count]');
+    const copyBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-fw-copy]'));
+
+    pills.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const rev = btn.dataset.fwRev || 'All';
+        pills.forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('synth-fw__pill--active', active);
+          b.setAttribute('aria-pressed', String(active));
+        });
+
+        let visible = 0;
+        items.forEach((item) => {
+          const match = rev === 'All' || item.dataset.rev === rev;
+          item.hidden = !match;
+          if (match) visible++;
+        });
+
+        if (countEl) {
+          countEl.textContent = `SHOWING ${visible} VERIFIED IMAGE${visible === 1 ? '' : 'S'}`;
+        }
+      });
+    });
+
+    copyBtns.forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const digest = btn.dataset.fwCopy || '';
+        try {
+          await navigator.clipboard.writeText(digest);
+          btn.textContent = 'Copied SHA-256';
+          window.setTimeout(() => {
+            btn.textContent = 'Copy SHA-256';
+          }, 1800);
+        } catch {
+          btn.textContent = 'Copy Failed';
+        }
+      });
+    });
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-synth-firmware]').forEach(initSynthFirmware);
+</script>

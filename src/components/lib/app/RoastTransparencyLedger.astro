@@ -1,0 +1,653 @@
+---
+/**
+ * RoastTransparencyLedger — Interactive farm-gate price transparency ledger.
+ * Select any single-origin micro-lot to inspect its exact EUR/kg stacked cost
+ * breakdown (Producer Farm-Gate, Wet Mill & Export, Sea Freight & Insurance,
+ * Green-to-Roasted Loss, Roasting & Bagging, Roastery Margin) compared directly
+ * against the Fair Trade minimum FOB benchmark.
+ *
+ * @param {CoffeeLot[]} lots - Lots included in the interactive ledger.
+ * @param {string} initialLotSlug - Pre-selected lot slug.
+ * @param {string} title - Section heading.
+ * @param {string} variant - Surface framing (paper|parchment|bordered).
+ * @param {string} size - Section padding (sm|md|lg).
+ * @param {string} class - Additional CSS class.
+ *
+ * Accessibility: Lot tabs with aria-pressed, tabular data table with scope
+ * headers, polite aria-live summary announcing active lot farm-gate ratio.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import '../templates/coffee-roastery/roast-theme.css';
+import {
+  coffeeLots,
+  FAIR_TRADE_MINIMUM_EUR_KG,
+  formatEur,
+  type CoffeeLot,
+} from '../templates/coffee-roastery/data';
+
+interface Props extends HTMLAttributes<'section'> {
+  lots?: CoffeeLot[];
+  initialLotSlug?: string;
+  title?: string;
+  variant?: 'paper' | 'parchment' | 'bordered';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  lots = coffeeLots,
+  initialLotSlug = coffeeLots[0].slug,
+  title = 'Farm-Gate Price Transparency Ledger',
+  variant = 'parchment',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+
+const activeLot = lots.find((l) => l.slug === initialLotSlug) ?? lots[0];
+
+const segmentsMeta = [
+  { key: 'farmGate', label: 'Producer Farm-Gate', tone: 'sage', note: 'Direct wire to grower / cooperative' },
+  { key: 'wetMillExport', label: 'Wet Mill & Export', tone: 'cobalt', note: 'Milling, parchment sorting, export docs' },
+  { key: 'freightInsurance', label: 'Sea Freight & Insurance', tone: 'ochre', note: 'Reefer ocean transit to Aarhus port' },
+  { key: 'roastLoss', label: 'Green-to-Roasted Loss', tone: 'plum', note: '~16% moisture & chaff shrinkage' },
+  { key: 'roastingBagging', label: 'Roasting & Bagging', tone: 'terracotta', note: 'Loring gas, compostable bag, labor' },
+  { key: 'roasteryMargin', label: 'Roastery Margin', tone: 'ink', note: 'Cupping lab, equipment & reinvestment' },
+] as const;
+
+const calcTotal = (lot: CoffeeLot) =>
+  Object.values(lot.priceBreakdown).reduce((sum, n) => sum + n, 0);
+
+const initialTotal = calcTotal(activeLot);
+const initialMultiple = activeLot.priceBreakdown.farmGate / FAIR_TRADE_MINIMUM_EUR_KG;
+
+const serializedLedger = JSON.stringify(
+  lots.map((l) => ({
+    slug: l.slug,
+    lotCode: l.lotCode,
+    name: l.name,
+    country: l.country,
+    producer: l.producer,
+    harvestWindow: l.harvestWindow,
+    priceBreakdown: l.priceBreakdown,
+  })),
+);
+---
+
+<section
+  class:list={[
+    'roast-surface',
+    'roast-ledger',
+    `roast-ledger--${variant}`,
+    `roast-ledger--${size}`,
+    className,
+  ]}
+  aria-labelledby="roast-ledger-heading"
+  data-roast-ledger
+  data-ledger-lots={serializedLedger}
+  data-fair-trade={FAIR_TRADE_MINIMUM_EUR_KG}
+  {...rest}
+>
+  <div class="roast-ledger__inner">
+    <header class="roast-ledger__header">
+      <div>
+        <div class="roast-eyebrow">Open-Book Accounting · EUR / Roasted KG</div>
+        <h2 id="roast-ledger-heading" class="roast-ledger__title">{title}</h2>
+      </div>
+      <p class="roast-ledger__intro">
+        Every lot carries a published contract receipt. Select a harvest below to audit how every
+        euro splits from the producer farm-gate to our Nordhavn roastery.
+      </p>
+    </header>
+
+    <div class="roast-ledger__selector" role="group" aria-label="Select micro-lot to inspect ledger">
+      {lots.map((lot) => (
+        <button
+          type="button"
+          class="roast-ledger__lot-btn"
+          aria-pressed={lot.slug === activeLot.slug ? 'true' : 'false'}
+          data-roast-ledger-lot={lot.slug}
+        >
+          <span class="roast-ledger__lot-code">{lot.lotCode}</span>
+          <span class="roast-ledger__lot-name">{lot.name}</span>
+          <span class="roast-ledger__lot-country">{lot.country}</span>
+        </button>
+      ))}
+    </div>
+
+    <div class="roast-ledger__sheet">
+      <div class="roast-ledger__sheet-head">
+        <div>
+          <span class="roast-ledger__active-code" data-roast-l-code>{activeLot.lotCode}</span>
+          <h3 class="roast-ledger__active-title" data-roast-l-title>
+            {activeLot.name} — {activeLot.country}
+          </h3>
+          <p class="roast-ledger__active-producer" data-roast-l-producer>
+            Producer: {activeLot.producer} · Harvest {activeLot.harvestWindow}
+          </p>
+        </div>
+        <div class="roast-ledger__total-box">
+          <span class="roast-ledger__total-label">ROASTED COST TOTAL</span>
+          <span class="roast-ledger__total-val" data-roast-l-total>{formatEur(initialTotal)} / kg</span>
+        </div>
+      </div>
+
+      <div class="roast-ledger__stacked-wrap">
+        <div class="roast-ledger__stacked-label">
+          <span>Stacked Cost Breakdown (EUR / kg)</span>
+          <span class="roast-ledger__stacked-share" data-roast-l-share aria-live="polite">
+            Farm-gate share: {((activeLot.priceBreakdown.farmGate / initialTotal) * 100).toFixed(1)}%
+          </span>
+        </div>
+        <div class="roast-ledger__stacked" role="img" aria-label="Proportional cost breakdown bar">
+          {segmentsMeta.map((seg) => {
+            const val = activeLot.priceBreakdown[seg.key];
+            const pct = (val / initialTotal) * 100;
+            return (
+              <div
+                class:list={['roast-ledger__seg', `roast-ledger__seg--${seg.tone}`]}
+                style={`width: ${pct.toFixed(2)}%`}
+                title={`${seg.label}: ${formatEur(val)} (${pct.toFixed(1)}%)`}
+                data-roast-seg={seg.key}
+              />
+            );
+          })}
+        </div>
+      </div>
+
+      <div class="roast-ledger__benchmark">
+        <div class="roast-ledger__bench-head">
+          <span class="roast-ledger__bench-title">Producer Farm-Gate vs Fair Trade Minimum</span>
+          <span class="roast-ledger__bench-badge" data-roast-l-mult>
+            {initialMultiple.toFixed(1)}× Fair Trade Minimum
+          </span>
+        </div>
+        <div class="roast-ledger__bench-bars">
+          <div class="roast-ledger__bench-row">
+            <span class="roast-ledger__bench-name">Tala Paid (Farm-Gate)</span>
+            <div class="roast-ledger__bench-track">
+              <div
+                class="roast-ledger__bench-fill roast-ledger__bench-fill--tala"
+                style={`width: ${Math.min(100, (activeLot.priceBreakdown.farmGate / 28) * 100).toFixed(1)}%`}
+                data-roast-bench-tala
+              />
+            </div>
+            <span class="roast-ledger__bench-val" data-roast-bench-tala-val>
+              {formatEur(activeLot.priceBreakdown.farmGate)}/kg
+            </span>
+          </div>
+          <div class="roast-ledger__bench-row">
+            <span class="roast-ledger__bench-name">Fair Trade Organic Min</span>
+            <div class="roast-ledger__bench-track">
+              <div
+                class="roast-ledger__bench-fill roast-ledger__bench-fill--ft"
+                style={`width: ${((FAIR_TRADE_MINIMUM_EUR_KG / 28) * 100).toFixed(1)}%`}
+              />
+            </div>
+            <span class="roast-ledger__bench-val">{formatEur(FAIR_TRADE_MINIMUM_EUR_KG)}/kg</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="roast-ledger__table-wrap">
+        <table class="roast-ledger__table">
+          <thead>
+            <tr>
+              <th scope="col">Cost Line Item</th>
+              <th scope="col">Audit Note</th>
+              <th scope="col" class="is-num">EUR / kg</th>
+              <th scope="col" class="is-num">Share</th>
+            </tr>
+          </thead>
+          <tbody>
+            {segmentsMeta.map((seg) => {
+              const val = activeLot.priceBreakdown[seg.key];
+              const pct = (val / initialTotal) * 100;
+              return (
+                <tr>
+                  <td>
+                    <span class:list={['roast-ledger__swatch', `roast-ledger__swatch--${seg.tone}`]} aria-hidden="true" />
+                    <strong>{seg.label}</strong>
+                  </td>
+                  <td class="roast-ledger__note-cell">{seg.note}</td>
+                  <td class="is-num" data-roast-row-eur={seg.key}>{formatEur(val)}</td>
+                  <td class="is-num" data-roast-row-pct={seg.key}>{pct.toFixed(1)}%</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  interface LedgerLot {
+    slug: string;
+    lotCode: string;
+    name: string;
+    country: string;
+    producer: string;
+    harvestWindow: string;
+    priceBreakdown: Record<string, number>;
+  }
+
+  const SEG_KEYS = [
+    'farmGate',
+    'wetMillExport',
+    'freightInsurance',
+    'roastLoss',
+    'roastingBagging',
+    'roasteryMargin',
+  ];
+
+  document.querySelectorAll<HTMLElement>('[data-roast-ledger]').forEach((root) => {
+    if (root.dataset.roastInit === 'true') return;
+    root.dataset.roastInit = 'true';
+
+    let lots: LedgerLot[] = [];
+    try {
+      lots = JSON.parse(root.dataset.ledgerLots || '[]');
+    } catch {
+      return;
+    }
+    const fairTradeMin = Number(root.dataset.fairTrade || '3.65');
+    if (!lots.length) return;
+
+    const btns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-roast-ledger-lot]'));
+    const codeEl = root.querySelector<HTMLElement>('[data-roast-l-code]');
+    const titleEl = root.querySelector<HTMLElement>('[data-roast-l-title]');
+    const producerEl = root.querySelector<HTMLElement>('[data-roast-l-producer]');
+    const totalEl = root.querySelector<HTMLElement>('[data-roast-l-total]');
+    const shareEl = root.querySelector<HTMLElement>('[data-roast-l-share]');
+    const multEl = root.querySelector<HTMLElement>('[data-roast-l-mult]');
+    const benchFill = root.querySelector<HTMLElement>('[data-roast-bench-tala]');
+    const benchVal = root.querySelector<HTMLElement>('[data-roast-bench-tala-val]');
+
+    const renderLot = (lot: LedgerLot) => {
+      const total = SEG_KEYS.reduce((s, k) => s + (lot.priceBreakdown[k] ?? 0), 0);
+      const fg = lot.priceBreakdown.farmGate ?? 0;
+      const mult = fg / fairTradeMin;
+
+      if (codeEl) codeEl.textContent = lot.lotCode;
+      if (titleEl) titleEl.textContent = `${lot.name} — ${lot.country}`;
+      if (producerEl) producerEl.textContent = `Producer: ${lot.producer} · Harvest ${lot.harvestWindow}`;
+      if (totalEl) totalEl.textContent = `€${total.toFixed(2)} / kg`;
+      if (shareEl) shareEl.textContent = `Farm-gate share: ${((fg / total) * 100).toFixed(1)}%`;
+      if (multEl) multEl.textContent = `${mult.toFixed(1)}× Fair Trade Minimum`;
+      if (benchFill) benchFill.style.width = `${Math.min(100, (fg / 28) * 100).toFixed(1)}%`;
+      if (benchVal) benchVal.textContent = `€${fg.toFixed(2)}/kg`;
+
+      SEG_KEYS.forEach((key) => {
+        const val = lot.priceBreakdown[key] ?? 0;
+        const pct = (val / total) * 100;
+        const segEl = root.querySelector<HTMLElement>(`[data-roast-seg="${key}"]`);
+        if (segEl) segEl.style.width = `${pct.toFixed(2)}%`;
+        const eurCell = root.querySelector<HTMLElement>(`[data-roast-row-eur="${key}"]`);
+        if (eurCell) eurCell.textContent = `€${val.toFixed(2)}`;
+        const pctCell = root.querySelector<HTMLElement>(`[data-roast-row-pct="${key}"]`);
+        if (pctCell) pctCell.textContent = `${pct.toFixed(1)}%`;
+      });
+    };
+
+    btns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const lot = lots.find((l) => l.slug === btn.dataset.roastLedgerLot);
+        if (!lot) return;
+        btns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        renderLot(lot);
+      });
+    });
+  });
+</script>
+
+<style>
+  .roast-ledger {
+    background-color: var(--roast-bg);
+    color: var(--roast-ink);
+    padding: 3.5rem 1.25rem;
+    border-bottom: 1px solid var(--roast-line);
+  }
+
+  .roast-ledger--parchment {
+    background-color: var(--roast-parchment);
+  }
+
+  .roast-ledger--bordered {
+    border: 1px solid var(--roast-line);
+  }
+
+  .roast-ledger--sm {
+    padding: 2.25rem 1.25rem;
+  }
+
+  .roast-ledger--lg {
+    padding: 4.5rem 1.25rem;
+  }
+
+  .roast-ledger__inner {
+    max-width: var(--roast-container);
+    margin: 0 auto;
+  }
+
+  .roast-ledger__header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1.25rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .roast-ledger__title {
+    margin: 0.45rem 0 0;
+    font-family: var(--roast-font-display);
+    font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+    font-weight: 600;
+    line-height: 1.1;
+  }
+
+  .roast-ledger__intro {
+    margin: 0;
+    max-width: 48ch;
+    font-size: 0.95rem;
+    color: var(--roast-muted);
+  }
+
+  .roast-ledger__selector {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+    gap: 0.55rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .roast-ledger__lot-btn {
+    text-align: left;
+    min-height: 64px;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid var(--roast-line-strong);
+    border-radius: var(--roast-r-sm);
+    background-color: var(--roast-card);
+    color: var(--roast-ink);
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    cursor: pointer;
+    transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+  }
+
+  .roast-ledger__lot-btn:hover {
+    border-color: var(--roast-ink);
+  }
+
+  .roast-ledger__lot-btn[aria-pressed='true'] {
+    background-color: var(--roast-ink);
+    border-color: var(--roast-ink);
+    color: var(--roast-bg);
+  }
+
+  .roast-ledger__lot-code {
+    font-family: var(--roast-font-mono);
+    font-size: 0.68rem;
+    opacity: 0.8;
+  }
+
+  .roast-ledger__lot-name {
+    font-family: var(--roast-font-display);
+    font-size: 0.98rem;
+    font-weight: 600;
+  }
+
+  .roast-ledger__lot-country {
+    font-size: 0.76rem;
+    opacity: 0.78;
+  }
+
+  .roast-ledger__sheet {
+    background-color: var(--roast-card);
+    border: 1px solid var(--roast-line-strong);
+    border-radius: var(--roast-r-sm);
+    padding: 1.5rem;
+  }
+
+  .roast-ledger__sheet-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding-bottom: 1.15rem;
+    border-bottom: 1px solid var(--roast-line);
+    margin-bottom: 1.25rem;
+  }
+
+  .roast-ledger__active-code {
+    font-family: var(--roast-font-mono);
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--roast-terracotta);
+  }
+
+  .roast-ledger__active-title {
+    margin: 0.2rem 0 0.2rem;
+    font-family: var(--roast-font-display);
+    font-size: 1.55rem;
+    font-weight: 600;
+  }
+
+  .roast-ledger__active-producer {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--roast-muted);
+  }
+
+  .roast-ledger__total-box {
+    padding: 0.65rem 1rem;
+    background-color: var(--roast-parchment);
+    border: 1px solid var(--roast-line-strong);
+    border-radius: var(--roast-r-xs);
+    text-align: right;
+  }
+
+  .roast-ledger__total-label {
+    display: block;
+    font-family: var(--roast-font-mono);
+    font-size: 0.64rem;
+    letter-spacing: 0.1em;
+    color: var(--roast-muted);
+  }
+
+  .roast-ledger__total-val {
+    font-family: var(--roast-font-mono);
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--roast-ink);
+  }
+
+  .roast-ledger__stacked-wrap {
+    margin-bottom: 1.4rem;
+  }
+
+  .roast-ledger__stacked-label {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    font-family: var(--roast-font-mono);
+    font-size: 0.74rem;
+    color: var(--roast-muted);
+    margin-bottom: 0.5rem;
+  }
+
+  .roast-ledger__stacked-share {
+    color: var(--roast-sage);
+    font-weight: 600;
+  }
+
+  .roast-ledger__stacked {
+    display: flex;
+    height: 22px;
+    border-radius: var(--roast-r-xs);
+    overflow: hidden;
+    border: 1px solid var(--roast-line-strong);
+    background-color: var(--roast-parchment);
+  }
+
+  .roast-ledger__seg {
+    height: 100%;
+    transition: width 0.3s ease;
+  }
+
+  .roast-ledger__seg--sage,
+  .roast-ledger__swatch--sage { background-color: var(--roast-sage); }
+  .roast-ledger__seg--cobalt,
+  .roast-ledger__swatch--cobalt { background-color: var(--roast-cobalt); }
+  .roast-ledger__seg--ochre,
+  .roast-ledger__swatch--ochre { background-color: var(--roast-ochre); }
+  .roast-ledger__seg--plum,
+  .roast-ledger__swatch--plum { background-color: var(--roast-plum); }
+  .roast-ledger__seg--terracotta,
+  .roast-ledger__swatch--terracotta { background-color: var(--roast-terracotta); }
+  .roast-ledger__seg--ink,
+  .roast-ledger__swatch--ink { background-color: var(--roast-ink); }
+
+  .roast-ledger__benchmark {
+    padding: 1rem 1.15rem;
+    border: 1px solid var(--roast-line);
+    border-radius: var(--roast-r-sm);
+    background-color: var(--roast-bg);
+    margin-bottom: 1.4rem;
+  }
+
+  .roast-ledger__bench-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .roast-ledger__bench-title {
+    font-family: var(--roast-font-mono);
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 600;
+  }
+
+  .roast-ledger__bench-badge {
+    padding: 0.22rem 0.6rem;
+    border-radius: 2px;
+    background-color: var(--roast-sage);
+    color: var(--roast-on-accent);
+    font-family: var(--roast-font-mono);
+    font-size: 0.74rem;
+    font-weight: 600;
+  }
+
+  .roast-ledger__bench-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .roast-ledger__bench-row {
+    display: grid;
+    grid-template-columns: 165px minmax(0, 1fr) 82px;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.82rem;
+  }
+
+  @media (max-width: 560px) {
+    .roast-ledger__bench-row {
+      grid-template-columns: 1fr auto;
+    }
+
+    .roast-ledger__bench-track {
+      grid-column: 1 / -1;
+      order: 3;
+    }
+  }
+
+  .roast-ledger__bench-name {
+    color: var(--roast-muted);
+    font-weight: 500;
+  }
+
+  .roast-ledger__bench-track {
+    height: 12px;
+    background-color: var(--roast-parchment);
+    border: 1px solid var(--roast-line);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .roast-ledger__bench-fill {
+    height: 100%;
+    transition: width 0.3s ease;
+  }
+
+  .roast-ledger__bench-fill--tala {
+    background-color: var(--roast-sage);
+  }
+
+  .roast-ledger__bench-fill--ft {
+    background-color: var(--roast-line-strong);
+  }
+
+  .roast-ledger__bench-val {
+    font-family: var(--roast-font-mono);
+    font-weight: 600;
+    text-align: right;
+  }
+
+  .roast-ledger__table-wrap {
+    overflow-x: auto;
+  }
+
+  .roast-ledger__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+  }
+
+  .roast-ledger__table th {
+    text-align: left;
+    padding: 0.65rem 0.5rem;
+    border-bottom: 1px solid var(--roast-line-strong);
+    font-family: var(--roast-font-mono);
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--roast-muted);
+  }
+
+  .roast-ledger__table td {
+    padding: 0.7rem 0.5rem;
+    border-bottom: 1px solid var(--roast-line);
+    vertical-align: middle;
+  }
+
+  .roast-ledger__table th.is-num,
+  .roast-ledger__table td.is-num {
+    text-align: right;
+    font-family: var(--roast-font-mono);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .roast-ledger__note-cell {
+    color: var(--roast-muted);
+  }
+
+  .roast-ledger__swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    margin-right: 0.5rem;
+    vertical-align: middle;
+  }
+</style>

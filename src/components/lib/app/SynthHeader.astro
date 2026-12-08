@@ -1,0 +1,471 @@
+---
+/**
+ * SynthHeader — Precision hardware navigation bar for KLANGWERK modular lab:
+ * machined brand emblem, model serial readout, LED-indicated nav links,
+ * light/dark anodized chassis toggle, and accessible mobile drawer.
+ *
+ * @param {Array<{label: string, href: string}>} items - Navigation items.
+ * @param {string} currentPath - Active route path (receives aria-current="page" and LED indicator).
+ * @param {string} brand - Brand wordmark (default: "KLANGWERK").
+ * @param {string} serial - Hardware series label (default: "KW-SERIES IV").
+ * @param {string} homeHref - URL for the brand link.
+ * @param {string} ctaHref - URL for the primary header action.
+ * @param {string} ctaLabel - Label for the primary header action.
+ * @param {string} class - Additional CSS class for the root element.
+ *
+ * Accessibility: Landmark <header> and <nav>, active page aria-current,
+ * aria-pressed theme toggle, aria-expanded mobile drawer with Escape close,
+ * 44px minimum touch targets, and 2px focus-visible rings.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import '../templates/synth-lab/synth-theme.css';
+import { synthBrand, synthRoutes, getSynthNav, type SynthRouteMap } from '../templates/synth-lab/data';
+
+interface OwnProps {
+  items?: Array<{ label: string; href: string }>;
+  routes?: SynthRouteMap;
+  currentPath?: string;
+  brand?: string;
+  serial?: string;
+  homeHref?: string;
+  ctaHref?: string;
+  ctaLabel?: string;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'header'>, keyof OwnProps | 'class'> & { class?: string };
+
+const {
+  routes = synthRoutes,
+  items,
+  currentPath = '',
+  brand = synthBrand.name,
+  serial = synthBrand.series,
+  homeHref,
+  ctaHref,
+  ctaLabel = 'Patch Lab',
+  class: classAttr,
+  ...rest
+} = Astro.props;
+
+const navItems = items ?? getSynthNav(routes);
+const resolvedHome = homeHref ?? routes.home;
+const resolvedCta = ctaHref ?? routes.patchLab;
+
+const normalize = (p: string) => p.replace(/\/+$/, '') || '/';
+const activeNorm = normalize(currentPath);
+const uid = `synth-hdr-${Math.random().toString(36).slice(2, 8)}`;
+---
+
+<header class:list={['synth-surface', 'synth-hdr', classAttr]} data-synth-header {...rest}>
+  <div class="synth-container synth-hdr__inner">
+    <a class="synth-hdr__brand" href={resolvedHome} aria-label={`${brand} — ${serial} Home`}>
+      <span class="synth-hdr__emblem" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+          <rect x="1" y="1" width="22" height="22" rx="2" stroke="currentColor" stroke-width="1.5" />
+          <circle cx="8" cy="12" r="3.2" stroke="currentColor" stroke-width="1.5" />
+          <line x1="8" y1="8.8" x2="8" y2="11.2" stroke="#FF4D00" stroke-width="1.8" stroke-linecap="round" />
+          <circle cx="16.5" cy="8.5" r="1.7" fill="#FF4D00" />
+          <circle cx="16.5" cy="15.5" r="1.7" stroke="currentColor" stroke-width="1.4" />
+        </svg>
+      </span>
+      <span class="synth-hdr__title-wrap">
+        <span class="synth-hdr__wordmark">{brand}</span>
+        <span class="synth-hdr__serial synth-micro">{serial}</span>
+      </span>
+    </a>
+
+    <nav class="synth-hdr__nav" aria-label="Primary navigation">
+      <ul class="synth-hdr__list" role="list">
+        {navItems.map((item) => {
+          const isActive = normalize(item.href) === activeNorm;
+          return (
+            <li>
+              <a
+                class:list={['synth-hdr__link', isActive && 'synth-hdr__link--active']}
+                href={item.href}
+                aria-current={isActive ? 'page' : undefined}
+              >
+                <span class="synth-hdr__led" aria-hidden="true"></span>
+                <span>{item.label}</span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+
+    <div class="synth-hdr__controls">
+      <button
+        type="button"
+        class="synth-hdr__chassis"
+        data-synth-theme-toggle
+        aria-pressed="false"
+        aria-label="Toggle dark anodized chassis theme"
+        title="Switch Light / Dark Chassis"
+      >
+        <span class="synth-hdr__chassis-dot" aria-hidden="true"></span>
+        <span class="synth-micro" data-synth-theme-label>AL-LIGHT</span>
+      </button>
+
+      <a class="synth-btn synth-btn--accent synth-hdr__cta" href={resolvedCta}>
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M2 8h2.5l2-4.5 3 9 2-4.5H14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span>{ctaLabel}</span>
+      </a>
+
+      <button
+        type="button"
+        class="synth-hdr__menu-btn"
+        aria-expanded="false"
+        aria-controls={`${uid}-drawer`}
+        aria-label="Toggle navigation menu"
+        data-synth-menu-btn
+      >
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <line x1="2.5" y1="5.5" x2="17.5" y2="5.5" stroke="currentColor" stroke-width="1.6" />
+          <line x1="2.5" y1="10" x2="17.5" y2="10" stroke="currentColor" stroke-width="1.6" />
+          <line x1="2.5" y1="14.5" x2="17.5" y2="14.5" stroke="currentColor" stroke-width="1.6" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div id={`${uid}-drawer`} class="synth-hdr__drawer" hidden data-synth-drawer>
+    <div class="synth-container synth-hdr__drawer-inner">
+      <div class="synth-hdr__drawer-meta synth-micro">
+        <span>SIGNAL ROUTING // {serial}</span>
+        <span>±12V EURORACK</span>
+      </div>
+      <ul class="synth-hdr__drawer-list" role="list">
+        {navItems.map((item) => {
+          const isActive = normalize(item.href) === activeNorm;
+          return (
+            <li>
+              <a
+                class:list={['synth-hdr__drawer-link', isActive && 'synth-hdr__drawer-link--active']}
+                href={item.href}
+                aria-current={isActive ? 'page' : undefined}
+              >
+                <span class="synth-hdr__led" aria-hidden="true"></span>
+                <span>{item.label}</span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+      <a class="synth-btn synth-btn--accent synth-hdr__drawer-cta" href={resolvedCta}>
+        {ctaLabel}
+      </a>
+    </div>
+  </div>
+</header>
+
+<style>
+  .synth-hdr {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    background: var(--synth-panel);
+    color: var(--synth-ink);
+    border-bottom: 1px solid var(--synth-line);
+  }
+
+  .synth-hdr__inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 68px;
+  }
+
+  .synth-hdr__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    min-height: 44px;
+    color: var(--synth-ink);
+    text-decoration: none;
+  }
+
+  .synth-hdr__emblem {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    background: var(--synth-face);
+    border: 1px solid var(--synth-line-strong);
+    border-radius: var(--synth-r-xs);
+    flex-shrink: 0;
+  }
+
+  .synth-hdr__title-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    line-height: 1;
+  }
+
+  .synth-hdr__wordmark {
+    font-size: 1.02rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .synth-hdr__serial {
+    color: var(--synth-muted);
+    font-size: 0.66rem;
+  }
+
+  .synth-hdr__nav {
+    display: none;
+  }
+
+  .synth-hdr__list {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .synth-hdr__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 44px;
+    padding: 0 0.8rem;
+    border-radius: var(--synth-r-xs);
+    border: 1px solid transparent;
+    color: var(--synth-muted);
+    font-family: var(--synth-font-mono);
+    font-size: 0.76rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-decoration: none;
+    transition: color 0.18s var(--synth-ease), background-color 0.18s var(--synth-ease), border-color 0.18s var(--synth-ease);
+  }
+
+  .synth-hdr__link:hover {
+    color: var(--synth-ink);
+    background: var(--synth-face);
+    border-color: var(--synth-line);
+  }
+
+  .synth-hdr__link--active {
+    color: var(--synth-ink);
+    background: var(--synth-face);
+    border-color: var(--synth-line-strong);
+    font-weight: 600;
+  }
+
+  .synth-hdr__led {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--synth-line-strong);
+    flex-shrink: 0;
+    transition: background-color 0.18s var(--synth-ease), box-shadow 0.18s var(--synth-ease);
+  }
+
+  .synth-hdr__link--active .synth-hdr__led,
+  .synth-hdr__drawer-link--active .synth-hdr__led {
+    background: var(--synth-accent);
+    box-shadow: 0 0 0 2px var(--synth-accent-soft);
+  }
+
+  .synth-hdr__controls {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .synth-hdr__chassis {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 44px;
+    padding: 0 0.75rem;
+    background: var(--synth-face);
+    color: var(--synth-ink);
+    border: 1px solid var(--synth-line-strong);
+    border-radius: var(--synth-r-xs);
+    cursor: pointer;
+    transition: border-color 0.18s var(--synth-ease), background-color 0.18s var(--synth-ease);
+  }
+
+  .synth-hdr__chassis:hover {
+    border-color: var(--synth-ink);
+  }
+
+  .synth-hdr__chassis-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--synth-led-green);
+  }
+
+  .synth-hdr__chassis[aria-pressed='true'] .synth-hdr__chassis-dot {
+    background: var(--synth-accent);
+  }
+
+  .synth-hdr__cta {
+    display: none;
+  }
+
+  .synth-hdr__menu-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    background: var(--synth-face);
+    color: var(--synth-ink);
+    border: 1px solid var(--synth-line-strong);
+    border-radius: var(--synth-r-xs);
+    cursor: pointer;
+  }
+
+  .synth-hdr__drawer {
+    border-top: 1px solid var(--synth-line);
+    background: var(--synth-bg);
+  }
+
+  .synth-hdr__drawer[hidden] {
+    display: none;
+  }
+
+  .synth-hdr__drawer-inner {
+    padding-block: 1rem 1.25rem;
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .synth-hdr__drawer-meta {
+    display: flex;
+    justify-content: space-between;
+    color: var(--synth-muted);
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--synth-line);
+  }
+
+  .synth-hdr__drawer-list {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .synth-hdr__drawer-link {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-height: 46px;
+    padding: 0 0.75rem;
+    background: var(--synth-face);
+    border: 1px solid var(--synth-line);
+    border-radius: var(--synth-r-xs);
+    color: var(--synth-ink);
+    font-family: var(--synth-font-mono);
+    font-size: 0.82rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-decoration: none;
+  }
+
+  .synth-hdr__drawer-link--active {
+    border-color: var(--synth-ink);
+    font-weight: 600;
+  }
+
+  .synth-hdr__drawer-cta {
+    width: 100%;
+  }
+
+  @media (min-width: 960px) {
+    .synth-hdr__nav {
+      display: block;
+    }
+
+    .synth-hdr__cta {
+      display: inline-flex;
+    }
+
+    .synth-hdr__menu-btn,
+    .synth-hdr__drawer {
+      display: none !important;
+    }
+  }
+</style>
+
+<script>
+  function initSynthHeader(root: HTMLElement) {
+    if (root.dataset.synthBound) return;
+    root.dataset.synthBound = 'true';
+
+    const themeBtn = root.querySelector<HTMLButtonElement>('[data-synth-theme-toggle]');
+    const themeLabel = root.querySelector<HTMLElement>('[data-synth-theme-label]');
+    const menuBtn = root.querySelector<HTMLButtonElement>('[data-synth-menu-btn]');
+    const drawer = root.querySelector<HTMLElement>('[data-synth-drawer]');
+
+    const isDark = () => document.documentElement.dataset.theme === 'dark';
+
+    const syncThemeUI = () => {
+      const dark = isDark();
+      themeBtn?.setAttribute('aria-pressed', String(dark));
+      if (themeLabel) themeLabel.textContent = dark ? 'AN-DARK' : 'AL-LIGHT';
+    };
+
+    syncThemeUI();
+
+    themeBtn?.addEventListener('click', () => {
+      const next = isDark() ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next;
+      try {
+        localStorage.setItem('synth-theme', next);
+      } catch {
+        // storage unavailable
+      }
+      document.querySelectorAll<HTMLElement>('[data-synth-header]').forEach((hdr) => {
+        const btn = hdr.querySelector<HTMLButtonElement>('[data-synth-theme-toggle]');
+        const lbl = hdr.querySelector<HTMLElement>('[data-synth-theme-label]');
+        const darkNow = next === 'dark';
+        btn?.setAttribute('aria-pressed', String(darkNow));
+        if (lbl) lbl.textContent = darkNow ? 'AN-DARK' : 'AL-LIGHT';
+      });
+    });
+
+    const closeDrawer = () => {
+      if (!menuBtn || !drawer) return;
+      menuBtn.setAttribute('aria-expanded', 'false');
+      drawer.hidden = true;
+    };
+
+    menuBtn?.addEventListener('click', () => {
+      if (!drawer) return;
+      const expanded = menuBtn.getAttribute('aria-expanded') === 'true';
+      menuBtn.setAttribute('aria-expanded', String(!expanded));
+      drawer.hidden = expanded;
+    });
+
+    drawer?.querySelectorAll<HTMLAnchorElement>('a').forEach((link) => {
+      link.addEventListener('click', closeDrawer);
+    });
+
+    document.addEventListener('keydown', (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && drawer && !drawer.hidden) {
+        closeDrawer();
+        menuBtn?.focus();
+      }
+    });
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-synth-header]').forEach(initSynthHeader);
+</script>

@@ -1,0 +1,710 @@
+---
+/**
+ * VinylHeader — Editorial masthead navigation for KISSA PRESS.
+ * Features a Tokyo/Madrid catalog stamp, primary navigation links, an Evening/Daylight
+ * listening-bar theme toggle, a live synchronized Crate counter with quick drawer,
+ * and an accessible mobile menu.
+ *
+ * @param {VinylRouteMap} routes - Navigation route URLs.
+ * @param {string} currentPath - Active route path for aria-current highlighting.
+ * @param {string} brandStamp - Top catalog stamp text.
+ * @param {number} initialCrateCount - Optional initial crate badge count before hydration.
+ * @param {string} class - Additional CSS class applied to the root header.
+ *
+ * Accessibility: landmark <header> and <nav>, aria-current="page" on active link,
+ * aria-expanded/aria-controls on mobile menu and crate drawer, Escape closes drawers,
+ * minimum 44x44px interactive touch targets, 2px visible focus rings.
+ */
+import '../templates/vinyl-kissa/vinyl-theme.css';
+import { vinylBrand, vinylRoutes, type VinylRouteMap } from '../templates/vinyl-kissa/data';
+
+interface Props {
+  routes?: VinylRouteMap;
+  currentPath?: string;
+  brandStamp?: string;
+  initialCrateCount?: number;
+  class?: string;
+}
+
+const {
+  routes = vinylRoutes,
+  currentPath = vinylRoutes.home,
+  brandStamp = vinylBrand.stamp,
+  initialCrateCount = 0,
+  class: className = '',
+} = Astro.props;
+
+const navItems = [
+  { label: 'Releases', href: routes.releases },
+  { label: 'Listening Bar', href: routes.listeningBar },
+  { label: 'Pressing Plant', href: routes.pressing },
+  { label: 'Journal', href: routes.journal },
+];
+
+const normalizePath = (p: string) => p.replace(/\/+$/, '') || '/';
+const activeNormalized = normalizePath(currentPath);
+---
+
+<header class:list={['vinyl-surface', 'vk-header', className]} data-vinyl-header>
+  <div class="vk-header__top-strip">
+    <div class="vk-container vk-header__strip-inner">
+      <span class="vk-mono vk-header__stamp">{brandStamp}</span>
+      <span class="vk-mono vk-header__meta">ANALOG PRESSING &amp; LISTENING ROOM · 33⅓ / 45 RPM</span>
+    </div>
+  </div>
+
+  <div class="vk-container vk-header__main">
+    <a
+      href={routes.home}
+      class="vk-header__brand"
+      aria-label={`${vinylBrand.name} — Home`}
+      aria-current={activeNormalized === normalizePath(routes.home) ? 'page' : undefined}
+    >
+      <svg class="vk-header__seal" viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
+        <circle cx="18" cy="18" r="16.5" fill="none" stroke="currentColor" stroke-width="1.25" />
+        <circle cx="18" cy="18" r="11.5" fill="none" stroke="currentColor" stroke-width="0.75" stroke-dasharray="2 2" />
+        <circle cx="18" cy="18" r="5.5" fill="var(--vk-obi)" />
+        <circle cx="18" cy="18" r="1.6" fill="var(--vk-bg)" />
+      </svg>
+      <span class="vk-header__brand-copy">
+        <span class="vk-header__wordmark">{vinylBrand.name}</span>
+        <span class="vk-header__jp" lang="ja">{vinylBrand.jpName}</span>
+      </span>
+    </a>
+
+    <nav class="vk-header__nav" id="vk-primary-nav" aria-label="Primary navigation" data-vinyl-nav>
+      <ul class="vk-header__nav-list">
+        {navItems.map((item) => {
+          const isActive =
+            activeNormalized === normalizePath(item.href) ||
+            (item.href === routes.releases && activeNormalized.startsWith(normalizePath(routes.releases) + '/'));
+          return (
+            <li>
+              <a
+                href={item.href}
+                class="vk-header__link"
+                aria-current={isActive ? 'page' : undefined}
+              >
+                {item.label}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+
+    <div class="vk-header__actions">
+      <button
+        type="button"
+        class="vk-header__icon-btn"
+        data-vinyl-theme-toggle
+        aria-pressed="false"
+        aria-label="Switch to Evening listening-bar dark theme"
+      >
+        <svg class="vk-icon-sun" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <circle cx="10" cy="10" r="3.6" />
+          <path d="M10 2.2v2.1M10 15.7v2.1M2.2 10h2.1M15.7 10h2.1M4.5 4.5l1.5 1.5M14 14l1.5 1.5M15.5 4.5L14 6M6 14l-1.5 1.5" stroke-linecap="round" />
+        </svg>
+        <svg class="vk-icon-moon" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M15.8 12.6A6.5 6.5 0 0 1 7.4 4.2a6.6 6.6 0 1 0 8.4 8.4Z" stroke-linejoin="round" />
+        </svg>
+        <span class="vk-mono vk-header__btn-label" data-vinyl-theme-label>Evening</span>
+      </button>
+
+      <div class="vk-header__crate-wrap">
+        <button
+          type="button"
+          class="vk-header__crate-btn"
+          data-vinyl-crate-toggle
+          aria-expanded="false"
+          aria-controls="vk-crate-drawer"
+          aria-label="Open record crate"
+        >
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <rect x="2.5" y="6.5" width="15" height="10.5" rx="1" />
+            <path d="M5 6.5V4.5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v2M7.5 10.5h5" stroke-linecap="round" />
+          </svg>
+          <span class="vk-mono">Crate</span>
+          <span class="vk-header__badge vk-mono" data-vinyl-crate-count aria-live="polite">{initialCrateCount}</span>
+        </button>
+
+        <div
+          id="vk-crate-drawer"
+          class="vk-crate-drawer"
+          role="region"
+          aria-label="Selected vinyl crate"
+          hidden
+          data-vinyl-crate-drawer
+        >
+          <div class="vk-crate-drawer__head">
+            <span class="vk-mono vk-crate-drawer__title">HOLDING CRATE</span>
+            <button type="button" class="vk-crate-drawer__close" data-vinyl-crate-close aria-label="Close crate">
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke-linecap="round" />
+              </svg>
+            </button>
+          </div>
+          <div class="vk-crate-drawer__body" data-vinyl-crate-list>
+            <p class="vk-crate-drawer__empty">Your listening crate is empty. Select a pressing from the catalog.</p>
+          </div>
+          <div class="vk-crate-drawer__foot">
+            <div class="vk-crate-drawer__total">
+              <span class="vk-mono">SUBTOTAL</span>
+              <strong class="vk-mono" data-vinyl-crate-total>€0</strong>
+            </div>
+            <div class="vk-crate-drawer__btns">
+              <button type="button" class="vk-btn vk-btn--ghost vk-btn--sm" data-vinyl-crate-clear>Clear</button>
+              <a href={routes.releases} class="vk-btn vk-btn--obi vk-btn--sm">Catalog</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        class="vk-header__menu-btn"
+        data-vinyl-menu-toggle
+        aria-expanded="false"
+        aria-controls="vk-primary-nav"
+        aria-label="Toggle navigation menu"
+      >
+        <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <path d="M3 5.5h14M3 10h14M3 14.5h14" stroke-linecap="round" />
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<style>
+  .vk-header {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    background: var(--vk-bg);
+    border-bottom: 1px solid var(--vk-rule);
+  }
+
+  .vk-header__top-strip {
+    border-bottom: 1px solid var(--vk-rule);
+    background: var(--vk-card);
+  }
+
+  .vk-header__strip-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 30px;
+    padding-block: 0.25rem;
+    font-size: 0.6875rem;
+    letter-spacing: 0.12em;
+    color: var(--vk-muted);
+  }
+
+  .vk-header__stamp {
+    color: var(--vk-ink);
+    font-weight: 500;
+  }
+
+  .vk-header__meta {
+    display: none;
+  }
+
+  @media (min-width: 720px) {
+    .vk-header__meta {
+      display: inline;
+    }
+  }
+
+  .vk-header__main {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 68px;
+    position: relative;
+  }
+
+  .vk-header__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    color: var(--vk-ink);
+    text-decoration: none;
+    min-height: 44px;
+    flex-shrink: 0;
+  }
+
+  .vk-header__seal {
+    flex-shrink: 0;
+    transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .vk-header__brand:hover .vk-header__seal {
+    transform: rotate(90deg);
+  }
+
+  .vk-header__brand-copy {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.05;
+  }
+
+  .vk-header__wordmark {
+    font-family: var(--vk-font-serif);
+    font-size: 1.45rem;
+    letter-spacing: 0.03em;
+  }
+
+  .vk-header__jp {
+    font-size: 0.6875rem;
+    letter-spacing: 0.18em;
+    color: var(--vk-obi);
+  }
+
+  .vk-header__nav {
+    display: none;
+  }
+
+  .vk-header__nav.is-open {
+    display: block;
+    position: absolute;
+    top: calc(100% + 1px);
+    left: 0;
+    right: 0;
+    background: var(--vk-sleeve);
+    border-bottom: 1px solid var(--vk-rule-strong);
+    padding: 0.75rem 1rem 1rem;
+    box-shadow: var(--vk-shadow);
+  }
+
+  .vk-header__nav-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .vk-header__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0.4rem 0.75rem;
+    color: var(--vk-muted);
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    border-bottom: 2px solid transparent;
+    transition: color 0.2s ease, border-color 0.2s ease;
+  }
+
+  .vk-header__link:hover,
+  .vk-header__link[aria-current='page'] {
+    color: var(--vk-ink);
+  }
+
+  .vk-header__link[aria-current='page'] {
+    border-bottom-color: var(--vk-obi);
+  }
+
+  @media (min-width: 880px) {
+    .vk-header__nav {
+      display: block;
+      position: static;
+      background: transparent;
+      border: 0;
+      padding: 0;
+      box-shadow: none;
+    }
+
+    .vk-header__nav-list {
+      flex-direction: row;
+      align-items: center;
+      gap: 0.4rem;
+    }
+  }
+
+  .vk-header__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .vk-header__icon-btn,
+  .vk-header__crate-btn,
+  .vk-header__menu-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0.45rem 0.75rem;
+    border: 1px solid var(--vk-rule-strong);
+    border-radius: 2px;
+    background: var(--vk-sleeve);
+    color: var(--vk-ink);
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+  }
+
+  .vk-header__icon-btn:hover,
+  .vk-header__crate-btn:hover,
+  .vk-header__menu-btn:hover {
+    border-color: var(--vk-ink);
+    background: var(--vk-card);
+  }
+
+  .vk-header__btn-label {
+    display: none;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  @media (min-width: 540px) {
+    .vk-header__btn-label {
+      display: inline;
+    }
+  }
+
+  .vk-icon-sun {
+    display: none;
+  }
+
+  .vk-icon-moon {
+    display: block;
+  }
+
+  :global([data-theme='dark']) .vk-header .vk-icon-sun,
+  .vk-header[data-theme='dark'] .vk-icon-sun {
+    display: block;
+  }
+
+  :global([data-theme='dark']) .vk-header .vk-icon-moon,
+  .vk-header[data-theme='dark'] .vk-icon-moon {
+    display: none;
+  }
+
+  .vk-header__badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.4rem;
+    height: 1.35rem;
+    padding: 0 0.32rem;
+    border-radius: 2px;
+    background: var(--vk-obi);
+    color: var(--vk-on-obi);
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+
+  .vk-header__menu-btn {
+    padding: 0.45rem;
+  }
+
+  @media (min-width: 880px) {
+    .vk-header__menu-btn {
+      display: none;
+    }
+  }
+
+  .vk-header__crate-wrap {
+    position: relative;
+  }
+
+  .vk-crate-drawer {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 0.5rem);
+    width: min(320px, calc(100vw - 2rem));
+    background: var(--vk-sleeve);
+    border: 1px solid var(--vk-rule-strong);
+    box-shadow: var(--vk-shadow);
+    z-index: 80;
+  }
+
+  .vk-crate-drawer__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.7rem 0.9rem;
+    border-bottom: 1px solid var(--vk-rule);
+    background: var(--vk-card);
+  }
+
+  .vk-crate-drawer__title {
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    color: var(--vk-ink);
+  }
+
+  .vk-crate-drawer__close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--vk-ink);
+    cursor: pointer;
+  }
+
+  .vk-crate-drawer__close:hover {
+    border-color: var(--vk-rule-strong);
+  }
+
+  .vk-crate-drawer__body {
+    max-height: 240px;
+    overflow-y: auto;
+    padding: 0.75rem 0.9rem;
+  }
+
+  .vk-crate-drawer__empty {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--vk-muted);
+  }
+
+  .vk-crate-drawer__body :global(.vk-crate-item) {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-block: 0.5rem;
+    border-bottom: 1px solid var(--vk-rule);
+  }
+
+  .vk-crate-drawer__body :global(.vk-crate-item:last-child) {
+    border-bottom: 0;
+  }
+
+  .vk-crate-drawer__body :global(.vk-crate-item__cat) {
+    display: block;
+    font-family: var(--vk-font-mono);
+    font-size: 0.68rem;
+    color: var(--vk-obi);
+    letter-spacing: 0.08em;
+  }
+
+  .vk-crate-drawer__body :global(.vk-crate-item__title) {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--vk-ink);
+  }
+
+  .vk-crate-drawer__body :global(.vk-crate-item__meta) {
+    display: block;
+    font-family: var(--vk-font-mono);
+    font-size: 0.72rem;
+    color: var(--vk-muted);
+  }
+
+  .vk-crate-drawer__body :global(.vk-crate-item__rm) {
+    border: 1px solid var(--vk-rule-strong);
+    background: transparent;
+    color: var(--vk-muted);
+    font-family: var(--vk-font-mono);
+    font-size: 0.68rem;
+    padding: 0.2rem 0.45rem;
+    cursor: pointer;
+    min-height: 28px;
+  }
+
+  .vk-crate-drawer__body :global(.vk-crate-item__rm:hover) {
+    border-color: var(--vk-obi);
+    color: var(--vk-obi);
+  }
+
+  .vk-crate-drawer__foot {
+    padding: 0.75rem 0.9rem;
+    border-top: 1px solid var(--vk-rule);
+    background: var(--vk-card);
+  }
+
+  .vk-crate-drawer__total {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.65rem;
+    font-size: 0.82rem;
+  }
+
+  .vk-crate-drawer__btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+  }
+</style>
+
+<script>
+  interface CrateEntry {
+    catalogNo: string;
+    title: string;
+    artist: string;
+    priceEur: number;
+    qty: number;
+  }
+
+  const STORAGE_KEY = 'kissa-crate';
+  const THEME_KEY = 'kissa-theme';
+
+  const readCrate = (): CrateEntry[] => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      const parsed: unknown = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as CrateEntry[]) : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const writeCrate = (items: CrateEntry[]) => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    } catch {
+      // ignore storage errors
+    }
+    window.dispatchEvent(new CustomEvent('vinyl:crate-change', { detail: items }));
+  };
+
+  document.querySelectorAll<HTMLElement>('[data-vinyl-header]').forEach((header) => {
+    if (header.dataset.vinylInit === '1') return;
+    header.dataset.vinylInit = '1';
+
+    const menuBtn = header.querySelector<HTMLButtonElement>('[data-vinyl-menu-toggle]');
+    const nav = header.querySelector<HTMLElement>('[data-vinyl-nav]');
+    const themeBtn = header.querySelector<HTMLButtonElement>('[data-vinyl-theme-toggle]');
+    const themeLabel = header.querySelector<HTMLElement>('[data-vinyl-theme-label]');
+    const crateBtn = header.querySelector<HTMLButtonElement>('[data-vinyl-crate-toggle]');
+    const crateDrawer = header.querySelector<HTMLElement>('[data-vinyl-crate-drawer]');
+    const crateClose = header.querySelector<HTMLButtonElement>('[data-vinyl-crate-close]');
+    const crateCount = header.querySelector<HTMLElement>('[data-vinyl-crate-count]');
+    const crateList = header.querySelector<HTMLElement>('[data-vinyl-crate-list]');
+    const crateTotal = header.querySelector<HTMLElement>('[data-vinyl-crate-total]');
+    const crateClear = header.querySelector<HTMLButtonElement>('[data-vinyl-crate-clear]');
+
+    const isFullTemplate = document.body.classList.contains('vinyl-body');
+
+    const getTheme = (): 'light' | 'dark' => {
+      if (isFullTemplate) {
+        return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+      }
+      return header.dataset.theme === 'dark' ? 'dark' : 'light';
+    };
+
+    const syncThemeUi = () => {
+      const dark = getTheme() === 'dark';
+      if (themeBtn) {
+        themeBtn.setAttribute('aria-pressed', String(dark));
+        themeBtn.setAttribute(
+          'aria-label',
+          dark ? 'Switch to Daylight rice-paper theme' : 'Switch to Evening listening-bar dark theme',
+        );
+      }
+      if (themeLabel) {
+        themeLabel.textContent = dark ? 'Daylight' : 'Evening';
+      }
+    };
+
+    syncThemeUi();
+
+    themeBtn?.addEventListener('click', () => {
+      const next: 'light' | 'dark' = getTheme() === 'dark' ? 'light' : 'dark';
+      if (isFullTemplate) {
+        document.documentElement.dataset.theme = next;
+        try {
+          localStorage.setItem(THEME_KEY, next);
+        } catch {
+          // ignore
+        }
+      } else {
+        header.dataset.theme = next;
+      }
+      syncThemeUi();
+    });
+
+    const setMenu = (open: boolean) => {
+      menuBtn?.setAttribute('aria-expanded', String(open));
+      nav?.classList.toggle('is-open', open);
+    };
+
+    menuBtn?.addEventListener('click', () => {
+      const open = menuBtn.getAttribute('aria-expanded') !== 'true';
+      setMenu(open);
+    });
+
+    const renderCrate = () => {
+      const items = readCrate();
+      const totalQty = items.reduce((sum, item) => sum + item.qty, 0);
+      const totalEur = items.reduce((sum, item) => sum + item.priceEur * item.qty, 0);
+      if (crateCount) crateCount.textContent = String(totalQty);
+      if (crateTotal) crateTotal.textContent = `€${totalEur}`;
+      if (!crateList) return;
+
+      if (items.length === 0) {
+        crateList.innerHTML =
+          '<p class="vk-crate-drawer__empty">Your listening crate is empty. Select a pressing from the catalog.</p>';
+        return;
+      }
+
+      crateList.innerHTML = '';
+      items.forEach((item) => {
+        const row = document.createElement('div');
+        row.className = 'vk-crate-item';
+        row.innerHTML = `
+          <div>
+            <span class="vk-crate-item__cat">${item.catalogNo}</span>
+            <span class="vk-crate-item__title">${item.title}</span>
+            <span class="vk-crate-item__meta">Qty ${item.qty} · €${item.priceEur * item.qty}</span>
+          </div>
+          <button type="button" class="vk-crate-item__rm" data-rm="${item.catalogNo}">Remove</button>
+        `;
+        row.querySelector<HTMLButtonElement>('[data-rm]')?.addEventListener('click', () => {
+          const updated = readCrate().filter((entry) => entry.catalogNo !== item.catalogNo);
+          writeCrate(updated);
+        });
+        crateList.appendChild(row);
+      });
+    };
+
+    renderCrate();
+    window.addEventListener('vinyl:crate-change', renderCrate);
+
+    const setDrawer = (open: boolean) => {
+      if (!crateDrawer || !crateBtn) return;
+      crateDrawer.hidden = !open;
+      crateBtn.setAttribute('aria-expanded', String(open));
+      if (open) renderCrate();
+    };
+
+    crateBtn?.addEventListener('click', () => {
+      const open = crateBtn.getAttribute('aria-expanded') !== 'true';
+      setDrawer(open);
+    });
+
+    crateClose?.addEventListener('click', () => setDrawer(false));
+    crateClear?.addEventListener('click', () => writeCrate([]));
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (crateBtn?.getAttribute('aria-expanded') === 'true') {
+          setDrawer(false);
+          crateBtn.focus();
+        }
+        if (menuBtn?.getAttribute('aria-expanded') === 'true') {
+          setMenu(false);
+          menuBtn.focus();
+        }
+      }
+    });
+  });
+</script>

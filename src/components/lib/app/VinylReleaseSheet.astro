@@ -1,0 +1,637 @@
+---
+/**
+ * VinylReleaseSheet — Collector's archival liner-notes sheet for a single pressing.
+ * Presents Side A / Side B tracklists with tabular durations, mastering & lacquer studio
+ * credits, dead-wax matrix runout etching, numbered edition progress bar, and an interactive
+ * quantity stepper + Add-to-Crate order button.
+ *
+ * @param {VinylRelease} release - Vinyl release metadata (defaults to KSP-042).
+ * @param {string} backHref - Link back to the release catalog.
+ * @param {string} class - Additional CSS class applied to the root section.
+ *
+ * Accessibility: accessible role="progressbar" with aria-valuenow/min/max on the edition
+ * bar, labelled stepper controls, aria-live="polite" crate confirmation, semantic <dl> ledger.
+ */
+import '../templates/vinyl-kissa/vinyl-theme.css';
+import {
+  featuredRelease,
+  formatTotalRuntime,
+  vinylRoutes,
+  type VinylRelease,
+} from '../templates/vinyl-kissa/data';
+
+interface Props {
+  release?: VinylRelease;
+  backHref?: string;
+  class?: string;
+}
+
+const {
+  release = featuredRelease,
+  backHref = vinylRoutes.releases,
+  class: className = '',
+} = Astro.props;
+
+const claimed = release.editionSize - release.stockRemaining;
+const claimedPct = Math.round((claimed / Math.max(1, release.editionSize)) * 100);
+const soldOut = release.stockRemaining === 0;
+---
+
+<section class:list={['vinyl-surface', 'vk-sheet', className]} data-vinyl-sheet>
+  <div class="vk-container">
+    <div class="vk-sheet__crumb vk-mono">
+      <a href={backHref}>← BACK TO CATALOG</a>
+      <span>PRESSING SHEET · {release.catalogNo}</span>
+    </div>
+
+    <div class="vk-sheet__top">
+      <!-- Sleeve Thumbnail & Obi -->
+      <div class="vk-sheet__jacket" style={`--sh-paper:${release.palette.paper};--sh-primary:${release.palette.primary};--sh-secondary:${release.palette.secondary};--sh-accent:${release.palette.accent};`}>
+        <div class="vk-sheet__obi" aria-hidden="true">
+          <span class="vk-mono vk-sheet__obi-top">STEREO</span>
+          <span class="vk-sheet__obi-jp" lang="ja">{release.jpObiTag}</span>
+          <span class="vk-mono vk-sheet__obi-cat">{release.catalogNo}</span>
+        </div>
+        <div class="vk-sheet__art">
+          <svg viewBox="0 0 220 220" aria-hidden="true">
+            <circle cx="112" cy="110" r="82" fill="none" stroke={release.palette.primary} stroke-width="1.3" />
+            <circle cx="112" cy="110" r="60" fill="none" stroke={release.palette.primary} stroke-width="1" stroke-dasharray="3 4" />
+            <circle cx="112" cy="110" r="38" fill={release.palette.primary} />
+            <path d="M 112 72 A 38 38 0 0 1 150 110 L 112 110 Z" fill={release.palette.secondary} />
+            <circle cx="112" cy="110" r="10" fill={release.palette.paper} />
+            <line x1="16" y1="110" x2="204" y2="110" stroke={release.palette.accent} stroke-width="1" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- Editorial Summary & Order Box -->
+      <div class="vk-sheet__intro">
+        <p class="vk-kicker">{release.catalogNo} · {release.genre.toUpperCase()} · {release.year}</p>
+        <h1 class="vk-serif vk-sheet__title">{release.title}</h1>
+        <p class="vk-sheet__artist">
+          {release.artist} <span class="vk-sheet__jp" lang="ja">({release.jpSubtitle})</span>
+        </p>
+        <p class="vk-sheet__liner">{release.summary}</p>
+        <p class="vk-sheet__note">{release.linerNote}</p>
+
+        <!-- Numbered Edition Bar -->
+        <div class="vk-edition">
+          <div class="vk-edition__row vk-mono">
+            <span>NUMBERED EDITION PROGRESS</span>
+            <span>{claimed} / {release.editionSize} CLAIMED ({release.stockRemaining} LEFT)</span>
+          </div>
+          <div
+            class="vk-edition__bar"
+            role="progressbar"
+            aria-label="Edition copies claimed"
+            aria-valuemin={0}
+            aria-valuemax={release.editionSize}
+            aria-valuenow={claimed}
+          >
+            <div class="vk-edition__fill" style={`width: ${claimedPct}%`}></div>
+          </div>
+        </div>
+
+        <!-- Order Controls -->
+        <div class="vk-sheet__order">
+          <div class="vk-sheet__price-box">
+            <span class="vk-mono vk-sheet__price">€{release.priceEur}</span>
+            <span class="vk-mono vk-sheet__jpy">{release.priceJpy} · {release.weight} · {release.rpm} RPM</span>
+          </div>
+
+          <div class="vk-sheet__controls">
+            <div class="vk-stepper" role="group" aria-label="Copy quantity">
+              <button type="button" class="vk-stepper__btn" data-vs-dec aria-label="Decrease quantity" disabled={soldOut}>−</button>
+              <span class="vk-stepper__val vk-mono" data-vs-qty aria-live="polite">1</span>
+              <button type="button" class="vk-stepper__btn" data-vs-inc aria-label="Increase quantity" disabled={soldOut}>+</button>
+            </div>
+
+            <button
+              type="button"
+              class="vk-btn vk-btn--obi"
+              disabled={soldOut}
+              data-vs-add
+              data-cat={release.catalogNo}
+              data-title={release.title}
+              data-artist={release.artist}
+              data-price={release.priceEur}
+              data-max={Math.min(5, release.stockRemaining)}
+            >
+              {soldOut ? 'Edition Exhausted' : 'Reserve in Crate'}
+            </button>
+          </div>
+        </div>
+        <p class="vk-sheet__feedback vk-mono" aria-live="polite" data-vs-feedback></p>
+      </div>
+    </div>
+
+    <!-- Side A & Side B Tracklists -->
+    <div class="vk-sides">
+      <div class="vk-side-col">
+        <div class="vk-side-col__head vk-mono">
+          <span>SIDE A · {release.rpm} RPM</span>
+          <span>TOTAL {formatTotalRuntime(release.sideA)}</span>
+        </div>
+        <ol class="vk-side-list">
+          {release.sideA.map((t) => (
+            <li>
+              <span class="vk-side-list__num vk-mono">{t.number}</span>
+              <span class="vk-side-list__copy">
+                <strong>{t.title}</strong>
+                {t.note && <small>{t.note}</small>}
+              </span>
+              <span class="vk-side-list__dur vk-mono">{t.duration}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      <div class="vk-side-col">
+        <div class="vk-side-col__head vk-mono">
+          <span>SIDE B · {release.rpm} RPM</span>
+          <span>TOTAL {formatTotalRuntime(release.sideB)}</span>
+        </div>
+        <ol class="vk-side-list">
+          {release.sideB.map((t) => (
+            <li>
+              <span class="vk-side-list__num vk-mono">{t.number}</span>
+              <span class="vk-side-list__copy">
+                <strong>{t.title}</strong>
+                {t.note && <small>{t.note}</small>}
+              </span>
+              <span class="vk-side-list__dur vk-mono">{t.duration}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
+
+    <!-- Technical Production Ledger -->
+    <div class="vk-credits">
+      <div class="vk-credits__head">
+        <h2 class="vk-serif vk-credits__title">Production &amp; Matrix Ledger</h2>
+        <span class="vk-matrix-stamp vk-mono">ETCHING: {release.matrixRunout}</span>
+      </div>
+
+      <dl class="vk-credits__grid">
+        <div class="vk-credits__item">
+          <dt>MASTERING ENGINEER</dt>
+          <dd>{release.masteringEngineer}</dd>
+        </div>
+        <div class="vk-credits__item">
+          <dt>LACQUER CUT STUDIO</dt>
+          <dd>{release.lacquerStudio}</dd>
+        </div>
+        <div class="vk-credits__item">
+          <dt>PRESSING PLANT</dt>
+          <dd>{release.pressingPlant}</dd>
+        </div>
+        <div class="vk-credits__item">
+          <dt>JACKET &amp; OBI SPEC</dt>
+          <dd>{release.sleeveSpec}</dd>
+        </div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<style>
+  .vk-sheet {
+    padding-block: clamp(2rem, 5vw, 4rem);
+    border-bottom: 1px solid var(--vk-rule);
+  }
+
+  .vk-sheet__crumb {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-bottom: 1.25rem;
+    margin-bottom: 2rem;
+    border-bottom: 1px solid var(--vk-rule);
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    color: var(--vk-muted);
+  }
+
+  .vk-sheet__crumb a {
+    color: var(--vk-ink);
+    text-decoration: none;
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .vk-sheet__crumb a:hover {
+    color: var(--vk-obi);
+  }
+
+  .vk-sheet__top {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: clamp(1.75rem, 4vw, 3.25rem);
+    align-items: start;
+    margin-bottom: 2.5rem;
+  }
+
+  @media (min-width: 860px) {
+    .vk-sheet__top {
+      grid-template-columns: minmax(260px, 360px) 1fr;
+    }
+  }
+
+  .vk-sheet__jacket {
+    display: grid;
+    grid-template-columns: 48px 1fr;
+    aspect-ratio: 1;
+    background: var(--sh-paper);
+    border: 1px solid var(--vk-rule-strong);
+    box-shadow: var(--vk-sleeve-shadow);
+  }
+
+  .vk-sheet__obi {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 0.25rem;
+    background: #B83220;
+    color: #FBF8F1;
+    border-right: 1px solid rgba(20, 18, 16, 0.22);
+  }
+
+  .vk-sheet__obi-top {
+    font-size: 0.52rem;
+    letter-spacing: 0.12em;
+    border: 1px solid rgba(251, 248, 241, 0.6);
+    padding: 0.1rem 0.2rem;
+  }
+
+  .vk-sheet__obi-jp {
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    font-size: 0.8rem;
+    letter-spacing: 0.16em;
+  }
+
+  .vk-sheet__obi-cat {
+    font-size: 0.58rem;
+  }
+
+  .vk-sheet__art {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+  }
+
+  .vk-sheet__art svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .vk-sheet__title {
+    margin: 0 0 0.4rem;
+    font-size: clamp(2.2rem, 5vw, 3.6rem);
+  }
+
+  .vk-sheet__artist {
+    margin: 0 0 1rem;
+    font-size: 1.05rem;
+    font-weight: 500;
+  }
+
+  .vk-sheet__jp {
+    color: var(--vk-muted);
+    font-weight: 400;
+    margin-left: 0.35rem;
+  }
+
+  .vk-sheet__liner {
+    margin: 0 0 0.75rem;
+    font-size: 1rem;
+    color: var(--vk-ink);
+  }
+
+  .vk-sheet__note {
+    margin: 0 0 1.5rem;
+    font-size: 0.92rem;
+    color: var(--vk-muted);
+  }
+
+  .vk-edition {
+    padding: 0.9rem 1rem;
+    background: var(--vk-card);
+    border: 1px solid var(--vk-rule);
+    margin-bottom: 1.5rem;
+  }
+
+  .vk-edition__row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    margin-bottom: 0.55rem;
+    color: var(--vk-muted);
+  }
+
+  .vk-edition__bar {
+    height: 6px;
+    background: var(--vk-sleeve);
+    border: 1px solid var(--vk-rule-strong);
+  }
+
+  .vk-edition__fill {
+    height: 100%;
+    background: var(--vk-obi);
+  }
+
+  .vk-sheet__order {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--vk-rule);
+  }
+
+  .vk-sheet__price-box {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .vk-sheet__price {
+    font-size: 1.65rem;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .vk-sheet__jpy {
+    font-size: 0.72rem;
+    color: var(--vk-muted);
+  }
+
+  .vk-sheet__controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.7rem;
+  }
+
+  .vk-stepper {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--vk-rule-strong);
+    background: var(--vk-sleeve);
+  }
+
+  .vk-stepper__btn {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: transparent;
+    color: var(--vk-ink);
+    font-size: 1.1rem;
+    cursor: pointer;
+  }
+
+  .vk-stepper__btn:hover:not(:disabled) {
+    background: var(--vk-card);
+  }
+
+  .vk-stepper__val {
+    min-width: 36px;
+    text-align: center;
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+
+  .vk-sheet__feedback {
+    min-height: 1.35rem;
+    margin: 0.7rem 0 0;
+    font-size: 0.76rem;
+    color: var(--vk-olive);
+  }
+
+  /* Side A / B Columns */
+  .vk-sides {
+    display: grid;
+    grid-template-columns: 1fr;
+    border: 1px solid var(--vk-rule-strong);
+    background: var(--vk-sleeve);
+    margin-bottom: 2.25rem;
+  }
+
+  @media (min-width: 780px) {
+    .vk-sides {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .vk-side-col {
+    border-bottom: 1px solid var(--vk-rule-strong);
+  }
+
+  .vk-side-col:last-child {
+    border-bottom: 0;
+  }
+
+  @media (min-width: 780px) {
+    .vk-side-col {
+      border-bottom: 0;
+      border-right: 1px solid var(--vk-rule-strong);
+    }
+    .vk-side-col:last-child {
+      border-right: 0;
+    }
+  }
+
+  .vk-side-col__head {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.75rem 1.15rem;
+    background: var(--vk-card);
+    border-bottom: 1px solid var(--vk-rule);
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    color: var(--vk-obi);
+  }
+
+  .vk-side-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .vk-side-list li {
+    display: grid;
+    grid-template-columns: 36px 1fr auto;
+    align-items: baseline;
+    gap: 0.75rem;
+    padding: 0.85rem 1.15rem;
+    border-bottom: 1px solid var(--vk-rule);
+  }
+
+  .vk-side-list li:last-child {
+    border-bottom: 0;
+  }
+
+  .vk-side-list__num {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--vk-muted);
+  }
+
+  .vk-side-list__copy {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .vk-side-list__copy strong {
+    font-weight: 500;
+    font-size: 0.95rem;
+  }
+
+  .vk-side-list__copy small {
+    font-size: 0.8rem;
+    color: var(--vk-muted);
+  }
+
+  .vk-side-list__dur {
+    font-size: 0.8rem;
+    color: var(--vk-muted);
+  }
+
+  /* Technical Credits Ledger */
+  .vk-credits {
+    padding: 1.5rem;
+    background: var(--vk-card);
+    border: 1px solid var(--vk-rule-strong);
+  }
+
+  .vk-credits__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-bottom: 1rem;
+    margin-bottom: 1.15rem;
+    border-bottom: 1px solid var(--vk-rule);
+  }
+
+  .vk-credits__title {
+    margin: 0;
+    font-size: 1.7rem;
+  }
+
+  .vk-matrix-stamp {
+    padding: 0.3rem 0.65rem;
+    border: 1px dashed var(--vk-rule-strong);
+    background: var(--vk-sleeve);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    color: var(--vk-ink);
+  }
+
+  .vk-credits__grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem 1.5rem;
+    margin: 0;
+  }
+
+  @media (min-width: 680px) {
+    .vk-credits__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .vk-credits__item dt {
+    font-family: var(--vk-font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.13em;
+    color: var(--vk-muted);
+    margin-bottom: 0.2rem;
+  }
+
+  .vk-credits__item dd {
+    margin: 0;
+    font-size: 0.93rem;
+    color: var(--vk-ink);
+  }
+</style>
+
+<script>
+  interface SheetCrateItem {
+    catalogNo: string;
+    title: string;
+    artist: string;
+    priceEur: number;
+    qty: number;
+  }
+
+  const STORAGE_KEY = 'kissa-crate';
+
+  document.querySelectorAll<HTMLElement>('[data-vinyl-sheet]').forEach((sheet) => {
+    if (sheet.dataset.vinylInit === '1') return;
+    sheet.dataset.vinylInit = '1';
+
+    const decBtn = sheet.querySelector<HTMLButtonElement>('[data-vs-dec]');
+    const incBtn = sheet.querySelector<HTMLButtonElement>('[data-vs-inc]');
+    const qtyEl = sheet.querySelector<HTMLElement>('[data-vs-qty]');
+    const addBtn = sheet.querySelector<HTMLButtonElement>('[data-vs-add]');
+    const feedback = sheet.querySelector<HTMLElement>('[data-vs-feedback]');
+
+    const maxQty = Math.max(1, Number(addBtn?.dataset.max || 5));
+    let qty = 1;
+
+    const updateQty = (next: number) => {
+      qty = Math.min(maxQty, Math.max(1, next));
+      if (qtyEl) qtyEl.textContent = String(qty);
+    };
+
+    decBtn?.addEventListener('click', () => updateQty(qty - 1));
+    incBtn?.addEventListener('click', () => updateQty(qty + 1));
+
+    addBtn?.addEventListener('click', () => {
+      if (addBtn.disabled) return;
+      const catalogNo = addBtn.dataset.cat || 'KSP-042';
+      const title = addBtn.dataset.title || '';
+      const artist = addBtn.dataset.artist || '';
+      const priceEur = Number(addBtn.dataset.price || 0);
+
+      let items: SheetCrateItem[] = [];
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) items = JSON.parse(raw) as SheetCrateItem[];
+      } catch {
+        items = [];
+      }
+
+      const found = items.find((i) => i.catalogNo === catalogNo);
+      if (found) {
+        found.qty += qty;
+      } else {
+        items.push({ catalogNo, title, artist, priceEur, qty });
+      }
+
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      } catch {
+        // ignore
+      }
+      window.dispatchEvent(new CustomEvent('vinyl:crate-change', { detail: items }));
+      if (feedback) {
+        feedback.textContent = `Reserved ${qty}× ${catalogNo} (${title}) in your holding crate — €${qty * priceEur}.`;
+      }
+    });
+  });
+</script>

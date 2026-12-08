@@ -1,0 +1,605 @@
+---
+/**
+ * SynthPatchbay — Interactive SVG Eurorack patchbay schematic featuring 4 KLANGWERK
+ * modules (KW-04 Clock/Seq, KW-01 VCO, KW-02 VCF, KW-03 Env + KW-07 VCA).
+ * Users switch between 4 authentic patch recipes to draw color-coded sagging
+ * cubic-bezier patch cables between exact 3.5mm jacks with signal-flow notes
+ * and front-panel knob calibration parameters.
+ *
+ * @param {SynthPatchRecipe[]} recipes - Patch recipes to display.
+ * @param {string} title - Section heading.
+ * @param {string} subtitle - Section description.
+ * @param {string} class - Additional CSS class for the root element.
+ *
+ * Accessibility: Pressed-state recipe selector buttons, aria-live signal-flow
+ * summary and parameter notes, accessible SVG title/description, 44px button
+ * height, and high-contrast cable legend.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import '../templates/synth-lab/synth-theme.css';
+import { synthPatchRecipes, type SynthPatchRecipe } from '../templates/synth-lab/data';
+
+interface OwnProps {
+  recipes?: SynthPatchRecipe[];
+  title?: string;
+  subtitle?: string;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'section'>, keyof OwnProps | 'class'> & { class?: string };
+
+const {
+  recipes = synthPatchRecipes,
+  title = 'Interactive Eurorack Patchbay',
+  subtitle = 'Select a studio patch recipe to inspect real-time cable routing, signal types (Audio, CV, Gate, Clock), and front-panel dial positions.',
+  class: classAttr,
+  ...rest
+} = Astro.props;
+
+const firstRecipe = recipes[0];
+
+// Exact SVG coordinates for 3.5mm patch jacks across the 5 mounted modules in the 820x310 skiff
+const jackCoords: Record<string, { x: number; y: number; label: string }> = {
+  // KW-04 TAKTGEBER (x: 24..172)
+  'kw04-clkin': { x: 58, y: 176, label: 'CLK IN' },
+  'kw04-g1':    { x: 102, y: 176, label: 'GATE 1' },
+  'kw04-g2':    { x: 144, y: 176, label: 'GATE 2' },
+  'kw04-cva':   { x: 58, y: 232, label: 'CV A' },
+  'kw04-acc':   { x: 144, y: 232, label: 'ACCENT' },
+
+  // KW-01 OSZILLATOR (x: 184..332)
+  'kw01-voct':  { x: 218, y: 176, label: '1V/OCT' },
+  'kw01-tzfm':  { x: 262, y: 176, label: 'TZ-FM' },
+  'kw01-sine':  { x: 218, y: 232, label: 'SINE' },
+  'kw01-saw':   { x: 262, y: 232, label: 'SAW' },
+  'kw01-sqr':   { x: 304, y: 232, label: 'SQR' },
+
+  // KW-02 KAMMFILTER (x: 344..492)
+  'kw02-in1':   { x: 378, y: 176, label: 'IN 1' },
+  'kw02-cutcv': { x: 422, y: 176, label: 'CUT CV' },
+  'kw02-rescv': { x: 464, y: 176, label: 'RES CV' },
+  'kw02-lp':    { x: 378, y: 232, label: 'LP OUT' },
+  'kw02-bp':    { x: 464, y: 232, label: 'BP OUT' },
+
+  // KW-03 HÜLLKURVE (x: 504..646)
+  'kw03-triga':  { x: 538, y: 176, label: 'TRIG A' },
+  'kw03-fallcv': { x: 612, y: 176, label: 'FALL CV' },
+  'kw03-enva':   { x: 538, y: 232, label: 'ENV A' },
+  'kw03-envb':   { x: 576, y: 232, label: 'ENV B' },
+  'kw03-eoc':    { x: 612, y: 232, label: 'EOC' },
+
+  // KW-07 VERSTÄRKER (x: 658..796)
+  'kw07-in1':   { x: 696, y: 176, label: 'IN 1' },
+  'kw07-cv1':   { x: 758, y: 176, label: 'CV 1' },
+  'kw07-sum':   { x: 727, y: 232, label: 'SUM OUT' },
+};
+
+const signalColors: Record<string, string> = {
+  audio: '#FF4D00',
+  cv: '#2563EB',
+  gate: '#1F9D55',
+  clock: '#D97706',
+};
+
+const buildCablePath = (fromId: string, toId: string, index: number) => {
+  const a = jackCoords[fromId];
+  const b = jackCoords[toId];
+  if (!a || !b) return '';
+  const dx = Math.abs(b.x - a.x);
+  const sag = Math.min(95, 34 + dx * 0.14 + (index % 3) * 14);
+  const midY = Math.max(a.y, b.y) + sag;
+  return `M ${a.x} ${a.y} C ${a.x} ${midY}, ${b.x} ${midY}, ${b.x} ${b.y}`;
+};
+
+const initialData = JSON.stringify({ recipes, jackCoords, signalColors });
+---
+
+<section class:list={['synth-surface', 'synth-patch', classAttr]} data-synth-patchbay {...rest}>
+  <script type="application/json" data-patch-payload set:html={initialData}></script>
+
+  <div class="synth-container">
+    <div class="synth-patch__header">
+      <div>
+        <span class="synth-micro synth-patch__eyebrow">SIGNAL ROUTING // 3.5MM MONO TS</span>
+        <h2 class="synth-patch__title">{title}</h2>
+        <p class="synth-patch__sub">{subtitle}</p>
+      </div>
+
+      <ul class="synth-patch__legend synth-micro" role="list" aria-label="Cable signal color legend">
+        <li><span class="synth-patch__dot" style="background:#FF4D00;"></span>AUDIO</li>
+        <li><span class="synth-patch__dot" style="background:#2563EB;"></span>CV ±5V</li>
+        <li><span class="synth-patch__dot" style="background:#1F9D55;"></span>GATE</li>
+        <li><span class="synth-patch__dot" style="background:#D97706;"></span>CLOCK</li>
+      </ul>
+    </div>
+
+    <!-- Preset selector -->
+    <div class="synth-patch__tabs" role="group" aria-label="Select modular patch recipe">
+      {recipes.map((recipe, idx) => (
+        <button
+          type="button"
+          class:list={['synth-patch__tab', idx === 0 && 'synth-patch__tab--active']}
+          data-patch-select={recipe.id}
+          aria-pressed={idx === 0 ? 'true' : 'false'}
+        >
+          <span class="synth-micro synth-patch__tab-tag">{recipe.tag} · {recipe.bpm} BPM</span>
+          <span class="synth-patch__tab-name">{recipe.name}</span>
+        </button>
+      ))}
+    </div>
+
+    <!-- SVG Eurorack Skiff Diagram -->
+    <div class="synth-patch__board">
+      <svg
+        class="synth-patch__svg"
+        viewBox="0 0 820 330"
+        role="img"
+        aria-label="Interactive Eurorack modular patchbay cable schematic"
+      >
+        <!-- Outer aluminum skiff rails -->
+        <rect x="6" y="6" width="808" height="318" rx="4" fill="var(--synth-scope-bg)" stroke="var(--synth-line-strong)" stroke-width="1.5" />
+        <rect x="14" y="14" width="792" height="10" rx="1" fill="#2A2A27" />
+        <rect x="14" y="306" width="792" height="10" rx="1" fill="#2A2A27" />
+
+        <!-- 5 Mounted Module Faceplates -->
+        {[
+          { x: 24, w: 148, code: 'KW-04', name: 'TAKTGEBER', knobs: [62, 132] },
+          { x: 184, w: 148, code: 'KW-01', name: 'OSZILLATOR', knobs: [224, 294] },
+          { x: 344, w: 148, code: 'KW-02', name: 'KAMMFILTER', knobs: [384, 454] },
+          { x: 504, w: 142, code: 'KW-03', name: 'HÜLLKURVE', knobs: [544, 608] },
+          { x: 658, w: 138, code: 'KW-07', name: 'VERSTÄRKER', knobs: [696, 758] },
+        ].map((m) => (
+          <g aria-hidden="true">
+            <rect x={m.x} y="28" width={m.w} height="274" rx="2" fill="var(--synth-panel)" stroke="var(--synth-line-strong)" stroke-width="1.2" />
+            <text x={m.x + m.w / 2} y="47" text-anchor="middle" fill="var(--synth-ink)" font-family="var(--synth-font-mono)" font-size="10" font-weight="600">{m.code}</text>
+            <text x={m.x + m.w / 2} y="60" text-anchor="middle" fill="var(--synth-muted)" font-family="var(--synth-font-mono)" font-size="8">{m.name}</text>
+            <line x1={m.x + 12} y1="70" x2={m.x + m.w - 12} y2="70" stroke="var(--synth-line)" stroke-width="1" />
+            <!-- Knobs -->
+            {m.knobs.map((kx) => (
+              <g>
+                <circle cx={kx} cy="108" r="18" fill="var(--synth-face)" stroke="var(--synth-ink)" stroke-width="1.4" />
+                <line x1={kx} y1="108" x2={kx + 8} y2="96" stroke="#FF4D00" stroke-width="2" stroke-linecap="round" />
+                <circle cx={kx} cy="108" r="2.5" fill="var(--synth-ink)" />
+              </g>
+            ))}
+            <line x1={m.x + 12} y1="145" x2={m.x + m.w - 12} y2="145" stroke="var(--synth-line)" stroke-width="1" />
+          </g>
+        ))}
+
+        <!-- 3.5mm Patch Jacks -->
+        <g data-patch-jacks>
+          {Object.entries(jackCoords).map(([id, pos]) => {
+            const isActive = firstRecipe?.cables.some((c) => c.from === id || c.to === id);
+            return (
+              <g data-jack-id={id}>
+                <circle
+                  cx={pos.x}
+                  cy={pos.y}
+                  r="10"
+                  fill="var(--synth-face)"
+                  stroke={isActive ? '#FF4D00' : 'var(--synth-ink)'}
+                  stroke-width={isActive ? '2.2' : '1.4'}
+                  data-jack-ring
+                />
+                <circle cx={pos.x} cy={pos.y} r="4.2" fill="var(--synth-ink)" />
+                <text
+                  x={pos.x}
+                  y={pos.y + 21}
+                  text-anchor="middle"
+                  fill="var(--synth-ink)"
+                  font-family="var(--synth-font-mono)"
+                  font-size="7.5"
+                  font-weight="600"
+                >
+                  {pos.label}
+                </text>
+              </g>
+            );
+          })}
+        </g>
+
+        <!-- Dynamic Patch Cables layer -->
+        <g data-patch-cables fill="none" stroke-linecap="round">
+          {firstRecipe?.cables.map((cable, idx) => {
+            const d = buildCablePath(cable.from, cable.to, idx);
+            const color = signalColors[cable.signal] || '#FF4D00';
+            const a = jackCoords[cable.from];
+            const b = jackCoords[cable.to];
+            return (
+              <g>
+                <path d={d} stroke="rgba(0,0,0,0.28)" stroke-width="6.5" transform="translate(0, 3)" />
+                <path d={d} stroke={color} stroke-width="4" />
+                {a && <circle cx={a.x} cy={a.y} r="5.5" fill={color} stroke="#161616" stroke-width="1.5" />}
+                {b && <circle cx={b.x} cy={b.y} r="5.5" fill={color} stroke="#161616" stroke-width="1.5" />}
+              </g>
+            );
+          })}
+        </g>
+      </svg>
+    </div>
+
+    <!-- Signal flow & knob calibration readout -->
+    {firstRecipe && (
+      <div class="synth-patch__details" aria-live="polite">
+        <div class="synth-patch__card">
+          <span class="synth-micro synth-patch__card-label">PATCH ARCHITECTURE</span>
+          <h3 class="synth-patch__card-title" data-patch-title>{firstRecipe.name}</h3>
+          <p class="synth-patch__card-summary" data-patch-summary>{firstRecipe.summary}</p>
+          <ol class="synth-patch__flow synth-mono" data-patch-flow>
+            {firstRecipe.signalFlow.map((line) => (
+              <li>{line}</li>
+            ))}
+          </ol>
+        </div>
+
+        <div class="synth-patch__card">
+          <span class="synth-micro synth-patch__card-label">FRONT-PANEL CALIBRATION</span>
+          <dl class="synth-patch__knobs" data-patch-knobs>
+            {firstRecipe.knobs.map((k) => (
+              <div class="synth-patch__knob-row">
+                <dt class="synth-micro">{k.module} · {k.control}</dt>
+                <dd class="synth-mono">{k.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </div>
+    )}
+  </div>
+</section>
+
+<style>
+  .synth-patch {
+    background: var(--synth-bg);
+    color: var(--synth-ink);
+    padding-block: clamp(2.5rem, 5vw, 4rem);
+    border-bottom: 1px solid var(--synth-line);
+  }
+
+  .synth-patch__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .synth-patch__eyebrow {
+    display: block;
+    color: var(--synth-accent-ink);
+    margin-bottom: 0.35rem;
+  }
+
+  .synth-patch__title {
+    margin: 0;
+    font-size: clamp(1.5rem, 2.8vw, 2.1rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .synth-patch__sub {
+    margin: 0.45rem 0 0;
+    max-width: 60ch;
+    color: var(--synth-muted);
+    font-size: 0.96rem;
+  }
+
+  .synth-patch__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.85rem;
+    margin: 0;
+    padding: 0.5rem 0.85rem;
+    list-style: none;
+    background: var(--synth-face);
+    border: 1px solid var(--synth-line-strong);
+    border-radius: var(--synth-r-xs);
+  }
+
+  .synth-patch__legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--synth-ink);
+  }
+
+  .synth-patch__dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .synth-patch__tabs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 0.6rem;
+    margin-bottom: 1rem;
+  }
+
+  .synth-patch__tab {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2rem;
+    min-height: 58px;
+    padding: 0.65rem 0.9rem;
+    background: var(--synth-face);
+    color: var(--synth-ink);
+    border: 1px solid var(--synth-line-strong);
+    border-radius: var(--synth-r-xs);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+  }
+
+  .synth-patch__tab:hover {
+    border-color: var(--synth-ink);
+  }
+
+  .synth-patch__tab--active {
+    background: var(--synth-ink);
+    color: var(--synth-face);
+    border-color: var(--synth-ink);
+  }
+
+  .synth-patch__tab-tag {
+    font-size: 0.65rem;
+    color: var(--synth-muted);
+  }
+
+  .synth-patch__tab--active .synth-patch__tab-tag {
+    color: #FF7A40;
+  }
+
+  .synth-patch__tab-name {
+    font-size: 0.95rem;
+    font-weight: 700;
+  }
+
+  .synth-patch__board {
+    background: var(--synth-face);
+    border: 1px solid var(--synth-line-strong);
+    border-radius: var(--synth-r-sm);
+    padding: 0.75rem;
+    overflow-x: auto;
+    margin-bottom: 1rem;
+  }
+
+  .synth-patch__svg {
+    display: block;
+    width: 100%;
+    min-width: 660px;
+    height: auto;
+  }
+
+  .synth-patch__details {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  .synth-patch__card {
+    background: var(--synth-face);
+    border: 1px solid var(--synth-line-strong);
+    border-radius: var(--synth-r-sm);
+    padding: 1.15rem;
+  }
+
+  .synth-patch__card-label {
+    display: block;
+    color: var(--synth-accent-ink);
+    margin-bottom: 0.45rem;
+  }
+
+  .synth-patch__card-title {
+    margin: 0 0 0.4rem;
+    font-size: 1.15rem;
+    font-weight: 700;
+  }
+
+  .synth-patch__card-summary {
+    margin: 0 0 0.9rem;
+    color: var(--synth-muted);
+    font-size: 0.92rem;
+  }
+
+  .synth-patch__flow {
+    margin: 0;
+    padding-left: 1.25rem;
+    display: grid;
+    gap: 0.35rem;
+    font-size: 0.8rem;
+    color: var(--synth-ink);
+  }
+
+  .synth-patch__knobs {
+    margin: 0;
+    display: grid;
+    gap: 0;
+    border-top: 1px solid var(--synth-line);
+  }
+
+  .synth-patch__knob-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding-block: 0.6rem;
+    border-bottom: 1px solid var(--synth-line);
+  }
+
+  .synth-patch__knob-row dt {
+    color: var(--synth-muted);
+  }
+
+  .synth-patch__knob-row dd {
+    margin: 0;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--synth-ink);
+  }
+
+  @media (min-width: 820px) {
+    .synth-patch__details {
+      grid-template-columns: 1.25fr 0.75fr;
+    }
+  }
+</style>
+
+<script>
+  interface PatchCable {
+    from: string;
+    to: string;
+    signal: string;
+    label: string;
+  }
+
+  interface PatchRecipe {
+    id: string;
+    name: string;
+    summary: string;
+    signalFlow: string[];
+    knobs: Array<{ module: string; control: string; value: string }>;
+    cables: PatchCable[];
+  }
+
+  interface PatchPayload {
+    recipes: PatchRecipe[];
+    jackCoords: Record<string, { x: number; y: number; label: string }>;
+    signalColors: Record<string, string>;
+  }
+
+  function initSynthPatchbay(root: HTMLElement) {
+    if (root.dataset.synthBound) return;
+    root.dataset.synthBound = 'true';
+
+    const payloadEl = root.querySelector<HTMLScriptElement>('[data-patch-payload]');
+    if (!payloadEl?.textContent) return;
+
+    let payload: PatchPayload;
+    try {
+      payload = JSON.parse(payloadEl.textContent) as PatchPayload;
+    } catch {
+      return;
+    }
+
+    const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-patch-select]'));
+    const cablesGroup = root.querySelector<SVGGElement>('[data-patch-cables]');
+    const jackGroups = Array.from(root.querySelectorAll<SVGGElement>('[data-jack-id]'));
+    const titleEl = root.querySelector<HTMLElement>('[data-patch-title]');
+    const summaryEl = root.querySelector<HTMLElement>('[data-patch-summary]');
+    const flowEl = root.querySelector<HTMLElement>('[data-patch-flow]');
+    const knobsEl = root.querySelector<HTMLElement>('[data-patch-knobs]');
+
+    const ns = 'http://www.w3.org/2000/svg';
+
+    const renderRecipe = (recipeId: string) => {
+      const recipe = payload.recipes.find((r) => r.id === recipeId);
+      if (!recipe) return;
+
+      tabs.forEach((btn) => {
+        const active = btn.dataset.patchSelect === recipeId;
+        btn.classList.toggle('synth-patch__tab--active', active);
+        btn.setAttribute('aria-pressed', String(active));
+      });
+
+      const activeJacks = new Set<string>();
+      recipe.cables.forEach((c) => {
+        activeJacks.add(c.from);
+        activeJacks.add(c.to);
+      });
+
+      jackGroups.forEach((g) => {
+        const id = g.dataset.jackId || '';
+        const ring = g.querySelector<SVGCircleElement>('[data-jack-ring]');
+        if (!ring) return;
+        const on = activeJacks.has(id);
+        ring.setAttribute('stroke', on ? '#FF4D00' : 'var(--synth-ink)');
+        ring.setAttribute('stroke-width', on ? '2.2' : '1.4');
+      });
+
+      if (cablesGroup) {
+        cablesGroup.innerHTML = '';
+        recipe.cables.forEach((cable, idx) => {
+          const a = payload.jackCoords[cable.from];
+          const b = payload.jackCoords[cable.to];
+          if (!a || !b) return;
+          const dx = Math.abs(b.x - a.x);
+          const sag = Math.min(95, 34 + dx * 0.14 + (idx % 3) * 14);
+          const midY = Math.max(a.y, b.y) + sag;
+          const d = `M ${a.x} ${a.y} C ${a.x} ${midY}, ${b.x} ${midY}, ${b.x} ${b.y}`;
+          const color = payload.signalColors[cable.signal] || '#FF4D00';
+
+          const g = document.createElementNS(ns, 'g');
+
+          const shadow = document.createElementNS(ns, 'path');
+          shadow.setAttribute('d', d);
+          shadow.setAttribute('stroke', 'rgba(0,0,0,0.28)');
+          shadow.setAttribute('stroke-width', '6.5');
+          shadow.setAttribute('transform', 'translate(0, 3)');
+
+          const wire = document.createElementNS(ns, 'path');
+          wire.setAttribute('d', d);
+          wire.setAttribute('stroke', color);
+          wire.setAttribute('stroke-width', '4');
+
+          const plugA = document.createElementNS(ns, 'circle');
+          plugA.setAttribute('cx', String(a.x));
+          plugA.setAttribute('cy', String(a.y));
+          plugA.setAttribute('r', '5.5');
+          plugA.setAttribute('fill', color);
+          plugA.setAttribute('stroke', '#161616');
+          plugA.setAttribute('stroke-width', '1.5');
+
+          const plugB = document.createElementNS(ns, 'circle');
+          plugB.setAttribute('cx', String(b.x));
+          plugB.setAttribute('cy', String(b.y));
+          plugB.setAttribute('r', '5.5');
+          plugB.setAttribute('fill', color);
+          plugB.setAttribute('stroke', '#161616');
+          plugB.setAttribute('stroke-width', '1.5');
+
+          g.append(shadow, wire, plugA, plugB);
+          cablesGroup.appendChild(g);
+        });
+      }
+
+      if (titleEl) titleEl.textContent = recipe.name;
+      if (summaryEl) summaryEl.textContent = recipe.summary;
+
+      if (flowEl) {
+        flowEl.innerHTML = '';
+        recipe.signalFlow.forEach((step) => {
+          const li = document.createElement('li');
+          li.textContent = step;
+          flowEl.appendChild(li);
+        });
+      }
+
+      if (knobsEl) {
+        knobsEl.innerHTML = '';
+        recipe.knobs.forEach((k) => {
+          const row = document.createElement('div');
+          row.className = 'synth-patch__knob-row';
+          const dt = document.createElement('dt');
+          dt.className = 'synth-micro';
+          dt.textContent = `${k.module} · ${k.control}`;
+          const dd = document.createElement('dd');
+          dd.className = 'synth-mono';
+          dd.textContent = k.value;
+          row.append(dt, dd);
+          knobsEl.appendChild(row);
+        });
+      }
+    };
+
+    tabs.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.patchSelect) renderRecipe(btn.dataset.patchSelect);
+      });
+    });
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-synth-patchbay]').forEach(initSynthPatchbay);
+</script>

@@ -1,0 +1,425 @@
+---
+/**
+ * RoastFooter — Editorial roastery footer featuring a 12-month hemisphere
+ * harvest calendar strip, Nordhavn cupping room schedule, quick route links,
+ * and an accessible roast-release dispatch newsletter form.
+ *
+ * @param {RoastRouteMap} routes - Navigation route URLs.
+ * @param {RoastBrand} brand - Brand address, hours, and roaster metadata.
+ * @param {HarvestMonth[]} calendar - 12-month coffee harvest calendar.
+ * @param {string} variant - Surface style (parchment|paper|bordered).
+ * @param {string} size - Padding scale (sm|md|lg).
+ * @param {string} class - Additional CSS class.
+ *
+ * Accessibility: Semantic <footer> landmark, labelled newsletter email input,
+ * aria-live form feedback, readable harvest calendar cells with clear contrast.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import '../templates/coffee-roastery/roast-theme.css';
+import {
+  roastRoutes,
+  roastBrand,
+  harvestCalendar,
+  type RoastRouteMap,
+  type RoastBrand,
+  type HarvestMonth,
+} from '../templates/coffee-roastery/data';
+
+interface Props extends HTMLAttributes<'footer'> {
+  routes?: RoastRouteMap;
+  brand?: RoastBrand;
+  calendar?: HarvestMonth[];
+  variant?: 'parchment' | 'paper' | 'bordered';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  routes = roastRoutes,
+  brand = roastBrand,
+  calendar = harvestCalendar,
+  variant = 'parchment',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+---
+
+<footer
+  class:list={[
+    'roast-surface',
+    'roast-footer',
+    `roast-footer--${variant}`,
+    `roast-footer--${size}`,
+    className,
+  ]}
+  data-roast-footer
+  {...rest}
+>
+  <div class="roast-footer__inner">
+    <section class="roast-footer__calendar" aria-label="12-month harvest arrival calendar">
+      <div class="roast-footer__cal-head">
+        <span class="roast-footer__cal-title">12-MONTH HEMISPHERE HARVEST CALENDAR</span>
+        <span class="roast-footer__cal-legend">
+          <span class="roast-footer__swatch roast-footer__swatch--peak" aria-hidden="true"></span> Peak Fresh Arrivals
+          <span class="roast-footer__swatch roast-footer__swatch--shoulder" aria-hidden="true"></span> Shoulder Micro-Lots
+        </span>
+      </div>
+      <ol class="roast-footer__cal-grid">
+        {calendar.map((entry) => (
+          <li class:list={['roast-footer__month', `roast-footer__month--${entry.intensity}`]}>
+            <span class="roast-footer__month-code">{entry.month}</span>
+            <span class="roast-footer__month-origins">{entry.origins.join(', ')}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <div class="roast-footer__cols">
+      <div class="roast-footer__col roast-footer__col--brand">
+        <div class="roast-footer__brand-mark">
+          <svg width="24" height="24" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="24" height="24" rx="2" stroke="currentColor" stroke-width="1.75" />
+            <path d="M8 9.5h12M14 9.5v10" stroke="currentColor" stroke-width="2" stroke-linecap="square" />
+            <circle cx="19.5" cy="18.5" r="2.2" fill="var(--roast-terracotta)" />
+          </svg>
+          <span class="roast-footer__brand-name">{brand.name}</span>
+        </div>
+        <p class="roast-footer__tagline">{brand.tagline}</p>
+        <address class="roast-footer__address">
+          <strong>Nordhavn Roastery & Cupping Room</strong><br />
+          {brand.address}<br />
+          <span>{brand.cuppingHours}</span>
+        </address>
+      </div>
+
+      <nav class="roast-footer__col" aria-label="Footer navigation">
+        <h3 class="roast-footer__col-title">Roastery</h3>
+        <ul class="roast-footer__links">
+          <li><a href={routes.home}>Overview</a></li>
+          <li><a href={routes.lots}>Micro-Lot Releases</a></li>
+          <li><a href={routes.lotDetail}>Flagship Lot · TL-ETH-2604</a></li>
+          <li><a href={routes.brewLab}>Brew Ratio Lab & Timer</a></li>
+          <li><a href={routes.traceability}>Farm-Gate Ledger</a></li>
+          <li><a href={routes.subscribe}>Tuesday Subscriptions</a></li>
+        </ul>
+      </nav>
+
+      <div class="roast-footer__col roast-footer__col--news">
+        <h3 class="roast-footer__col-title">Green Arrival Dispatch</h3>
+        <p class="roast-footer__news-copy">
+          One short note each Tuesday when new micro-lots land from origin—complete with SCA scores
+          and farm-gate contracts.
+        </p>
+        <form class="roast-footer__form" data-roast-news-form>
+          <label for="roast-news-email" class="roast-footer__sr-only">Email address</label>
+          <input
+            id="roast-news-email"
+            type="email"
+            required
+            placeholder="you@domain.com"
+            autocomplete="email"
+            class="roast-footer__input"
+            data-roast-news-input
+          />
+          <button type="submit" class="roast-footer__submit">Join</button>
+        </form>
+        <p class="roast-footer__form-status" data-roast-news-status aria-live="polite" hidden></p>
+      </div>
+    </div>
+
+    <div class="roast-footer__bottom">
+      <span>© 2026 {brand.name} · Roasted on {brand.roasterMachine}</span>
+      <span>Contact: {brand.email}</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-roast-footer]').forEach((root) => {
+    if (root.dataset.roastInit === 'true') return;
+    root.dataset.roastInit = 'true';
+
+    const form = root.querySelector<HTMLFormElement>('[data-roast-news-form]');
+    const input = root.querySelector<HTMLInputElement>('[data-roast-news-input]');
+    const status = root.querySelector<HTMLElement>('[data-roast-news-status]');
+
+    form?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const email = input?.value.trim() ?? '';
+      if (!email) return;
+      if (status) {
+        status.hidden = false;
+        status.textContent = `Confirmed: ${email} added to Tuesday harvest dispatches.`;
+      }
+      if (input) input.value = '';
+    });
+  });
+</script>
+
+<style>
+  .roast-footer {
+    background-color: var(--roast-parchment);
+    color: var(--roast-ink);
+    border-top: 1px solid var(--roast-line-strong);
+    padding: 3rem 1.25rem 2rem;
+  }
+
+  .roast-footer--paper {
+    background-color: var(--roast-bg);
+  }
+
+  .roast-footer--bordered {
+    border: 1px solid var(--roast-line-strong);
+  }
+
+  .roast-footer--sm {
+    padding: 2rem 1.25rem 1.5rem;
+  }
+
+  .roast-footer--lg {
+    padding: 4rem 1.25rem 2.5rem;
+  }
+
+  .roast-footer__inner {
+    max-width: var(--roast-container);
+    margin: 0 auto;
+  }
+
+  .roast-footer__calendar {
+    padding-bottom: 2.25rem;
+    margin-bottom: 2.25rem;
+    border-bottom: 1px solid var(--roast-line-strong);
+  }
+
+  .roast-footer__cal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 0.85rem;
+    font-family: var(--roast-font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+  }
+
+  .roast-footer__cal-title {
+    font-weight: 600;
+    color: var(--roast-ink);
+  }
+
+  .roast-footer__cal-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--roast-muted);
+  }
+
+  .roast-footer__swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    margin-left: 0.5rem;
+  }
+
+  .roast-footer__swatch--peak { background-color: var(--roast-terracotta); }
+  .roast-footer__swatch--shoulder { background-color: var(--roast-sage); }
+
+  .roast-footer__cal-grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+    gap: 0.5rem;
+  }
+
+  .roast-footer__month {
+    padding: 0.6rem 0.7rem;
+    border: 1px solid var(--roast-line);
+    border-top: 3px solid var(--roast-line-strong);
+    border-radius: var(--roast-r-xs);
+    background-color: var(--roast-card);
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  .roast-footer__month--peak {
+    border-top-color: var(--roast-terracotta);
+  }
+
+  .roast-footer__month--shoulder {
+    border-top-color: var(--roast-sage);
+  }
+
+  .roast-footer__month-code {
+    font-family: var(--roast-font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--roast-ink);
+  }
+
+  .roast-footer__month-origins {
+    font-size: 0.76rem;
+    color: var(--roast-muted);
+    line-height: 1.35;
+  }
+
+  .roast-footer__cols {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 2rem;
+    padding-bottom: 2.25rem;
+    border-bottom: 1px solid var(--roast-line);
+  }
+
+  @media (min-width: 820px) {
+    .roast-footer__cols {
+      grid-template-columns: 1.25fr 0.85fr 1.1fr;
+      gap: 2.5rem;
+    }
+  }
+
+  .roast-footer__brand-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .roast-footer__brand-name {
+    font-family: var(--roast-font-display);
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
+  .roast-footer__tagline {
+    margin: 0 0 1rem;
+    font-size: 0.92rem;
+    color: var(--roast-muted);
+    max-width: 38ch;
+  }
+
+  .roast-footer__address {
+    font-style: normal;
+    font-size: 0.85rem;
+    line-height: 1.6;
+    color: var(--roast-muted);
+  }
+
+  .roast-footer__address strong {
+    color: var(--roast-ink);
+  }
+
+  .roast-footer__col-title {
+    margin: 0 0 0.85rem;
+    font-family: var(--roast-font-mono);
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--roast-muted);
+  }
+
+  .roast-footer__links {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+
+  .roast-footer__links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    color: var(--roast-ink);
+    text-decoration: none;
+    font-size: 0.92rem;
+    font-weight: 500;
+  }
+
+  .roast-footer__links a:hover {
+    color: var(--roast-terracotta);
+    text-decoration: underline;
+  }
+
+  .roast-footer__news-copy {
+    margin: 0 0 0.9rem;
+    font-size: 0.88rem;
+    color: var(--roast-muted);
+  }
+
+  .roast-footer__form {
+    display: flex;
+    gap: 0.45rem;
+  }
+
+  .roast-footer__sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .roast-footer__input {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--roast-line-strong);
+    border-radius: var(--roast-r-sm);
+    background-color: var(--roast-card);
+    color: var(--roast-ink);
+    font-family: var(--roast-font-sans);
+    font-size: 0.92rem;
+  }
+
+  .roast-footer__submit {
+    min-height: 44px;
+    padding: 0.5rem 1.1rem;
+    border: 1px solid var(--roast-terracotta);
+    border-radius: var(--roast-r-sm);
+    background-color: var(--roast-terracotta);
+    color: var(--roast-on-accent);
+    font-family: var(--roast-font-mono);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .roast-footer__submit:hover {
+    background-color: var(--roast-ink);
+    border-color: var(--roast-ink);
+    color: var(--roast-bg);
+  }
+
+  .roast-footer__form-status {
+    margin: 0.6rem 0 0;
+    font-family: var(--roast-font-mono);
+    font-size: 0.75rem;
+    color: var(--roast-sage);
+    font-weight: 600;
+  }
+
+  .roast-footer__bottom {
+    padding-top: 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    font-family: var(--roast-font-mono);
+    font-size: 0.74rem;
+    color: var(--roast-muted);
+  }
+</style>

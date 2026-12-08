@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-08
+
+### Added
+- **5 new complete multi-page templates** (29 pages, 40 brand-new interactive zero-dependency components, each with calibrated light and dark themes and subpath exports):
+  - **KLANGWERK (`astro-component-kit/templates/synth-lab`)**: Dieter Rams industrial modular synthesizer & audio hardware lab (6 pages). Components: `SynthHeader`, `SynthHero`, `SynthSequencer` (Web Audio 16-step sequencer), `SynthModuleGrid` (with 84 HP / ±12V skiff calculator), `SynthPatchbay` (interactive SVG CV/Gate cables), `SynthSpecSheet`, `SynthFirmwareLog`, `SynthFooter`.
+  - **FORMA FOUNDRY (`astro-component-kit/templates/type-foundry`)**: Swiss brutalist independent type foundry (5 pages). Components: `TypeHeader`, `TypeHero` (live editable display specimen), `TypeSpecimenTester`, `TypeGlyphInspector` (220px glyph anatomy with SVG guides), `TypeLicenseCalculator`, `TypeFamilyCatalog`, `TypeInUseGallery`, `TypeFooter`.
+  - **KISSA PRESS (`astro-component-kit/templates/vinyl-kissa`)**: Japanese Jazz Kissa vinyl record label, pressing plant & listening bar (6 pages). Components: `VinylHeader`, `VinylHero` (obi-strip sleeve with slide-out disc), `VinylTurntablePreview` (Side A/B deck with 33⅓/45 RPM & Web Audio preview), `VinylCrateBrowser`, `VinylPressingCalculator`, `VinylListeningBar`, `VinylReleaseSheet`, `VinylFooter`.
+  - **COTA 3000 (`astro-component-kit/templates/alpine-atlas`)**: Swiss alpine topographic trail atlas & mountain refuge guide (6 pages). Components: `TopoHeader`, `TopoHero` (SVG contour map with multi-massif telemetry), `TopoElevationProfile` (interactive SVG ridge scrubber), `TopoRouteIndex`, `TopoRefugeBoard`, `TopoPackCalculator`, `TopoWaypointTable` (SAC/Munter pacing), `TopoFooter`.
+  - **TALA ROASTERS (`astro-component-kit/templates/coffee-roastery`)**: Nordic specialty coffee roastery, traceability ledger & brew lab (6 pages). Components: `RoastHeader`, `RoastHero`, `RoastFlavorMatrix` (6-axis hexagonal SVG radar), `RoastBrewTimer` (ratio calculator + working live pour-stage timer), `RoastLotCards`, `RoastTransparencyLedger`, `RoastSubscriptionBuilder`, `RoastFooter`.
+
+### Changed
+- Templates catalog (`/templates`, `/es/templates`, `/ru/templates`) now always displays the newest templates first.
+- MCP server (`get_template` / `list_templates` / `search_components`) updated with all 5 new templates and 40 new components.
+
 ## [0.10.1] - 2026-12-05
 
 ### Fixed

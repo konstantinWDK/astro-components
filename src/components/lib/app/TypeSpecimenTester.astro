@@ -1,0 +1,882 @@
+---
+/**
+ * TypeSpecimenTester — Real interactive variable font specimen tester.
+ * Controls: typeface family selector, weight slider (300–900), font-size slider
+ * (24–144px), letter-spacing (-0.06em to +0.16em), line-height (0.85–1.80),
+ * alignment buttons (L/C/R), uppercase/italic/invert-card toggles, preset
+ * pangrams, live editable multi-line specimen textarea, and copyable CSS bar.
+ *
+ * @param {TypeFamily[]} families - Typeface families available in the tester.
+ * @param {string} defaultFamily - Initial family slug.
+ * @param {string} title - Section heading.
+ * @param {string} variant - Frame style (full|compact|bordered).
+ * @param {string} size - Vertical padding scale (sm|md|lg).
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: Every slider and select has a bound <label> and live output
+ * value; toggle buttons expose aria-pressed; copy feedback uses aria-live="polite".
+ */
+import type { HTMLAttributes } from 'astro/types';
+import '../templates/type-foundry/type-theme.css';
+import { typeFamilies, type TypeFamily } from '../templates/type-foundry/data';
+
+interface Props extends HTMLAttributes<'section'> {
+  families?: TypeFamily[];
+  defaultFamily?: string;
+  title?: string;
+  eyebrow?: string;
+  variant?: 'full' | 'compact' | 'bordered';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  families = typeFamilies,
+  defaultFamily = 'forma-grotesque',
+  title = 'Interactive Type Tester',
+  eyebrow = 'SPECIMEN WORKBENCH · LIVE VARIABLE AXES',
+  variant = 'full',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+
+const activeFamily = families.find((f) => f.slug === defaultFamily) ?? families[0];
+const uid = `tst-${Math.random().toString(36).slice(2, 7)}`;
+
+const serializedFamilies = JSON.stringify(
+  families.map((f) => ({
+    slug: f.slug,
+    code: f.code,
+    name: f.name,
+    categoryLabel: f.categoryLabel,
+    cssFamily: f.cssFamily,
+    defaultWeight: f.defaultWeight,
+    defaultTracking: f.defaultTracking,
+    defaultLineHeight: f.defaultLineHeight,
+    axes: f.axes,
+    pangrams: f.pangrams,
+  })),
+);
+---
+
+<section
+  class:list={[
+    'type-surface',
+    'type-tester',
+    `type-tester--${variant}`,
+    `type-tester--${size}`,
+    className,
+  ]}
+  data-type-tester
+  data-families={serializedFamilies}
+  {...rest}
+>
+  <div class="type-tester__inner">
+    <div class="type-tester__head">
+      <div>
+        <p class="type-tester__eyebrow">{eyebrow}</p>
+        <h2 class="type-tester__title">{title}</h2>
+      </div>
+      <div class="type-tester__family-badge" data-tester-axes>
+        <span>{activeFamily.code}</span>
+        <span>{activeFamily.axes}</span>
+      </div>
+    </div>
+
+    <!-- Control Grid -->
+    <div class="type-tester__controls">
+      <div class="type-tester__field type-tester__field--family">
+        <label for={`${uid}-family`}>Typeface Family</label>
+        <div class="type-tester__select-wrap">
+          <select id={`${uid}-family`} data-t-family>
+            {families.map((fam) => (
+              <option value={fam.slug} selected={fam.slug === activeFamily.slug}>
+                {fam.code} — {fam.name} ({fam.categoryLabel})
+              </option>
+            ))}
+          </select>
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M4 6L8 10L12 6" stroke="currentColor" stroke-width="1.6" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="type-tester__field">
+        <div class="type-tester__field-top">
+          <label for={`${uid}-weight`}>Weight</label>
+          <output for={`${uid}-weight`} data-out-weight>{activeFamily.defaultWeight}</output>
+        </div>
+        <input
+          id={`${uid}-weight`}
+          type="range"
+          min="300"
+          max="900"
+          step="100"
+          value={String(activeFamily.defaultWeight)}
+          data-t-weight
+        />
+      </div>
+
+      <div class="type-tester__field">
+        <div class="type-tester__field-top">
+          <label for={`${uid}-size`}>Size</label>
+          <output for={`${uid}-size`} data-out-size>64px</output>
+        </div>
+        <input
+          id={`${uid}-size`}
+          type="range"
+          min="24"
+          max="144"
+          step="1"
+          value="64"
+          data-t-size
+        />
+      </div>
+
+      <div class="type-tester__field">
+        <div class="type-tester__field-top">
+          <label for={`${uid}-track`}>Tracking</label>
+          <output for={`${uid}-track`} data-out-track>
+            {activeFamily.defaultTracking.toFixed(3)}em
+          </output>
+        </div>
+        <input
+          id={`${uid}-track`}
+          type="range"
+          min="-0.06"
+          max="0.16"
+          step="0.005"
+          value={String(activeFamily.defaultTracking)}
+          data-t-track
+        />
+      </div>
+
+      <div class="type-tester__field">
+        <div class="type-tester__field-top">
+          <label for={`${uid}-lh`}>Line Height</label>
+          <output for={`${uid}-lh`} data-out-lh>
+            {activeFamily.defaultLineHeight.toFixed(2)}
+          </output>
+        </div>
+        <input
+          id={`${uid}-lh`}
+          type="range"
+          min="0.85"
+          max="1.80"
+          step="0.05"
+          value={String(activeFamily.defaultLineHeight)}
+          data-t-lh
+        />
+      </div>
+    </div>
+
+    <!-- Secondary Toolbar: Alignment, Style Toggles, Pangrams -->
+    <div class="type-tester__bar">
+      <div class="type-tester__btn-group" role="group" aria-label="Text alignment">
+        <button
+          type="button"
+          class="type-tester__tool-btn"
+          aria-pressed="true"
+          aria-label="Align left"
+          data-t-align="left"
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M2 3.5H14M2 7H10M2 10.5H13M2 14H8" stroke="currentColor" stroke-width="1.5" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="type-tester__tool-btn"
+          aria-pressed="false"
+          aria-label="Align center"
+          data-t-align="center"
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M2 3.5H14M4 7H12M2.5 10.5H13.5M5 14H11" stroke="currentColor" stroke-width="1.5" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="type-tester__tool-btn"
+          aria-pressed="false"
+          aria-label="Align right"
+          data-t-align="right"
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M2 3.5H14M6 7H14M3 10.5H14M8 14H14" stroke="currentColor" stroke-width="1.5" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="type-tester__btn-group" role="group" aria-label="Text transforms and contrast">
+        <button
+          type="button"
+          class="type-tester__tool-btn type-tester__tool-btn--text"
+          aria-pressed="false"
+          data-t-upper
+        >
+          AA
+        </button>
+        <button
+          type="button"
+          class="type-tester__tool-btn type-tester__tool-btn--text type-tester__tool-btn--italic"
+          aria-pressed="false"
+          data-t-italic
+        >
+          It
+        </button>
+        <button
+          type="button"
+          class="type-tester__tool-btn type-tester__tool-btn--text"
+          aria-pressed="false"
+          data-t-invert
+        >
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.5" />
+            <path d="M8 2A6 6 0 0 1 8 14V2Z" fill="currentColor" />
+          </svg>
+          <span>Invert Card</span>
+        </button>
+      </div>
+
+      <div class="type-tester__pangrams" role="group" aria-label="Preset pangrams" data-t-pangrams>
+        {activeFamily.pangrams.map((p, idx) => (
+          <button
+            type="button"
+            class="type-tester__preset"
+            data-preset-text={p.text}
+            aria-pressed={idx === 0 ? 'true' : 'false'}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+
+      <button type="button" class="type-tester__reset" data-t-reset>
+        Reset
+      </button>
+    </div>
+
+    <!-- Live Editable Specimen Canvas -->
+    <div class="type-tester__stage" data-t-stage>
+      <div class="type-tester__stage-meta" aria-hidden="true">
+        <span data-t-stage-name>{activeFamily.name}</span>
+        <span data-t-stage-specs>
+          {activeFamily.defaultWeight} · 64px / {activeFamily.defaultLineHeight.toFixed(2)} · {activeFamily.defaultTracking.toFixed(3)}em
+        </span>
+      </div>
+      <label class="type-sr-only" for={`${uid}-editor`}>
+        Live editable typeface specimen text
+      </label>
+      <textarea
+        id={`${uid}-editor`}
+        class="type-tester__textarea"
+        rows="3"
+        spellcheck="false"
+        data-t-editor
+        style={`--tt-font: ${activeFamily.cssFamily}; --tt-weight: ${activeFamily.defaultWeight}; --tt-size: 64px; --tt-track: ${activeFamily.defaultTracking}em; --tt-lh: ${activeFamily.defaultLineHeight}; --tt-align: left; --tt-transform: none; --tt-style: normal;`}
+      >{activeFamily.pangrams[0].text}</textarea>
+    </div>
+
+    <!-- CSS Readout & Copy Strip -->
+    <div class="type-tester__cssbar">
+      <code class="type-tester__css-code" data-t-css>
+        font-family: '{activeFamily.name}'; font-weight: {activeFamily.defaultWeight}; font-size: 64px; letter-spacing: {activeFamily.defaultTracking.toFixed(3)}em; line-height: {activeFamily.defaultLineHeight.toFixed(2)};
+      </code>
+      <button type="button" class="type-tester__copy" data-t-copy>
+        Copy CSS
+      </button>
+      <span class="type-sr-only" role="status" aria-live="polite" data-t-status></span>
+    </div>
+  </div>
+</section>
+
+<script>
+  interface MiniFamily {
+    slug: string;
+    code: string;
+    name: string;
+    categoryLabel: string;
+    cssFamily: string;
+    defaultWeight: number;
+    defaultTracking: number;
+    defaultLineHeight: number;
+    axes: string;
+    pangrams: { label: string; text: string }[];
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-type-tester]').forEach((root) => {
+    if (root.dataset.bound === '1') return;
+    root.dataset.bound = '1';
+
+    let families: MiniFamily[] = [];
+    try {
+      families = JSON.parse(root.dataset.families ?? '[]');
+    } catch {
+      families = [];
+    }
+
+    const familySel = root.querySelector<HTMLSelectElement>('[data-t-family]');
+    const weightInput = root.querySelector<HTMLInputElement>('[data-t-weight]');
+    const sizeInput = root.querySelector<HTMLInputElement>('[data-t-size]');
+    const trackInput = root.querySelector<HTMLInputElement>('[data-t-track]');
+    const lhInput = root.querySelector<HTMLInputElement>('[data-t-lh]');
+
+    const outWeight = root.querySelector<HTMLElement>('[data-out-weight]');
+    const outSize = root.querySelector<HTMLElement>('[data-out-size]');
+    const outTrack = root.querySelector<HTMLElement>('[data-out-track]');
+    const outLh = root.querySelector<HTMLElement>('[data-out-lh]');
+
+    const axesBadge = root.querySelector<HTMLElement>('[data-tester-axes]');
+    const stage = root.querySelector<HTMLElement>('[data-t-stage]');
+    const stageName = root.querySelector<HTMLElement>('[data-t-stage-name]');
+    const stageSpecs = root.querySelector<HTMLElement>('[data-t-stage-specs]');
+    const editor = root.querySelector<HTMLTextAreaElement>('[data-t-editor]');
+    const cssOut = root.querySelector<HTMLElement>('[data-t-css]');
+    const copyBtn = root.querySelector<HTMLButtonElement>('[data-t-copy]');
+    const statusEl = root.querySelector<HTMLElement>('[data-t-status]');
+    const pangramsWrap = root.querySelector<HTMLElement>('[data-t-pangrams]');
+
+    const alignBtns = root.querySelectorAll<HTMLButtonElement>('[data-t-align]');
+    const upperBtn = root.querySelector<HTMLButtonElement>('[data-t-upper]');
+    const italicBtn = root.querySelector<HTMLButtonElement>('[data-t-italic]');
+    const invertBtn = root.querySelector<HTMLButtonElement>('[data-t-invert]');
+    const resetBtn = root.querySelector<HTMLButtonElement>('[data-t-reset]');
+
+    let currentAlign = 'left';
+    let isUpper = false;
+    let isItalic = false;
+
+    const getFamily = (): MiniFamily | undefined =>
+      families.find((f) => f.slug === familySel?.value) ?? families[0];
+
+    const autoGrow = () => {
+      if (!editor) return;
+      editor.style.height = 'auto';
+      editor.style.height = `${Math.max(168, editor.scrollHeight)}px`;
+    };
+
+    const render = () => {
+      const fam = getFamily();
+      if (!fam || !editor) return;
+
+      const w = Number(weightInput?.value ?? fam.defaultWeight);
+      const sz = Number(sizeInput?.value ?? 64);
+      const tr = Number(trackInput?.value ?? fam.defaultTracking);
+      const lh = Number(lhInput?.value ?? fam.defaultLineHeight);
+
+      if (outWeight) outWeight.textContent = String(w);
+      if (outSize) outSize.textContent = `${sz}px`;
+      if (outTrack) outTrack.textContent = `${tr >= 0 ? '+' : ''}${tr.toFixed(3)}em`;
+      if (outLh) outLh.textContent = lh.toFixed(2);
+
+      editor.style.setProperty('--tt-font', fam.cssFamily);
+      editor.style.setProperty('--tt-weight', String(w));
+      editor.style.setProperty('--tt-size', `${sz}px`);
+      editor.style.setProperty('--tt-track', `${tr}em`);
+      editor.style.setProperty('--tt-lh', String(lh));
+      editor.style.setProperty('--tt-align', currentAlign);
+      editor.style.setProperty('--tt-transform', isUpper ? 'uppercase' : 'none');
+      editor.style.setProperty('--tt-style', isItalic ? 'italic' : 'normal');
+
+      if (stageName) stageName.textContent = `${fam.code} · ${fam.name}`;
+      if (stageSpecs) {
+        stageSpecs.textContent = `${w} · ${sz}px / ${lh.toFixed(2)} · ${tr >= 0 ? '+' : ''}${tr.toFixed(3)}em`;
+      }
+      if (axesBadge) {
+        axesBadge.innerHTML = `<span>${fam.code}</span><span>${fam.axes}</span>`;
+      }
+
+      const cssSnippet = [
+        `font-family: '${fam.name}', sans-serif;`,
+        `font-weight: ${w};`,
+        `font-size: ${sz}px;`,
+        `letter-spacing: ${tr.toFixed(3)}em;`,
+        `line-height: ${lh.toFixed(2)};`,
+        isItalic ? 'font-style: italic;' : '',
+        isUpper ? 'text-transform: uppercase;' : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+
+      if (cssOut) cssOut.textContent = cssSnippet;
+      autoGrow();
+    };
+
+    const bindPangramButtons = () => {
+      if (!pangramsWrap) return;
+      const btns = pangramsWrap.querySelectorAll<HTMLButtonElement>('[data-preset-text]');
+      btns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          btns.forEach((b) => b.setAttribute('aria-pressed', 'false'));
+          btn.setAttribute('aria-pressed', 'true');
+          if (editor) {
+            editor.value = btn.dataset.presetText ?? '';
+            autoGrow();
+          }
+        });
+      });
+    };
+
+    const loadFamilyDefaults = (fam: MiniFamily, replaceText = true) => {
+      if (weightInput) weightInput.value = String(fam.defaultWeight);
+      if (trackInput) trackInput.value = String(fam.defaultTracking);
+      if (lhInput) lhInput.value = String(fam.defaultLineHeight);
+
+      if (pangramsWrap) {
+        pangramsWrap.innerHTML = fam.pangrams
+          .map(
+            (p, idx) =>
+              `<button type="button" class="type-tester__preset" data-preset-text="${p.text.replace(/"/g, '&quot;')}" aria-pressed="${idx === 0 ? 'true' : 'false'}">${p.label}</button>`,
+          )
+          .join('');
+        bindPangramButtons();
+      }
+      if (replaceText && editor && fam.pangrams[0]) {
+        editor.value = fam.pangrams[0].text;
+      }
+      render();
+    };
+
+    // Honor ?family=<slug> query param when navigating from catalog/footer
+    const paramSlug = new URLSearchParams(window.location.search).get('family');
+    if (paramSlug && familySel && families.some((f) => f.slug === paramSlug)) {
+      familySel.value = paramSlug;
+      const matched = getFamily();
+      if (matched) loadFamilyDefaults(matched, true);
+    } else {
+      bindPangramButtons();
+      render();
+    }
+
+    familySel?.addEventListener('change', () => {
+      const fam = getFamily();
+      if (fam) loadFamilyDefaults(fam, true);
+    });
+
+    [weightInput, sizeInput, trackInput, lhInput].forEach((el) => {
+      el?.addEventListener('input', render);
+    });
+
+    editor?.addEventListener('input', autoGrow);
+
+    alignBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        alignBtns.forEach((b) => b.setAttribute('aria-pressed', 'false'));
+        btn.setAttribute('aria-pressed', 'true');
+        currentAlign = btn.dataset.tAlign ?? 'left';
+        render();
+      });
+    });
+
+    upperBtn?.addEventListener('click', () => {
+      isUpper = !isUpper;
+      upperBtn.setAttribute('aria-pressed', String(isUpper));
+      render();
+    });
+
+    italicBtn?.addEventListener('click', () => {
+      isItalic = !isItalic;
+      italicBtn.setAttribute('aria-pressed', String(isItalic));
+      render();
+    });
+
+    invertBtn?.addEventListener('click', () => {
+      const inverted = stage?.dataset.inverted === 'true';
+      if (stage) stage.dataset.inverted = String(!inverted);
+      invertBtn.setAttribute('aria-pressed', String(!inverted));
+    });
+
+    resetBtn?.addEventListener('click', () => {
+      const fam = getFamily();
+      if (!fam) return;
+      if (sizeInput) sizeInput.value = '64';
+      currentAlign = 'left';
+      isUpper = false;
+      isItalic = false;
+      alignBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tAlign === 'left')));
+      upperBtn?.setAttribute('aria-pressed', 'false');
+      italicBtn?.setAttribute('aria-pressed', 'false');
+      if (stage) stage.dataset.inverted = 'false';
+      invertBtn?.setAttribute('aria-pressed', 'false');
+      loadFamilyDefaults(fam, true);
+    });
+
+    copyBtn?.addEventListener('click', async () => {
+      const snippet = cssOut?.textContent?.trim() ?? '';
+      try {
+        await navigator.clipboard.writeText(snippet);
+      } catch {
+        return;
+      }
+      copyBtn.textContent = 'Copied CSS';
+      if (statusEl) statusEl.textContent = 'Specimen CSS properties copied to clipboard.';
+      setTimeout(() => {
+        copyBtn.textContent = 'Copy CSS';
+        if (statusEl) statusEl.textContent = '';
+      }, 1800);
+    });
+  });
+</script>
+
+<style>
+  .type-tester {
+    --tt-py: clamp(2.5rem, 5vw, 4.5rem);
+    padding: var(--tt-py) var(--type-gutter);
+    border-bottom: 1px solid var(--type-border-strong);
+    background: var(--type-bg);
+    color: var(--type-ink);
+  }
+
+  .type-tester--sm {
+    --tt-py: 1.75rem;
+  }
+
+  .type-tester--lg {
+    --tt-py: clamp(3.5rem, 6vw, 5.5rem);
+  }
+
+  .type-tester--bordered {
+    border: 1px solid var(--type-border-strong);
+  }
+
+  .type-tester__inner {
+    max-width: var(--type-max-w);
+    margin: 0 auto;
+  }
+
+  .type-tester__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .type-tester__eyebrow {
+    margin: 0 0 0.4rem;
+    font: 600 0.75rem/1.2 var(--type-font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--type-accent);
+  }
+
+  .type-tester__title {
+    margin: 0;
+    font: 800 clamp(1.75rem, 3.4vw, 2.75rem)/1 var(--type-font-display);
+    letter-spacing: -0.03em;
+    color: var(--type-ink);
+  }
+
+  .type-tester__family-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.45rem 0.75rem;
+    border: 1px solid var(--type-border-strong);
+    background: var(--type-band);
+    font: 600 0.75rem/1 var(--type-font-mono);
+    color: var(--type-ink);
+  }
+
+  .type-tester__controls {
+    display: grid;
+    grid-template-columns: 1.55fr repeat(4, 1fr);
+    border: 1px solid var(--type-border-strong);
+    background: var(--type-surface);
+  }
+
+  .type-tester__field {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.875rem 1rem;
+    border-right: 1px solid var(--type-border);
+  }
+
+  .type-tester__field:last-child {
+    border-right: 0;
+  }
+
+  .type-tester__field label {
+    font: 600 0.6875rem/1 var(--type-font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--type-ink-2);
+  }
+
+  .type-tester__field-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .type-tester__field-top output {
+    font: 700 0.8125rem/1 var(--type-font-mono);
+    color: var(--type-ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .type-tester__select-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .type-tester__select-wrap select {
+    width: 100%;
+    min-height: 40px;
+    padding: 0 2rem 0 0.625rem;
+    border: 1px solid var(--type-border);
+    background: var(--type-bg);
+    color: var(--type-ink);
+    font: 600 0.875rem/1 var(--type-font-sans);
+    appearance: none;
+    cursor: pointer;
+  }
+
+  .type-tester__select-wrap svg {
+    position: absolute;
+    right: 0.625rem;
+    pointer-events: none;
+    color: var(--type-ink);
+  }
+
+  .type-tester__field input[type='range'] {
+    width: 100%;
+    height: 24px;
+    margin: 0;
+    accent-color: var(--type-accent);
+    cursor: pointer;
+  }
+
+  .type-tester__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.625rem 0.875rem;
+    border-inline: 1px solid var(--type-border-strong);
+    border-bottom: 1px solid var(--type-border-strong);
+    background: var(--type-band);
+  }
+
+  .type-tester__btn-group {
+    display: inline-flex;
+  }
+
+  .type-tester__tool-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-width: 44px;
+    min-height: 40px;
+    padding: 0 0.7rem;
+    border: 1px solid var(--type-border-strong);
+    margin-left: -1px;
+    background: var(--type-surface);
+    color: var(--type-ink);
+    font: 700 0.75rem/1 var(--type-font-mono);
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .type-tester__tool-btn:first-child {
+    margin-left: 0;
+  }
+
+  .type-tester__tool-btn--italic {
+    font-family: var(--type-font-serif);
+    font-style: italic;
+    font-size: 1rem;
+  }
+
+  .type-tester__tool-btn:hover {
+    background: var(--type-bg);
+  }
+
+  .type-tester__tool-btn[aria-pressed='true'] {
+    background: var(--type-accent);
+    border-color: var(--type-accent);
+    color: var(--type-on-accent);
+    position: relative;
+    z-index: 1;
+  }
+
+  .type-tester__pangrams {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    margin-left: auto;
+  }
+
+  .type-tester :global(.type-tester__preset) {
+    min-height: 36px;
+    padding: 0 0.7rem;
+    border: 1px solid var(--type-border);
+    background: var(--type-surface);
+    color: var(--type-ink-2);
+    font: 600 0.75rem/1 var(--type-font-mono);
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .type-tester :global(.type-tester__preset:hover) {
+    border-color: var(--type-border-strong);
+    color: var(--type-ink);
+  }
+
+  .type-tester :global(.type-tester__preset[aria-pressed='true']) {
+    border-color: var(--type-border-strong);
+    background: var(--type-invert-bg);
+    color: var(--type-invert-ink);
+  }
+
+  .type-tester__reset {
+    min-height: 36px;
+    padding: 0 0.75rem;
+    border: 1px solid var(--type-border-strong);
+    background: transparent;
+    color: var(--type-ink);
+    font: 600 0.75rem/1 var(--type-font-mono);
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .type-tester__reset:hover {
+    background: var(--type-surface);
+  }
+
+  .type-tester__stage {
+    border-inline: 1px solid var(--type-border-strong);
+    border-bottom: 1px solid var(--type-border-strong);
+    background: var(--type-surface);
+    color: var(--type-ink);
+    padding: clamp(1.25rem, 3vw, 2.25rem);
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  .type-tester__stage[data-inverted='true'] {
+    background: var(--type-invert-bg);
+    color: var(--type-invert-ink);
+  }
+
+  .type-tester__stage-meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    padding-bottom: 0.625rem;
+    border-bottom: 1px solid currentColor;
+    opacity: 0.55;
+    font: 600 0.6875rem/1 var(--type-font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .type-tester__textarea {
+    display: block;
+    width: 100%;
+    min-height: 168px;
+    padding: 0.5rem 0;
+    border: 0;
+    resize: vertical;
+    background: transparent;
+    color: inherit;
+    font-family: var(--tt-font, var(--type-font-sans));
+    font-weight: var(--tt-weight, 600);
+    font-size: var(--tt-size, 64px);
+    letter-spacing: var(--tt-track, -0.025em);
+    line-height: var(--tt-lh, 1.08);
+    text-align: var(--tt-align, left);
+    text-transform: var(--tt-transform, none);
+    font-style: var(--tt-style, normal);
+    caret-color: var(--type-accent);
+  }
+
+  .type-tester__textarea:focus {
+    outline: none;
+  }
+
+  .type-tester__stage:focus-within {
+    box-shadow: inset 0 0 0 2px var(--type-accent);
+  }
+
+  .type-tester__cssbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.625rem 0.875rem;
+    border-inline: 1px solid var(--type-border-strong);
+    border-bottom: 1px solid var(--type-border-strong);
+    background: var(--type-band);
+  }
+
+  .type-tester__css-code {
+    font: 500 0.75rem/1.5 var(--type-font-mono);
+    color: var(--type-ink-2);
+    word-break: break-word;
+  }
+
+  .type-tester__copy {
+    min-height: 38px;
+    padding: 0 0.9rem;
+    border: 1px solid var(--type-accent);
+    background: var(--type-accent);
+    color: var(--type-on-accent);
+    font: 700 0.75rem/1 var(--type-font-mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .type-tester__copy:hover {
+    background: var(--type-accent-hover);
+  }
+
+  .type-tester button:focus-visible,
+  .type-tester select:focus-visible,
+  .type-tester input:focus-visible {
+    outline: 2px solid var(--type-accent);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 1020px) {
+    .type-tester__controls {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    .type-tester__field--family {
+      grid-column: 1 / -1;
+      border-right: 0;
+      border-bottom: 1px solid var(--type-border);
+    }
+    .type-tester__field {
+      border-bottom: 1px solid var(--type-border);
+    }
+    .type-tester__field:nth-child(odd) {
+      border-right: 0;
+    }
+    .type-tester__pangrams {
+      margin-left: 0;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .type-tester__controls {
+      grid-template-columns: 1fr;
+    }
+    .type-tester__field {
+      border-right: 0;
+    }
+  }
+</style>

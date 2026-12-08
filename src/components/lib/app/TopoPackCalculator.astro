@@ -1,0 +1,897 @@
+---
+/**
+ * TopoPackCalculator — Interactive ultralight alpine pack base-weight calculator.
+ * Toggle gear items on/off, add or remove custom items (name, category, grams),
+ * switch weight units (g / kg / oz), apply quick alpine kit presets, and watch the
+ * live base weight, ultralight rating badge, and stacked category breakdown bar update.
+ *
+ * @param {TopoGearItem[]} items - Default alpine gear checklist items.
+ * @param {string} heading - Section heading.
+ * @param {string} class - Additional CSS class applied to the root section.
+ */
+import '../templates/alpine-atlas/topo-theme.css';
+import {
+  topoGearItems,
+  type GearCategory,
+  type TopoGearItem,
+} from '../templates/alpine-atlas/data';
+
+interface Props {
+  items?: TopoGearItem[];
+  heading?: string;
+  class?: string;
+}
+
+const {
+  items = topoGearItems,
+  heading = 'Ultralight Alpine Pack Weight Lab',
+  class: className = '',
+} = Astro.props;
+
+const categories: GearCategory[] = ['Shelter', 'Sleep', 'Clothing', 'Kitchen', 'Safety'];
+const initialPacked = items.filter((i) => i.defaultPacked);
+const initialTotalG = initialPacked.reduce((sum, i) => sum + i.grams, 0);
+const itemsPayload = JSON.stringify(items);
+
+const categoryTotals = categories.map((cat) => {
+  const g = initialPacked.filter((i) => i.category === cat).reduce((s, i) => s + i.grams, 0);
+  const pct = initialTotalG > 0 ? Math.round((g / initialTotalG) * 100) : 0;
+  return { cat, g, pct };
+});
+---
+
+<section
+  class:list={['topo-surface topo-pack', className]}
+  aria-labelledby="topo-pack-heading"
+  data-topo-pack
+  data-gear={itemsPayload}
+>
+  <div class="topo-container">
+    <div class="topo-pack__header">
+      <div>
+        <p class="topo-eyebrow">PACK LAB · BASE WEIGHT TELEMETRY</p>
+        <h2 id="topo-pack-heading" class="topo-heading topo-pack__title">{heading}</h2>
+      </div>
+
+      <div class="topo-pack__unit-group" role="group" aria-label="Select weight display unit">
+        <button type="button" class="topo-pack__unit-btn topo-mono is-active" aria-pressed="true" data-topo-unit="kg">kg</button>
+        <button type="button" class="topo-pack__unit-btn topo-mono" aria-pressed="false" data-topo-unit="g">g</button>
+        <button type="button" class="topo-pack__unit-btn topo-mono" aria-pressed="false" data-topo-unit="oz">oz</button>
+      </div>
+    </div>
+
+    <!-- Live Weight Summary Dashboard -->
+    <div class="topo-pack__summary" aria-live="polite">
+      <div class="topo-pack__readout-main">
+        <div>
+          <span class="topo-mono topo-pack__label">PACKED BASE WEIGHT</span>
+          <div class="topo-pack__total-row">
+            <span class="topo-heading topo-pack__total" data-topo-pack-total>
+              {(initialTotalG / 1000).toFixed(2)} kg
+            </span>
+            <span class="topo-pack__rating topo-mono" data-topo-pack-rating data-tier="ultralight">
+              ULTRALIGHT (&lt; 4.5 kg)
+            </span>
+          </div>
+          <p class="topo-pack__sub topo-mono" data-topo-pack-count>
+            {initialPacked.length} of {items.length} items packed · Excludes water &amp; consumables
+          </p>
+        </div>
+
+        <div class="topo-pack__presets" role="group" aria-label="Load pack presets">
+          <button type="button" class="topo-btn topo-btn--outline topo-pack__preset-btn" data-topo-preset="fastpack">
+            Summer Fastpack
+          </button>
+          <button type="button" class="topo-btn topo-btn--outline topo-pack__preset-btn" data-topo-preset="alpine">
+            3,000m Alpine Kit
+          </button>
+          <button type="button" class="topo-btn topo-btn--outline topo-pack__preset-btn" data-topo-preset="clear">
+            Clear All
+          </button>
+        </div>
+      </div>
+
+      <!-- Stacked Category Breakdown Bar -->
+      <div class="topo-pack__bar" role="img" aria-label="Proportional weight breakdown across gear categories" data-topo-pack-bar>
+        {categoryTotals.map((c) => (
+          <div
+            class={`topo-pack__bar-seg topo-pack__bar-seg--${c.cat.toLowerCase()}`}
+            style={`width: ${c.pct}%`}
+            data-topo-bar-seg={c.cat}
+            title={`${c.cat}: ${c.g} g (${c.pct}%)`}
+          ></div>
+        ))}
+      </div>
+
+      <ul class="topo-pack__legend" data-topo-pack-legend>
+        {categoryTotals.map((c) => (
+          <li data-topo-legend-item={c.cat}>
+            <span class={`topo-pack__swatch topo-pack__swatch--${c.cat.toLowerCase()}`} aria-hidden="true"></span>
+            <span class="topo-pack__legend-cat">{c.cat}</span>
+            <span class="topo-mono topo-pack__legend-val" data-topo-legend-val={c.cat}>
+              {(c.g / 1000).toFixed(2)} kg ({c.pct}%)
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+
+    <div class="topo-pack__workspace">
+      <!-- Left: Category Filter + Gear Checklist -->
+      <div class="topo-pack__list-panel">
+        <div class="topo-pack__cat-tabs" role="group" aria-label="Filter gear list by category">
+          <button type="button" class="topo-pack__cat-btn topo-mono is-active" aria-pressed="true" data-topo-cat="All">
+            All
+          </button>
+          {categories.map((cat) => (
+            <button type="button" class="topo-pack__cat-btn topo-mono" aria-pressed="false" data-topo-cat={cat}>
+              {cat}
+            </button>
+          ))}
+        </div>
+
+        <ul class="topo-pack__items" data-topo-gear-list>
+          {items.map((item) => (
+            <li class="topo-pack__item" data-topo-gear-row={item.id} data-category={item.category}>
+              <label class="topo-pack__check-label">
+                <input
+                  type="checkbox"
+                  class="topo-pack__checkbox"
+                  checked={item.defaultPacked}
+                  data-topo-gear-check={item.id}
+                />
+                <span class="topo-pack__item-info">
+                  <span class="topo-pack__item-name">{item.name}</span>
+                  <span class="topo-pack__item-spec">{item.spec}</span>
+                </span>
+              </label>
+              <div class="topo-pack__item-meta">
+                <span class={`topo-pack__cat-tag topo-pack__cat-tag--${item.category.toLowerCase()} topo-mono`}>
+                  {item.category}
+                </span>
+                <span class="topo-mono topo-pack__item-weight" data-topo-item-weight={item.id}>
+                  {(item.grams / 1000).toFixed(2)} kg
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <!-- Right: Add Custom Item Panel -->
+      <aside class="topo-pack__adder" aria-labelledby="topo-custom-item-heading">
+        <p class="topo-eyebrow">CUSTOM LOAD ENTRY</p>
+        <h3 id="topo-custom-item-heading" class="topo-heading topo-pack__adder-title">
+          Add Custom Gear Item
+        </h3>
+        <p class="topo-pack__adder-copy">
+          Log personal optics, crampons, ice axe, or stove fuel to measure your true trailhead base weight.
+        </p>
+
+        <form class="topo-pack__form" data-topo-custom-form novalidate>
+          <div class="topo-pack__field">
+            <label for="topo-gear-name" class="topo-mono">Item Name</label>
+            <input
+              id="topo-gear-name"
+              name="name"
+              type="text"
+              placeholder="e.g. Carbon Ice Axe 55 cm"
+              required
+              maxlength="60"
+            />
+          </div>
+
+          <div class="topo-pack__field-row">
+            <div class="topo-pack__field">
+              <label for="topo-gear-cat" class="topo-mono">Category</label>
+              <select id="topo-gear-cat" name="category">
+                {categories.map((cat) => (
+                  <option value={cat}>{cat}</option>
+                ))}
+              </select>
+            </div>
+
+            <div class="topo-pack__field">
+              <label for="topo-gear-grams" class="topo-mono">Weight (g)</label>
+              <input
+                id="topo-gear-grams"
+                name="grams"
+                type="number"
+                min="1"
+                max="15000"
+                step="1"
+                placeholder="290"
+                required
+              />
+            </div>
+          </div>
+
+          <p class="topo-pack__form-msg topo-mono" role="status" aria-live="polite" data-topo-form-msg></p>
+
+          <button type="submit" class="topo-btn topo-pack__submit">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            Add to Pack List
+          </button>
+        </form>
+
+        <div class="topo-pack__thresholds">
+          <h4 class="topo-mono">ALPINE WEIGHT BANDS</h4>
+          <dl class="topo-mono">
+            <div><dt>Super-UL</dt><dd>&lt; 2.50 kg</dd></div>
+            <div><dt>Ultralight</dt><dd>2.50 – 4.49 kg</dd></div>
+            <div><dt>Lightweight</dt><dd>4.50 – 6.49 kg</dd></div>
+            <div><dt>Expedition</dt><dd>&ge; 6.50 kg</dd></div>
+          </dl>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<script>
+  import type { GearCategory, TopoGearItem } from '../templates/alpine-atlas/data';
+
+  interface PackItemState extends TopoGearItem {
+    packed: boolean;
+    custom?: boolean;
+  }
+
+  const CATEGORIES: GearCategory[] = ['Shelter', 'Sleep', 'Clothing', 'Kitchen', 'Safety'];
+
+  document.querySelectorAll<HTMLElement>('[data-topo-pack]').forEach((root) => {
+    if (root.dataset.topoBound === 'true') return;
+    root.dataset.topoBound = 'true';
+
+    let baseItems: TopoGearItem[] = [];
+    try {
+      baseItems = JSON.parse(root.dataset.gear || '[]') as TopoGearItem[];
+    } catch {
+      return;
+    }
+
+    let items: PackItemState[] = baseItems.map((i) => ({ ...i, packed: i.defaultPacked }));
+    let unit: 'kg' | 'g' | 'oz' = 'kg';
+    let activeCategory: 'All' | GearCategory = 'All';
+
+    const listEl = root.querySelector<HTMLUListElement>('[data-topo-gear-list]');
+    const totalEl = root.querySelector<HTMLElement>('[data-topo-pack-total]');
+    const ratingEl = root.querySelector<HTMLElement>('[data-topo-pack-rating]');
+    const countEl = root.querySelector<HTMLElement>('[data-topo-pack-count]');
+    const unitBtns = root.querySelectorAll<HTMLButtonElement>('[data-topo-unit]');
+    const catBtns = root.querySelectorAll<HTMLButtonElement>('[data-topo-cat]');
+    const presetBtns = root.querySelectorAll<HTMLButtonElement>('[data-topo-preset]');
+    const form = root.querySelector<HTMLFormElement>('[data-topo-custom-form]');
+    const msgEl = root.querySelector<HTMLElement>('[data-topo-form-msg]');
+
+    const formatWeight = (grams: number): string => {
+      if (unit === 'g') return `${Math.round(grams).toLocaleString('en-US')} g`;
+      if (unit === 'oz') return `${(grams / 28.3495).toFixed(1)} oz`;
+      return `${(grams / 1000).toFixed(2)} kg`;
+    };
+
+    const getRating = (grams: number): { label: string; tier: string } => {
+      if (grams === 0) return { label: 'EMPTY PACK', tier: 'empty' };
+      if (grams < 2500) return { label: 'SUPER-ULTRALIGHT (< 2.5 kg)', tier: 'sul' };
+      if (grams < 4500) return { label: 'ULTRALIGHT (< 4.5 kg)', tier: 'ultralight' };
+      if (grams < 6500) return { label: 'LIGHTWEIGHT (< 6.5 kg)', tier: 'light' };
+      return { label: 'ALPINE EXPEDITION (>= 6.5 kg)', tier: 'expedition' };
+    };
+
+    const renderSummary = () => {
+      const packed = items.filter((i) => i.packed);
+      const totalG = packed.reduce((sum, i) => sum + i.grams, 0);
+
+      if (totalEl) totalEl.textContent = formatWeight(totalG);
+      if (countEl) {
+        countEl.textContent = `${packed.length} of ${items.length} items packed · Excludes water & consumables`;
+      }
+      if (ratingEl) {
+        const rating = getRating(totalG);
+        ratingEl.textContent = rating.label;
+        ratingEl.dataset.tier = rating.tier;
+      }
+
+      CATEGORIES.forEach((cat) => {
+        const catG = packed.filter((i) => i.category === cat).reduce((s, i) => s + i.grams, 0);
+        const pct = totalG > 0 ? Math.round((catG / totalG) * 100) : 0;
+
+        const seg = root.querySelector<HTMLElement>(`[data-topo-bar-seg="${cat}"]`);
+        if (seg) {
+          seg.style.width = `${pct}%`;
+          seg.title = `${cat}: ${formatWeight(catG)} (${pct}%)`;
+        }
+        const legVal = root.querySelector<HTMLElement>(`[data-topo-legend-val="${cat}"]`);
+        if (legVal) {
+          legVal.textContent = `${formatWeight(catG)} (${pct}%)`;
+        }
+      });
+    };
+
+    const renderList = () => {
+      if (!listEl) return;
+      listEl.innerHTML = '';
+
+      items.forEach((item) => {
+        const visible = activeCategory === 'All' || item.category === activeCategory;
+        if (!visible) return;
+
+        const li = document.createElement('li');
+        li.className = 'topo-pack__item';
+        li.dataset.category = item.category;
+
+        const label = document.createElement('label');
+        label.className = 'topo-pack__check-label';
+
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.className = 'topo-pack__checkbox';
+        input.checked = item.packed;
+        input.addEventListener('change', () => {
+          item.packed = input.checked;
+          renderSummary();
+        });
+
+        const info = document.createElement('span');
+        info.className = 'topo-pack__item-info';
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'topo-pack__item-name';
+        nameSpan.textContent = item.name;
+
+        const specSpan = document.createElement('span');
+        specSpan.className = 'topo-pack__item-spec';
+        specSpan.textContent = item.spec;
+
+        info.append(nameSpan, specSpan);
+        label.append(input, info);
+
+        const meta = document.createElement('div');
+        meta.className = 'topo-pack__item-meta';
+
+        const catTag = document.createElement('span');
+        catTag.className = `topo-pack__cat-tag topo-pack__cat-tag--${item.category.toLowerCase()} topo-mono`;
+        catTag.textContent = item.category;
+
+        const weightSpan = document.createElement('span');
+        weightSpan.className = 'topo-mono topo-pack__item-weight';
+        weightSpan.textContent = formatWeight(item.grams);
+
+        meta.append(catTag, weightSpan);
+
+        if (item.custom) {
+          const rmBtn = document.createElement('button');
+          rmBtn.type = 'button';
+          rmBtn.className = 'topo-pack__remove-btn topo-mono';
+          rmBtn.setAttribute('aria-label', `Remove ${item.name}`);
+          rmBtn.textContent = '×';
+          rmBtn.addEventListener('click', () => {
+            items = items.filter((entry) => entry.id !== item.id);
+            renderList();
+            renderSummary();
+          });
+          meta.appendChild(rmBtn);
+        }
+
+        li.append(label, meta);
+        listEl.appendChild(li);
+      });
+    };
+
+    unitBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.topoUnit as 'kg' | 'g' | 'oz';
+        if (!next) return;
+        unit = next;
+        unitBtns.forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-pressed', String(active));
+        });
+        renderList();
+        renderSummary();
+      });
+    });
+
+    catBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cat = (btn.dataset.topoCat || 'All') as 'All' | GearCategory;
+        activeCategory = cat;
+        catBtns.forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-pressed', String(active));
+        });
+        renderList();
+      });
+    });
+
+    presetBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const preset = btn.dataset.topoPreset;
+        if (preset === 'clear') {
+          items.forEach((i) => { i.packed = false; });
+        } else if (preset === 'alpine') {
+          items.forEach((i) => { i.packed = true; });
+        } else if (preset === 'fastpack') {
+          const skipIds = new Set(['bivy-bug', 'pillow-air', 'micro-crampons', 'down-hoody', 'micro-stove', 'ti-pot']);
+          items.forEach((i) => { i.packed = !skipIds.has(i.id); });
+        }
+        renderList();
+        renderSummary();
+      });
+    });
+
+    form?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const fd = new FormData(form);
+      const name = String(fd.get('name') || '').trim();
+      const category = String(fd.get('category') || 'Safety') as GearCategory;
+      const grams = Number(fd.get('grams'));
+
+      if (!name || !Number.isFinite(grams) || grams <= 0) {
+        if (msgEl) msgEl.textContent = 'Enter a valid item name and weight in grams (> 0).';
+        return;
+      }
+
+      const newItem: PackItemState = {
+        id: `custom-${Date.now()}`,
+        name,
+        category,
+        grams: Math.round(grams),
+        spec: 'Custom user load entry',
+        defaultPacked: true,
+        packed: true,
+        custom: true,
+      };
+      items.unshift(newItem);
+      form.reset();
+      if (msgEl) msgEl.textContent = `Added "${name}" (${Math.round(grams)} g) to ${category}.`;
+      renderList();
+      renderSummary();
+    });
+
+    renderList();
+    renderSummary();
+  });
+</script>
+
+<style>
+  .topo-pack {
+    padding: clamp(2.5rem, 5vw, 4rem) 0;
+    background-color: var(--topo-bg);
+    color: var(--topo-ink);
+    border-bottom: 1px solid var(--topo-line);
+  }
+
+  .topo-pack__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .topo-pack__title {
+    font-size: clamp(1.85rem, 3.6vw, 2.7rem);
+  }
+
+  .topo-pack__unit-group {
+    display: inline-flex;
+    border: 1px solid var(--topo-line-strong);
+    background: var(--topo-card);
+  }
+
+  .topo-pack__unit-btn {
+    min-width: 48px;
+    min-height: 44px;
+    border: 0;
+    border-right: 1px solid var(--topo-line);
+    background: transparent;
+    color: var(--topo-ink);
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .topo-pack__unit-btn:last-child {
+    border-right: 0;
+  }
+
+  .topo-pack__unit-btn.is-active {
+    background: var(--topo-pine);
+    color: var(--topo-on-pine);
+  }
+
+  .topo-pack__summary {
+    background: var(--topo-card);
+    border: 1px solid var(--topo-line-strong);
+    padding: 1.25rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .topo-pack__readout-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.15rem;
+  }
+
+  .topo-pack__label {
+    display: block;
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    color: var(--topo-muted);
+    margin-bottom: 0.25rem;
+  }
+
+  .topo-pack__total-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.85rem;
+  }
+
+  .topo-pack__total {
+    font-size: clamp(2.1rem, 4vw, 3rem);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .topo-pack__rating {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.3rem 0.65rem;
+    border-radius: 2px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    background: var(--topo-pine-soft);
+    color: var(--topo-pine);
+    border: 1px solid var(--topo-pine);
+  }
+
+  .topo-pack__rating[data-tier='sul'] {
+    background: var(--topo-beacon);
+    color: var(--topo-on-beacon);
+    border-color: var(--topo-beacon);
+  }
+
+  .topo-pack__rating[data-tier='light'] {
+    background: var(--topo-ochre-soft);
+    color: var(--topo-ochre-text);
+    border-color: var(--topo-ochre);
+  }
+
+  .topo-pack__rating[data-tier='expedition'] {
+    background: var(--topo-danger-soft);
+    color: var(--topo-danger);
+    border-color: var(--topo-danger);
+  }
+
+  .topo-pack__sub {
+    margin: 0.35rem 0 0;
+    font-size: 0.74rem;
+    color: var(--topo-muted);
+  }
+
+  .topo-pack__presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .topo-pack__preset-btn {
+    padding: 0 0.85rem;
+    font-size: 0.72rem;
+  }
+
+  .topo-pack__bar {
+    display: flex;
+    height: 14px;
+    width: 100%;
+    background: var(--topo-sheet);
+    border: 1px solid var(--topo-line);
+    overflow: hidden;
+    margin-bottom: 0.85rem;
+  }
+
+  .topo-pack__bar-seg {
+    height: 100%;
+    transition: width 0.25s ease;
+  }
+
+  .topo-pack__bar-seg--shelter,
+  .topo-pack__swatch--shelter {
+    background: var(--topo-pine);
+  }
+
+  .topo-pack__bar-seg--sleep,
+  .topo-pack__swatch--sleep {
+    background: var(--topo-water);
+  }
+
+  .topo-pack__bar-seg--clothing,
+  .topo-pack__swatch--clothing {
+    background: var(--topo-ochre);
+  }
+
+  .topo-pack__bar-seg--kitchen,
+  .topo-pack__swatch--kitchen {
+    background: var(--topo-line-strong);
+  }
+
+  .topo-pack__bar-seg--safety,
+  .topo-pack__swatch--safety {
+    background: var(--topo-danger);
+  }
+
+  .topo-pack__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem 1.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .topo-pack__legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.8rem;
+  }
+
+  .topo-pack__swatch {
+    width: 10px;
+    height: 10px;
+    flex-shrink: 0;
+  }
+
+  .topo-pack__legend-cat {
+    font-weight: 600;
+    color: var(--topo-ink);
+  }
+
+  .topo-pack__legend-val {
+    font-size: 0.74rem;
+    color: var(--topo-muted);
+  }
+
+  .topo-pack__workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(280px, 0.9fr);
+    gap: 1.25rem;
+    align-items: start;
+  }
+
+  .topo-pack__list-panel {
+    background: var(--topo-card);
+    border: 1px solid var(--topo-line-strong);
+  }
+
+  .topo-pack__cat-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    padding: 0.75rem;
+    background: var(--topo-sheet);
+    border-bottom: 1px solid var(--topo-line);
+  }
+
+  .topo-pack__cat-btn {
+    min-height: 40px;
+    padding: 0 0.75rem;
+    border: 1px solid var(--topo-line-strong);
+    border-radius: 2px;
+    background: var(--topo-card);
+    color: var(--topo-ink);
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .topo-pack__cat-btn.is-active {
+    background: var(--topo-pine);
+    border-color: var(--topo-pine);
+    color: var(--topo-on-pine);
+  }
+
+  .topo-pack__items {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .topo-pack__items :global(.topo-pack__item) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem 1rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--topo-line);
+  }
+
+  .topo-pack__items :global(.topo-pack__item:last-child) {
+    border-bottom: 0;
+  }
+
+  .topo-pack__items :global(.topo-pack__check-label) {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    flex: 1;
+    min-width: 200px;
+    cursor: pointer;
+  }
+
+  .topo-pack__items :global(.topo-pack__checkbox) {
+    width: 20px;
+    height: 20px;
+    margin-top: 2px;
+    accent-color: var(--topo-pine);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .topo-pack__items :global(.topo-pack__item-info) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .topo-pack__items :global(.topo-pack__item-name) {
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--topo-ink);
+  }
+
+  .topo-pack__items :global(.topo-pack__item-spec) {
+    font-size: 0.78rem;
+    color: var(--topo-muted);
+  }
+
+  .topo-pack__items :global(.topo-pack__item-meta) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .topo-pack__items :global(.topo-pack__cat-tag) {
+    font-size: 0.66rem;
+    padding: 0.18rem 0.45rem;
+    border: 1px solid var(--topo-line-strong);
+    background: var(--topo-sheet);
+    color: var(--topo-muted);
+    text-transform: uppercase;
+  }
+
+  .topo-pack__items :global(.topo-pack__item-weight) {
+    min-width: 68px;
+    text-align: right;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--topo-ink);
+  }
+
+  .topo-pack__items :global(.topo-pack__remove-btn) {
+    width: 30px;
+    height: 30px;
+    border: 1px solid var(--topo-line-strong);
+    background: var(--topo-bg);
+    color: var(--topo-danger);
+    font-size: 1rem;
+    cursor: pointer;
+  }
+
+  .topo-pack__adder {
+    background: var(--topo-card);
+    border: 1px solid var(--topo-line-strong);
+    padding: 1.15rem;
+  }
+
+  .topo-pack__adder-title {
+    font-size: 1.45rem;
+    margin-bottom: 0.45rem;
+  }
+
+  .topo-pack__adder-copy {
+    margin: 0 0 1rem;
+    font-size: 0.85rem;
+    color: var(--topo-muted);
+  }
+
+  .topo-pack__form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .topo-pack__field-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.65rem;
+  }
+
+  .topo-pack__field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+
+  .topo-pack__field label {
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--topo-muted);
+  }
+
+  .topo-pack__field input,
+  .topo-pack__field select {
+    min-height: 44px;
+    padding: 0 0.7rem;
+    border: 1px solid var(--topo-line-strong);
+    border-radius: 2px;
+    background: var(--topo-bg);
+    color: var(--topo-ink);
+    font-family: var(--topo-font-body);
+    font-size: 0.88rem;
+  }
+
+  .topo-pack__form-msg {
+    margin: 0;
+    min-height: 1.1rem;
+    font-size: 0.74rem;
+    color: var(--topo-pine);
+  }
+
+  .topo-pack__submit {
+    width: 100%;
+  }
+
+  .topo-pack__thresholds {
+    padding-top: 1rem;
+    border-top: 1px dashed var(--topo-line);
+  }
+
+  .topo-pack__thresholds h4 {
+    margin: 0 0 0.6rem;
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    color: var(--topo-muted);
+  }
+
+  .topo-pack__thresholds dl {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.74rem;
+  }
+
+  .topo-pack__thresholds dl > div {
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .topo-pack__thresholds dt {
+    color: var(--topo-ink);
+    font-weight: 600;
+  }
+
+  .topo-pack__thresholds dd {
+    margin: 0;
+    color: var(--topo-muted);
+  }
+
+  @media (max-width: 900px) {
+    .topo-pack__workspace {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

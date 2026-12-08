@@ -1,0 +1,851 @@
+---
+/**
+ * VinylTurntablePreview — Interactive analog turntable deck & Side A / Side B preview.
+ * Renders a grooved 12" vinyl platter SVG with an articulated S-shaped tonearm, tactile
+ * Play/Pause control with an optional Web Audio warm ambient chord + subtle vinyl crackle
+ * synthesizer, Side A / Side B flip switch, 33⅓ / 45 RPM speed selector, and clickable
+ * tracklists with live progress readout.
+ *
+ * @param {VinylRelease} release - Release to load on the platter (defaults to KSP-042).
+ * @param {string} heading - Section heading.
+ * @param {string} class - Additional CSS class applied to the root section.
+ *
+ * Accessibility: keyboard-operable buttons with aria-pressed states, aria-live="polite"
+ * playback status announcements, aria-hidden="true" on decorative platter & tonearm SVGs,
+ * respects prefers-reduced-motion.
+ */
+import '../templates/vinyl-kissa/vinyl-theme.css';
+import {
+  featuredRelease,
+  formatTotalRuntime,
+  type VinylRelease,
+} from '../templates/vinyl-kissa/data';
+
+interface Props {
+  release?: VinylRelease;
+  heading?: string;
+  class?: string;
+}
+
+const {
+  release = featuredRelease,
+  heading = 'Reference Turntable Audition',
+  class: className = '',
+} = Astro.props;
+
+const deckPayload = JSON.stringify({
+  catalogNo: release.catalogNo,
+  title: release.title,
+  artist: release.artist,
+  defaultRpm: release.rpm,
+  chordHz: release.chordHz,
+  sideA: release.sideA,
+  sideB: release.sideB,
+});
+---
+
+<section
+  class:list={['vinyl-surface', 'vk-deck-section', className]}
+  data-vinyl-turntable
+  data-vinyl-payload={deckPayload}
+>
+  <div class="vk-container">
+    <div class="vk-deck-head">
+      <div>
+        <p class="vk-kicker">ANALOG AUDITION · GARRARD 301 DECK</p>
+        <h2 class="vk-serif vk-deck-head__title">{heading}</h2>
+      </div>
+      <div class="vk-deck-head__meta vk-mono">
+        <span>{release.catalogNo}</span>
+        <span>·</span>
+        <span>{release.artist}</span>
+      </div>
+    </div>
+
+    <div class="vk-deck">
+      <!-- Left: Tactile Plinth, Spinning Platter & Articulated Tonearm -->
+      <div class="vk-deck__plinth">
+        <div class="vk-plinth-bar vk-mono">
+          <span class="vk-strobe">
+            <span class="vk-strobe__dot" data-vt-strobe aria-hidden="true"></span>
+            <span data-vt-motor-state>STANDBY</span>
+          </span>
+          <span data-vt-rpm-readout>{release.rpm} RPM</span>
+        </div>
+
+        <div class="vk-platter-stage" data-vt-stage>
+          <!-- Spinning Vinyl Record SVG -->
+          <div class="vk-platter-spin" data-vt-disc>
+            <svg viewBox="0 0 320 320" class="vk-platter-svg" aria-hidden="true">
+              <!-- Machined aluminum platter rim with strobe notches -->
+              <circle cx="160" cy="160" r="157" fill="var(--vk-platter-rim)" stroke="var(--vk-rule-strong)" stroke-width="1" />
+              <circle cx="160" cy="160" r="154" fill="none" stroke="var(--vk-ink)" stroke-width="2" stroke-dasharray="2 5" stroke-opacity="0.35" />
+              <!-- 12-inch vinyl disc -->
+              <circle cx="160" cy="160" r="147" fill="var(--vk-vinyl-black)" />
+              <!-- Microgrooves -->
+              <circle cx="160" cy="160" r="139" fill="none" stroke="var(--vk-vinyl-groove)" stroke-width="1" />
+              <circle cx="160" cy="160" r="131" fill="none" stroke="var(--vk-vinyl-groove)" stroke-width="0.9" />
+              <circle cx="160" cy="160" r="122" fill="none" stroke="var(--vk-vinyl-groove)" stroke-width="1" />
+              <circle cx="160" cy="160" r="113" fill="none" stroke="var(--vk-vinyl-groove)" stroke-width="0.9" />
+              <circle cx="160" cy="160" r="104" fill="none" stroke="var(--vk-vinyl-groove)" stroke-width="1" />
+              <circle cx="160" cy="160" r="95" fill="none" stroke="var(--vk-vinyl-groove)" stroke-width="0.8" />
+              <circle cx="160" cy="160" r="85" fill="none" stroke="#36302a" stroke-width="1" />
+              <circle cx="160" cy="160" r="74" fill="none" stroke="var(--vk-vinyl-groove)" stroke-width="0.9" />
+              <circle cx="160" cy="160" r="64" fill="none" stroke="#3d3730" stroke-width="0.7" stroke-dasharray="4 3" />
+              <!-- Subtle specular highlight -->
+              <path d="M 60 88 A 126 126 0 0 1 224 58" fill="none" stroke="var(--vk-vinyl-sheen)" stroke-width="16" stroke-linecap="round" />
+              <path d="M 96 260 A 122 122 0 0 0 258 228" fill="none" stroke="var(--vk-vinyl-sheen)" stroke-width="11" stroke-linecap="round" />
+              <!-- Center Label -->
+              <circle cx="160" cy="160" r="52" fill={release.palette.secondary} />
+              <circle cx="160" cy="160" r="46" fill="none" stroke="#FBF8F1" stroke-width="0.8" stroke-opacity="0.65" />
+              <text x="160" y="135" text-anchor="middle" fill="#FBF8F1" font-family="monospace" font-size="8" letter-spacing="1.6">KISSA PRESS</text>
+              <text x="160" y="147" text-anchor="middle" fill="#FBF8F1" font-family="monospace" font-size="7.5" letter-spacing="1" data-vt-label-side>{release.catalogNo} · SIDE A</text>
+              <text x="160" y="182" text-anchor="middle" fill="#FBF8F1" font-family="monospace" font-size="7" letter-spacing="1" data-vt-label-rpm>{release.rpm} RPM</text>
+              <text x="160" y="193" text-anchor="middle" fill="#FBF8F1" font-family="monospace" font-size="6.2" opacity="0.85">{release.weight} VIRGIN</text>
+              <!-- Brass spindle -->
+              <circle cx="160" cy="160" r="6.5" fill="#C9B27C" stroke="#141210" stroke-width="1.2" />
+            </svg>
+          </div>
+
+          <!-- Articulated S-Shaped Tonearm -->
+          <svg viewBox="0 0 110 260" class="vk-tonearm" data-vt-arm aria-hidden="true">
+            <!-- Gimbal Base -->
+            <circle cx="70" cy="44" r="24" fill="var(--vk-card)" stroke="var(--vk-ink)" stroke-width="1.4" />
+            <circle cx="70" cy="44" r="14" fill="var(--vk-sleeve)" stroke="var(--vk-ink)" stroke-width="1.2" />
+            <!-- Counterweight -->
+            <rect x="62" y="8" width="16" height="16" rx="2" fill="var(--vk-ink)" />
+            <!-- S-shaped arm tube -->
+            <path
+              d="M 70 44 L 70 128 C 70 156, 52 174, 42 198 L 34 216"
+              fill="none"
+              stroke="var(--vk-ink)"
+              stroke-width="4.2"
+              stroke-linecap="round"
+            />
+            <path
+              d="M 70 44 L 70 128 C 70 156, 52 174, 42 198 L 34 216"
+              fill="none"
+              stroke="var(--vk-bg)"
+              stroke-width="1.1"
+              stroke-opacity="0.55"
+              stroke-linecap="round"
+            />
+            <!-- Headshell & Ortofon SPU cartridge -->
+            <g transform="translate(26, 212) rotate(22)">
+              <rect x="0" y="0" width="14" height="24" rx="2" fill="var(--vk-ink)" />
+              <rect x="2.5" y="16" width="9" height="6" fill="var(--vk-obi)" />
+              <line x1="14" y1="7" x2="21" y2="5" stroke="var(--vk-ink)" stroke-width="1.6" stroke-linecap="round" />
+            </g>
+            <!-- Pivot center pin -->
+            <circle cx="70" cy="44" r="4.5" fill="var(--vk-obi)" />
+          </svg>
+        </div>
+
+        <!-- Mechanical Switches Bar -->
+        <div class="vk-controls" role="group" aria-label="Turntable transport controls">
+          <button type="button" class="vk-btn vk-btn--obi" data-vt-play aria-pressed="false">
+            <svg class="vk-ico-play" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true">
+              <path d="M4 2.8v10.4L13 8 4 2.8Z" />
+            </svg>
+            <svg class="vk-ico-pause" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true">
+              <rect x="3.5" y="3" width="3.2" height="10" />
+              <rect x="9.3" y="3" width="3.2" height="10" />
+            </svg>
+            <span data-vt-play-label>Drop Needle</span>
+          </button>
+
+          <button type="button" class="vk-btn vk-btn--ghost" data-vt-flip aria-pressed="false">
+            Flip to Side B
+          </button>
+
+          <button type="button" class="vk-btn vk-btn--ghost" data-vt-rpm aria-pressed={release.rpm === '45' ? 'true' : 'false'}>
+            Speed: <span data-vt-rpm-btn>{release.rpm}</span> RPM
+          </button>
+
+          <button type="button" class="vk-btn vk-btn--ghost" data-vt-audio aria-pressed="true">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+              <path d="M2.5 6.2h2.8L9 3.2v9.6L5.3 9.8H2.5V6.2Z" stroke-linejoin="round" />
+              <path d="M11.4 5.5a3.5 3.5 0 0 1 0 5M13.2 3.8a6 6 0 0 1 0 8.4" stroke-linecap="round" />
+            </svg>
+            <span data-vt-audio-label>Warm Synth: On</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Right: Now-Playing Readout & Side A / Side B Tracklist -->
+      <div class="vk-deck__console">
+        <div class="vk-now-playing">
+          <div class="vk-now-playing__row">
+            <span class="vk-mono vk-now-playing__side" data-vt-side-badge>SIDE A · {formatTotalRuntime(release.sideA)}</span>
+            <span class="vk-mono vk-now-playing__time" data-vt-timecode>00:00 / {release.sideA[0]?.duration ?? '04:18'}</span>
+          </div>
+          <p class="vk-serif vk-now-playing__track" data-vt-active-track>
+            {release.sideA[0]?.number} — {release.sideA[0]?.title}
+          </p>
+          <div class="vk-progress" aria-hidden="true">
+            <div class="vk-progress__fill" data-vt-progress style="width: 0%"></div>
+          </div>
+          <p class="vk-now-playing__hint vk-mono" aria-live="polite" data-vt-status>
+            Tonearm parked. Drop needle for real-time platter spin &amp; warm analog chord audition.
+          </p>
+        </div>
+
+        <div class="vk-tracklist-head vk-mono">
+          <span data-vt-list-label>SIDE A TRACKLIST</span>
+          <span>DURATION</span>
+        </div>
+
+        <ul class="vk-tracklist" data-vt-tracklist aria-label="Record side tracks">
+          {release.sideA.map((track, idx) => (
+            <li>
+              <button
+                type="button"
+                class:list={['vk-track-row', idx === 0 && 'is-active']}
+                data-vt-track-idx={idx}
+                aria-pressed={idx === 0 ? 'true' : 'false'}
+              >
+                <span class="vk-track-row__num vk-mono">{track.number}</span>
+                <span class="vk-track-row__main">
+                  <span class="vk-track-row__title">{track.title}</span>
+                  {track.note && <span class="vk-track-row__note">{track.note}</span>}
+                </span>
+                <span class="vk-track-row__dur vk-mono">{track.duration}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+
+        <div class="vk-deck__footnote vk-mono">
+          <span>CHAIN: ORTOFON SPU → SHINDO F2A → ALTEC A7</span>
+          <span>MATRIX: {release.matrixRunout.split('·')[0].trim()}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .vk-deck-section {
+    padding-block: clamp(2.75rem, 6vw, 4.75rem);
+    border-bottom: 1px solid var(--vk-rule);
+  }
+
+  .vk-deck-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.75rem;
+  }
+
+  .vk-deck-head__title {
+    margin: 0;
+    font-size: clamp(2rem, 4.5vw, 3.1rem);
+  }
+
+  .vk-deck-head__meta {
+    display: flex;
+    gap: 0.5rem;
+    font-size: 0.78rem;
+    letter-spacing: 0.1em;
+    color: var(--vk-muted);
+  }
+
+  .vk-deck {
+    display: grid;
+    grid-template-columns: 1fr;
+    border: 1px solid var(--vk-rule-strong);
+    background: var(--vk-sleeve);
+  }
+
+  @media (min-width: 920px) {
+    .vk-deck {
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    }
+  }
+
+  .vk-deck__plinth {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: clamp(1.15rem, 2.5vw, 1.85rem);
+    background: var(--vk-card);
+    border-bottom: 1px solid var(--vk-rule-strong);
+  }
+
+  @media (min-width: 920px) {
+    .vk-deck__plinth {
+      border-bottom: 0;
+      border-right: 1px solid var(--vk-rule-strong);
+    }
+  }
+
+  .vk-plinth-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    color: var(--vk-muted);
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--vk-rule);
+  }
+
+  .vk-strobe {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .vk-strobe__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--vk-rule-strong);
+    transition: background-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .vk-strobe__dot.is-live {
+    background: var(--vk-obi);
+    box-shadow: 0 0 0 3px var(--vk-obi-soft);
+  }
+
+  .vk-platter-stage {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-block: 1.35rem;
+    padding-right: 2.25rem;
+    overflow: hidden;
+  }
+
+  .vk-platter-spin {
+    width: min(100%, 300px);
+    aspect-ratio: 1;
+    animation: vk-turntable-spin 3.2s linear infinite;
+    animation-play-state: paused;
+    transition: transform 0.35s ease;
+  }
+
+  .vk-platter-spin.is-playing {
+    animation-play-state: running;
+  }
+
+  .vk-platter-spin.is-45 {
+    animation-duration: 2.2s;
+  }
+
+  .vk-platter-spin.is-flipping {
+    transform: scaleX(0.06);
+  }
+
+  @keyframes vk-turntable-spin {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .vk-platter-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .vk-tonearm {
+    position: absolute;
+    top: 0.85rem;
+    right: 0.2rem;
+    width: 96px;
+    height: auto;
+    transform-origin: 64% 17%;
+    transform: rotate(0deg);
+    transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+  }
+
+  .vk-tonearm.is-engaged {
+    transform: rotate(22deg);
+  }
+
+  .vk-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--vk-rule);
+  }
+
+  .vk-ico-pause {
+    display: none;
+  }
+
+  [data-vt-play][aria-pressed='true'] .vk-ico-play {
+    display: none;
+  }
+
+  [data-vt-play][aria-pressed='true'] .vk-ico-pause {
+    display: block;
+  }
+
+  /* Right Console */
+  .vk-deck__console {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .vk-now-playing {
+    padding: clamp(1.15rem, 2.5vw, 1.75rem);
+    border-bottom: 1px solid var(--vk-rule);
+  }
+
+  .vk-now-playing__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-size: 0.74rem;
+    letter-spacing: 0.12em;
+    color: var(--vk-obi);
+    margin-bottom: 0.45rem;
+  }
+
+  .vk-now-playing__time {
+    color: var(--vk-ink);
+  }
+
+  .vk-now-playing__track {
+    margin: 0 0 0.9rem;
+    font-size: clamp(1.45rem, 3vw, 2rem);
+    color: var(--vk-ink);
+  }
+
+  .vk-progress {
+    height: 4px;
+    width: 100%;
+    background: var(--vk-card);
+    border: 1px solid var(--vk-rule);
+    overflow: hidden;
+    margin-bottom: 0.75rem;
+  }
+
+  .vk-progress__fill {
+    height: 100%;
+    background: var(--vk-obi);
+    transition: width 0.25s linear;
+  }
+
+  .vk-now-playing__hint {
+    margin: 0;
+    font-size: 0.72rem;
+    color: var(--vk-muted);
+  }
+
+  .vk-tracklist-head {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.65rem clamp(1.15rem, 2.5vw, 1.75rem);
+    background: var(--vk-card);
+    border-bottom: 1px solid var(--vk-rule);
+    font-size: 0.68rem;
+    letter-spacing: 0.14em;
+    color: var(--vk-muted);
+  }
+
+  .vk-tracklist {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    flex: 1;
+  }
+
+  .vk-tracklist li {
+    border-bottom: 1px solid var(--vk-rule);
+  }
+
+  .vk-tracklist :global(.vk-track-row) {
+    width: 100%;
+    min-height: 54px;
+    display: grid;
+    grid-template-columns: 36px 1fr auto;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.7rem clamp(1.15rem, 2.5vw, 1.75rem);
+    border: 0;
+    background: transparent;
+    color: var(--vk-ink);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+
+  .vk-tracklist :global(.vk-track-row:hover) {
+    background: var(--vk-card);
+  }
+
+  .vk-tracklist :global(.vk-track-row.is-active) {
+    background: var(--vk-obi-soft);
+  }
+
+  .vk-tracklist :global(.vk-track-row__num) {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--vk-obi);
+  }
+
+  .vk-tracklist :global(.vk-track-row__main) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .vk-tracklist :global(.vk-track-row__title) {
+    font-size: 0.94rem;
+    font-weight: 500;
+    color: var(--vk-ink);
+  }
+
+  .vk-tracklist :global(.vk-track-row__note) {
+    font-size: 0.78rem;
+    color: var(--vk-muted);
+  }
+
+  .vk-tracklist :global(.vk-track-row__dur) {
+    font-size: 0.78rem;
+    color: var(--vk-muted);
+  }
+
+  .vk-deck__footnote {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.75rem clamp(1.15rem, 2.5vw, 1.75rem);
+    background: var(--vk-card);
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    color: var(--vk-muted);
+  }
+</style>
+
+<script>
+  interface DeckTrack {
+    number: string;
+    title: string;
+    duration: string;
+    seconds: number;
+    note?: string;
+  }
+
+  interface DeckData {
+    catalogNo: string;
+    title: string;
+    artist: string;
+    defaultRpm: '33⅓' | '45';
+    chordHz: number[];
+    sideA: DeckTrack[];
+    sideB: DeckTrack[];
+  }
+
+  const fmtTime = (sec: number) => {
+    const s = Math.max(0, Math.floor(sec));
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+  };
+
+  document.querySelectorAll<HTMLElement>('[data-vinyl-turntable]').forEach((root) => {
+    if (root.dataset.vinylInit === '1') return;
+    root.dataset.vinylInit = '1';
+
+    let payload: DeckData;
+    try {
+      payload = JSON.parse(root.dataset.vinylPayload || '{}') as DeckData;
+    } catch {
+      return;
+    }
+
+    const disc = root.querySelector<HTMLElement>('[data-vt-disc]');
+    const arm = root.querySelector<SVGElement>('[data-vt-arm]');
+    const strobe = root.querySelector<HTMLElement>('[data-vt-strobe]');
+    const motorState = root.querySelector<HTMLElement>('[data-vt-motor-state]');
+    const rpmReadout = root.querySelector<HTMLElement>('[data-vt-rpm-readout]');
+    const labelSide = root.querySelector<SVGTextElement>('[data-vt-label-side]');
+    const labelRpm = root.querySelector<SVGTextElement>('[data-vt-label-rpm]');
+
+    const playBtn = root.querySelector<HTMLButtonElement>('[data-vt-play]');
+    const playLabel = root.querySelector<HTMLElement>('[data-vt-play-label]');
+    const flipBtn = root.querySelector<HTMLButtonElement>('[data-vt-flip]');
+    const rpmBtn = root.querySelector<HTMLButtonElement>('[data-vt-rpm]');
+    const rpmBtnText = root.querySelector<HTMLElement>('[data-vt-rpm-btn]');
+    const audioBtn = root.querySelector<HTMLButtonElement>('[data-vt-audio]');
+    const audioLabel = root.querySelector<HTMLElement>('[data-vt-audio-label]');
+
+    const sideBadge = root.querySelector<HTMLElement>('[data-vt-side-badge]');
+    const timecode = root.querySelector<HTMLElement>('[data-vt-timecode]');
+    const activeTrackEl = root.querySelector<HTMLElement>('[data-vt-active-track]');
+    const progressFill = root.querySelector<HTMLElement>('[data-vt-progress]');
+    const statusEl = root.querySelector<HTMLElement>('[data-vt-status]');
+    const listLabel = root.querySelector<HTMLElement>('[data-vt-list-label]');
+    const tracklistEl = root.querySelector<HTMLUListElement>('[data-vt-tracklist]');
+
+    let side: 'A' | 'B' = 'A';
+    let rpm: '33⅓' | '45' = payload.defaultRpm || '33⅓';
+    let playing = false;
+    let audioEnabled = true;
+    let trackIndex = 0;
+    let elapsed = 0;
+    let timerId: number | null = null;
+
+    // Gentle Web Audio analog ambient chord + subtle vinyl crackle generator
+    let audioCtx: AudioContext | null = null;
+    let masterGain: GainNode | null = null;
+    let oscNodes: OscillatorNode[] = [];
+    let noiseNode: AudioBufferSourceNode | null = null;
+
+    const getTracks = () => (side === 'A' ? payload.sideA : payload.sideB);
+    const getPitchRatio = () => (rpm === payload.defaultRpm ? 1 : rpm === '45' ? 1.18 : 0.86);
+
+    const stopSynth = () => {
+      if (masterGain && audioCtx) {
+        try {
+          masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+          masterGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.08);
+        } catch {
+          // ignore
+        }
+      }
+      const oldOsc = oscNodes;
+      const oldNoise = noiseNode;
+      oscNodes = [];
+      noiseNode = null;
+      window.setTimeout(() => {
+        oldOsc.forEach((o) => {
+          try {
+            o.stop();
+          } catch {
+            // ignore
+          }
+        });
+        try {
+          oldNoise?.stop();
+        } catch {
+          // ignore
+        }
+      }, 180);
+    };
+
+    const startSynth = () => {
+      if (!audioEnabled || !playing) return;
+      stopSynth();
+      const AudioCtor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtor) return;
+
+      try {
+        if (!audioCtx) audioCtx = new AudioCtor();
+        if (audioCtx.state === 'suspended') {
+          void audioCtx.resume();
+        }
+
+        const now = audioCtx.currentTime;
+        masterGain = audioCtx.createGain();
+        masterGain.gain.setValueAtTime(0.0001, now);
+        masterGain.gain.exponentialRampToValueAtTime(0.065, now + 0.6);
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(920, now);
+        filter.Q.setValueAtTime(0.9, now);
+
+        filter.connect(masterGain);
+        masterGain.connect(audioCtx.destination);
+
+        const baseChord = payload.chordHz?.length ? payload.chordHz : [146.83, 220, 261.63, 329.63];
+        const ratio = getPitchRatio() * (side === 'B' ? 0.94 : 1) * (1 + trackIndex * 0.03);
+
+        baseChord.forEach((freq, i) => {
+          if (!audioCtx) return;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = i % 2 === 0 ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(freq * ratio, now);
+          osc.detune.setValueAtTime((i - 2) * 3.5, now);
+          gain.gain.setValueAtTime(0.22 / baseChord.length, now);
+          osc.connect(gain);
+          gain.connect(filter);
+          osc.start(now);
+          oscNodes.push(osc);
+        });
+
+        // Subtle warm vinyl surface crackle buffer
+        const bufLen = audioCtx.sampleRate * 2;
+        const noiseBuf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
+        const ch = noiseBuf.getChannelData(0);
+        for (let i = 0; i < bufLen; i++) {
+          const rand = Math.random();
+          ch[i] = rand > 0.9985 ? (Math.random() * 2 - 1) * 0.32 : (Math.random() * 2 - 1) * 0.008;
+        }
+        noiseNode = audioCtx.createBufferSource();
+        noiseNode.buffer = noiseBuf;
+        noiseNode.loop = true;
+        const crackleGain = audioCtx.createGain();
+        crackleGain.gain.setValueAtTime(0.18, now);
+        noiseNode.connect(crackleGain);
+        crackleGain.connect(masterGain);
+        noiseNode.start(now);
+      } catch {
+        // Gracefully ignore if browser blocks audio context
+      }
+    };
+
+    const syncProgressUi = () => {
+      const tracks = getTracks();
+      const current = tracks[trackIndex] || tracks[0];
+      if (!current) return;
+      if (activeTrackEl) activeTrackEl.textContent = `${current.number} — ${current.title}`;
+      if (timecode) timecode.textContent = `${fmtTime(elapsed)} / ${current.duration}`;
+      if (progressFill) {
+        const pct = Math.min(100, (elapsed / Math.max(1, current.seconds)) * 100);
+        progressFill.style.width = `${pct.toFixed(1)}%`;
+      }
+    };
+
+    const renderTracklist = () => {
+      const tracks = getTracks();
+      const totalSec = tracks.reduce((s, t) => s + t.seconds, 0);
+      if (sideBadge) sideBadge.textContent = `SIDE ${side} · ${fmtTime(totalSec)}`;
+      if (listLabel) listLabel.textContent = `SIDE ${side} TRACKLIST`;
+      if (labelSide) labelSide.textContent = `${payload.catalogNo} · SIDE ${side}`;
+      if (!tracklistEl) return;
+
+      tracklistEl.innerHTML = '';
+      tracks.forEach((track, idx) => {
+        const li = document.createElement('li');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `vk-track-row${idx === trackIndex ? ' is-active' : ''}`;
+        btn.setAttribute('aria-pressed', String(idx === trackIndex));
+        btn.innerHTML = `
+          <span class="vk-track-row__num vk-mono">${track.number}</span>
+          <span class="vk-track-row__main">
+            <span class="vk-track-row__title">${track.title}</span>
+            ${track.note ? `<span class="vk-track-row__note">${track.note}</span>` : ''}
+          </span>
+          <span class="vk-track-row__dur vk-mono">${track.duration}</span>
+        `;
+        btn.addEventListener('click', () => {
+          trackIndex = idx;
+          elapsed = 0;
+          renderTracklist();
+          syncProgressUi();
+          if (!playing) {
+            setPlaying(true);
+          } else {
+            startSynth();
+          }
+        });
+        li.appendChild(btn);
+        tracklistEl.appendChild(li);
+      });
+    };
+
+    const syncSpeedUi = () => {
+      disc?.classList.toggle('is-45', rpm === '45');
+      if (rpmReadout) rpmReadout.textContent = `${rpm} RPM`;
+      if (rpmBtnText) rpmBtnText.textContent = rpm;
+      if (labelRpm) labelRpm.textContent = `${rpm} RPM`;
+      rpmBtn?.setAttribute('aria-pressed', String(rpm === '45'));
+    };
+
+    const setPlaying = (next: boolean) => {
+      playing = next;
+      disc?.classList.toggle('is-playing', playing);
+      arm?.classList.toggle('is-engaged', playing);
+      strobe?.classList.toggle('is-live', playing);
+      if (motorState) motorState.textContent = playing ? 'LOCKED · PLAYING' : 'STANDBY';
+      playBtn?.setAttribute('aria-pressed', String(playing));
+      if (playLabel) playLabel.textContent = playing ? 'Lift Needle' : 'Drop Needle';
+
+      if (timerId !== null) {
+        window.clearInterval(timerId);
+        timerId = null;
+      }
+
+      if (playing) {
+        const tracks = getTracks();
+        const cur = tracks[trackIndex];
+        if (statusEl && cur) {
+          statusEl.textContent = `Spinning Side ${side} at ${rpm} RPM — ${cur.number} ${cur.title}.`;
+        }
+        startSynth();
+        timerId = window.setInterval(() => {
+          const list = getTracks();
+          const track = list[trackIndex];
+          if (!track) return;
+          elapsed += rpm === '45' ? 1.35 : 1;
+          if (elapsed >= track.seconds) {
+            elapsed = 0;
+            trackIndex = (trackIndex + 1) % list.length;
+            renderTracklist();
+            startSynth();
+          }
+          syncProgressUi();
+        }, 1000);
+      } else {
+        stopSynth();
+        if (statusEl) {
+          statusEl.textContent = 'Needle lifted. Platter idling in standby.';
+        }
+      }
+    };
+
+    playBtn?.addEventListener('click', () => setPlaying(!playing));
+
+    flipBtn?.addEventListener('click', () => {
+      side = side === 'A' ? 'B' : 'A';
+      trackIndex = 0;
+      elapsed = 0;
+      flipBtn.setAttribute('aria-pressed', String(side === 'B'));
+      flipBtn.textContent = side === 'A' ? 'Flip to Side B' : 'Flip to Side A';
+      disc?.classList.add('is-flipping');
+      window.setTimeout(() => disc?.classList.remove('is-flipping'), 260);
+      renderTracklist();
+      syncProgressUi();
+      if (playing) {
+        startSynth();
+        if (statusEl) statusEl.textContent = `Flipped platter to Side ${side}. Needle tracking ${getTracks()[0]?.number}.`;
+      } else if (statusEl) {
+        statusEl.textContent = `Loaded Side ${side}. Drop needle to audition.`;
+      }
+    });
+
+    rpmBtn?.addEventListener('click', () => {
+      rpm = rpm === '33⅓' ? '45' : '33⅓';
+      syncSpeedUi();
+      if (playing) {
+        startSynth();
+        if (statusEl) statusEl.textContent = `Pitch speed switched to ${rpm} RPM.`;
+      }
+    });
+
+    audioBtn?.addEventListener('click', () => {
+      audioEnabled = !audioEnabled;
+      audioBtn.setAttribute('aria-pressed', String(audioEnabled));
+      if (audioLabel) audioLabel.textContent = audioEnabled ? 'Warm Synth: On' : 'Warm Synth: Muted';
+      if (audioEnabled && playing) {
+        startSynth();
+      } else {
+        stopSynth();
+      }
+    });
+
+    syncSpeedUi();
+    renderTracklist();
+    syncProgressUi();
+  });
+</script>

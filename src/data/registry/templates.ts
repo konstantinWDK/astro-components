@@ -4438,6 +4438,605 @@ const routes = { ...tessRoutes, home: '/', components: '/components/' };
 
 <TessHomePage routes={routes} />`,
   },
+  {
+    slug: 'synth-lab',
+    name: { en: 'KLANGWERK · Modular Synth & Audio Lab', es: 'KLANGWERK · Laboratorio de Sintetizadores', ru: 'KLANGWERK · Лаборатория модульных синтезаторов' },
+    tagline: {
+      en: 'Dieter Rams-inspired modular synthesizer & audio hardware store with a real Web Audio 16-step sequencer, SVG patchbay, 84 HP skiff rack calculator and firmware changelog.',
+      es: 'Laboratorio de sintetizadores modulares de estética industrial (Dieter Rams / Braun) con secuenciador real Web Audio de 16 pasos, patchbay SVG, calculadora de rack 84 HP y changelog de firmware.',
+      ru: 'Лаборатория модульных синтезаторов в стиле Дитера Рамса с 16-шаговым Web Audio-секвенсором, SVG-патчбеем, калькулятором стойки 84 HP и журналом прошивок.',
+    },
+    description: {
+      en: 'KLANGWERK is a six-page industrial hardware template built in anodized aluminum light mode with an optional matte dark chassis. Every screen relies on crisp hairline grids, tabular engineering specs and real interactive audio tools: a live SVG oscilloscope hero with rotary controls, a zero-dependency Web Audio 16-step drum & synth sequencer, a filterable Eurorack catalog with an 84 HP / mA power-budget calculator, an SVG patchbay that draws color-coded CV/Gate cables per recipe, an engineering spec sheet and a revision-filterable STM32 firmware log.',
+      es: 'KLANGWERK es una plantilla de seis páginas para hardware de audio en aluminio anodizado claro con modo oscuro de chasis mate. Incluye un osciloscopio SVG interactivo en el hero, un secuenciador real de 16 pasos con Web Audio API sin dependencias, catálogo Eurorack filtrable con calculadora de rack de 84 HP y consumo en mA, patchbay SVG con cables CV/Gate interactivos, ficha técnica de ingeniería y registro de firmware filtrable por revisión.',
+      ru: 'KLANGWERK — шестистраничный шаблон для производителя аудиооборудования в светлом анодированном алюминии с тёмным режимом корпуса. Включает интерактивный SVG-осциллограф, 16-шаговый Web Audio-секвенсор без зависимостей, каталог модулей Eurorack с калькулятором 84 HP и питания, SVG-патчбей с кабелями CV/Gate, инженерные спецификации и журнал прошивок.',
+    },
+    highlights: {
+      en: [
+        'Working 16-step Web Audio API sequencer (Kick, Hat, Bass, Lead) with BPM slider, 3 presets and mute toggles',
+        'Live SVG Eurorack oscilloscope hero with Sine/Saw/Square/Triangle switcher and rotary dials',
+        'Filterable Eurorack catalog with real-time 84 HP skiff width & ±12V mA power calculator',
+        'Interactive 5-module SVG patchbay drawing color-coded cubic-bezier AUDIO/CV/GATE cables',
+        'Revision-filterable STM32 firmware changelog with SHA-256 checksums and USB-DFU guide',
+        'Anodized aluminum light theme & dark chassis mode; zero external images or dependencies',
+      ],
+      es: [
+        'Secuenciador real de 16 pasos con Web Audio API (Kick, Hat, Bass, Lead), control de BPM y 3 presets',
+        'Osciloscopio SVG en vivo en el hero con selector Sine/Saw/Square/Triangle y diales rotatorios',
+        'Catálogo Eurorack filtrable con calculadora de rack de 84 HP y consumo ±12V en mA',
+        'Patchbay SVG interactivo de 5 módulos con cables curvos de colores para AUDIO/CV/GATE',
+        'Changelog de firmware STM32 filtrable por revisión con SHA-256 y guía USB-DFU',
+        'Tema claro en aluminio anodizado y modo oscuro de chasis; cero imágenes externas ni dependencias',
+      ],
+      ru: [
+        'Рабочий 16-шаговый Web Audio-секвенсор (Kick, Hat, Bass, Lead) с BPM и 3 пресетами',
+        'Интерактивный SVG-осциллограф на главном экране с переключателем форм волны и регуляторами',
+        'Каталог модулей Eurorack с калькулятором ширины 84 HP и питания ±12V',
+        'Интерактивный SVG-патчбей с цветными кабелями AUDIO/CV/GATE',
+        'Журнал прошивок STM32 с фильтром ревизий, SHA-256 и инструкцией USB-DFU',
+        'Светлая тема анодированного алюминия и тёмный корпус; без внешних изображений',
+      ],
+    },
+    tags: ['synth-lab', 'audio', 'hardware', 'industrial', 'dieter-rams', 'web-audio', 'eurorack', 'sequencer'],
+    previewBase: '/preview/synth-lab/',
+    importPath: 'astro-component-kit/templates/synth-lab',
+    pages: [
+      {
+        id: 'home', path: '',
+        name: { en: 'Home', es: 'Inicio', ru: 'Главная' },
+        description: { en: 'Oscilloscope hero, live 16-step Web Audio sequencer, module teaser and SVG patchbay.', es: 'Hero con osciloscopio, secuenciador Web Audio de 16 pasos, avance de módulos y patchbay SVG.', ru: 'Осциллограф, 16-шаговый Web Audio-секвенсор, витрина модулей и SVG-патчбей.' },
+        file: 'src/pages/index.astro',
+        code: `---
+import { SynthHomePage } from 'astro-component-kit/templates/synth-lab';
+---
+
+<SynthHomePage />`,
+      },
+      {
+        id: 'modules', path: 'modules/',
+        name: { en: 'Modules', es: 'Módulos', ru: 'Модули' },
+        description: { en: 'Filterable Eurorack catalog with live 84 HP skiff power and width calculator.', es: 'Catálogo Eurorack filtrable con calculadora en vivo de rack de 84 HP y consumo.', ru: 'Фильтруемый каталог Eurorack с калькулятором стойки 84 HP.' },
+        file: 'src/pages/modules/index.astro',
+        code: `---
+import { SynthModulesPage } from 'astro-component-kit/templates/synth-lab';
+---
+
+<SynthModulesPage />`,
+      },
+      {
+        id: 'moduleDetail', path: 'modules/kw-01/',
+        name: { en: 'Module spec', es: 'Ficha de módulo', ru: 'Карточка модуля' },
+        description: { en: 'Detailed KW-01 Oszillator faceplate view, engineering spec sheet and companion pairings.', es: 'Vista detallada del KW-01 Oszillator, hoja técnica de ingeniería y módulos compatibles.', ru: 'Страница модуля KW-01 Oszillator с техническими характеристиками.' },
+        file: 'src/pages/modules/kw-01.astro',
+        code: `---
+import { SynthModuleDetailPage } from 'astro-component-kit/templates/synth-lab';
+---
+
+<SynthModuleDetailPage />`,
+      },
+      {
+        id: 'patchLab', path: 'patch-lab/',
+        name: { en: 'Patch Lab', es: 'Patch Lab', ru: 'Патч-лаборатория' },
+        description: { en: 'Full interactive 16-step Web Audio sequencer paired with the 5-module SVG patchbay.', es: 'Secuenciador interactivo de 16 pasos junto al patchbay SVG de 5 módulos.', ru: 'Интерактивный 16-шаговый секвенсор и 5-модульный SVG-патчбей.' },
+        file: 'src/pages/patch-lab.astro',
+        code: `---
+import { SynthPatchLabPage } from 'astro-component-kit/templates/synth-lab';
+---
+
+<SynthPatchLabPage />`,
+      },
+      {
+        id: 'docs', path: 'docs/',
+        name: { en: 'Firmware & Docs', es: 'Firmware y Docs', ru: 'Прошивки и документация' },
+        description: { en: 'STM32 firmware changelog with SHA-256 digests, USB-DFU guide and power budget sheet.', es: 'Changelog de firmware STM32 con sumas SHA-256, guía USB-DFU y tabla de consumos.', ru: 'Журнал прошивок STM32 с SHA-256, руководством USB-DFU и таблицей питания.' },
+        file: 'src/pages/docs.astro',
+        code: `---
+import { SynthDocsPage } from 'astro-component-kit/templates/synth-lab';
+---
+
+<SynthDocsPage />`,
+      },
+      {
+        id: 'workshop', path: 'workshop/',
+        name: { en: 'Workshop', es: 'Taller', ru: 'Мастерская' },
+        description: { en: 'Berlin-Kreuzberg atelier, CNC custom faceplate service and calibration booking form.', es: 'Taller en Berlín-Kreuzberg, paneles CNC a medida y formulario de calibración.', ru: 'Мастерская в Берлине, кастомные панели и запись на калибровку.' },
+        file: 'src/pages/workshop.astro',
+        code: `---
+import { SynthWorkshopPage } from 'astro-component-kit/templates/synth-lab';
+---
+
+<SynthWorkshopPage />`,
+      },
+    ],
+    newComponents: [
+      'synth-header', 'synth-hero', 'synth-sequencer', 'synth-module-grid', 'synth-patchbay', 'synth-spec-sheet', 'synth-firmware-log', 'synth-footer',
+    ],
+    reusedComponents: [],
+    storeConfigExample: `---
+import { SynthHomePage, synthRoutes } from 'astro-component-kit/templates/synth-lab';
+
+const routes = { ...synthRoutes, home: '/', modules: '/modules/' };
+---
+
+<SynthHomePage routes={routes} />`,
+  },
+  {
+    slug: 'type-foundry',
+    name: { en: 'FORMA FOUNDRY · Independent Type Foundry', es: 'FORMA FOUNDRY · Fundición Tipográfica', ru: 'FORMA FOUNDRY · Независимая словолитня' },
+    tagline: {
+      en: 'Swiss brutalist independent type foundry & variable font specimen store with a live-editable hero, interactive type tester, glyph anatomy inspector and license calculator.',
+      es: 'Fundición tipográfica independiente de estética editorial suiza con hero editable en vivo, probador de especímenes, inspector anatómico de glifos y calculadora de licencias.',
+      ru: 'Независимая словолитня в швейцарском стиле с редактируемым главным экраном, тестером шрифтов, инспектором анатомии глифов и калькулятором лицензий.',
+    },
+    description: {
+      en: 'FORMA FOUNDRY is a five-page typographic storefront where monumental type and mathematical proportion grids replace stock photography altogether. Visitors can type straight into the hero display specimen, fine-tune weight, size, tracking and leading in the Specimen Workbench, inspect Unicode glyphs with SVG anatomical guidelines (Cap Height, X-Height, Baseline, Descender), calculate perpetual Desktop/Web/App/Broadcast licenses with multi-scope discounts and browse an asymmetric pure-CSS In-Use archive.',
+      es: 'FORMA FOUNDRY es una tienda tipográfica de cinco páginas donde la propia tipografía monumental y las rejillas matemáticas sustituyen a las fotos de stock. Permite escribir directamente en el hero, ajustar peso, tamaño, tracking e interlineado en el probador interactivo, inspeccionar glifos con guías anatómicas SVG, calcular licencias perpetuas Desktop/Web/App/Broadcast y explorar un archivo En Uso en CSS puro.',
+      ru: 'FORMA FOUNDRY — пятистраничный магазин шрифтов, где крупная типографика и модульные сетки полностью заменяют стоковые фото. Посетители могут редактировать заголовок на главном экране, тестировать начертания, изучать анатомию глифов с SVG-направляющими и рассчитывать бессрочные лицензии.',
+    },
+    highlights: {
+      en: [
+        'Live contenteditable monumental hero with family switcher and toggleable optical metric grid',
+        'Interactive Specimen Workbench with weight, size, tracking, leading, alignment & dark invert',
+        'Glyph Anatomy Inspector displaying 220px glyphs with SVG Cap/X-Height/Baseline/Descender lines',
+        'Perpetual Font License Calculator (Desktop, Web, App, Broadcast) with bundle discounts',
+        'Swiss brutalist expandable typeface index & pure-CSS/SVG In-Use poster archive',
+        'Archival chalk light mode & dark specimen mode; zero external images',
+      ],
+      es: [
+        'Hero monumental editable en vivo con selector de familia y rejilla métrica óptica activable',
+        'Probador de especímenes interactivo con peso, tamaño, tracking, interlineado e inversión oscura',
+        'Inspector anatómico de glifos a 220px con guías SVG (Cap Height, X-Height, Baseline, Descender)',
+        'Calculadora de licencias perpetuas (Desktop, Web, App, Broadcast) con descuentos combinados',
+        'Índice tipográfico suizo expandible y archivo En Uso con carteles en CSS/SVG puro',
+        'Modo claro papel tiza y modo espécimen oscuro; cero imágenes externas',
+      ],
+      ru: [
+        'Редактируемый заголовок на главном экране с переключением семейств и оптической сеткой',
+        'Интерактивный тестер шрифтов с настройкой насыщенности, кегля, трекинга и интерлиньяжа',
+        'Инспектор анатомии глифов (220px) с SVG-линиями Cap/X-Height/Baseline/Descender',
+        'Калькулятор бессрочных лицензий (Desktop, Web, App, Broadcast) со скидками',
+        'Швейцарский каталог семейств и галерея проектов In-Use на чистом CSS/SVG',
+        'Светлый режим архивной бумаги и тёмный режим образцов; без внешних изображений',
+      ],
+    },
+    tags: ['type-foundry', 'typography', 'swiss', 'brutalist', 'editorial', 'specimen', 'calculator', 'store'],
+    previewBase: '/preview/type-foundry/',
+    importPath: 'astro-component-kit/templates/type-foundry',
+    pages: [
+      {
+        id: 'home', path: '',
+        name: { en: 'Home', es: 'Inicio', ru: 'Главная' },
+        description: { en: 'Editable display hero, interactive specimen workbench, family catalog teaser and In-Use gallery.', es: 'Hero editable, probador de especímenes, avance de catálogo y galería En Uso.', ru: 'Редактируемый главный экран, тестер шрифтов, витрина семейств и галерея In-Use.' },
+        file: 'src/pages/index.astro',
+        code: `---
+import { TypeHomePage } from 'astro-component-kit/templates/type-foundry';
+---
+
+<TypeHomePage />`,
+      },
+      {
+        id: 'typefaces', path: 'typefaces/',
+        name: { en: 'Typefaces', es: 'Familias', ru: 'Шрифты' },
+        description: { en: 'Filterable Swiss typeface index with expandable editable previews and specimen tester.', es: 'Índice suizo filtrable con filas expandibles editables y probador de especímenes.', ru: 'Фильтруемый каталог семейств с раскрываемыми строками предпросмотра.' },
+        file: 'src/pages/typefaces.astro',
+        code: `---
+import { TypeCatalogPage } from 'astro-component-kit/templates/type-foundry';
+---
+
+<TypeCatalogPage />`,
+      },
+      {
+        id: 'specimen', path: 'specimen/',
+        name: { en: 'Specimen', es: 'Espécimen', ru: 'Образец' },
+        description: { en: 'Deep specimen page combining the workbench, glyph anatomy inspector and license calculator.', es: 'Página de espécimen con probador, inspector anatómico de glifos y calculadora de licencias.', ru: 'Страница образца: тестер, инспектор глифов и калькулятор лицензий.' },
+        file: 'src/pages/specimen.astro',
+        code: `---
+import { TypeSpecimenPage } from 'astro-component-kit/templates/type-foundry';
+---
+
+<TypeSpecimenPage />`,
+      },
+      {
+        id: 'licensing', path: 'licensing/',
+        name: { en: 'Licensing', es: 'Licencias', ru: 'Лицензии' },
+        description: { en: 'Interactive license calculator, 4-scope comparison matrix and EULA FAQ accordion.', es: 'Calculadora interactiva de licencias, matriz comparativa y preguntas frecuentes EULA.', ru: 'Калькулятор лицензий, сравнительная таблица и FAQ по EULA.' },
+        file: 'src/pages/licensing.astro',
+        code: `---
+import { TypeLicensingPage } from 'astro-component-kit/templates/type-foundry';
+---
+
+<TypeLicensingPage />`,
+      },
+      {
+        id: 'inUse', path: 'in-use/',
+        name: { en: 'In Use & Trials', es: 'En uso y pruebas', ru: 'В проектах и пробники' },
+        description: { en: 'Filterable editorial archive of commissioned works plus trial font pack request form.', es: 'Archivo editorial filtrable de proyectos reales y descarga del pack de prueba.', ru: 'Архив реальных проектов и форма запроса пробных начертаний.' },
+        file: 'src/pages/in-use.astro',
+        code: `---
+import { TypeInUsePage } from 'astro-component-kit/templates/type-foundry';
+---
+
+<TypeInUsePage />`,
+      },
+    ],
+    newComponents: [
+      'type-header', 'type-hero', 'type-specimen-tester', 'type-glyph-inspector', 'type-license-calculator', 'type-family-catalog', 'type-in-use-gallery', 'type-footer',
+    ],
+    reusedComponents: [],
+    storeConfigExample: `---
+import { TypeHomePage, typeRoutes } from 'astro-component-kit/templates/type-foundry';
+
+const routes = { ...typeRoutes, home: '/', typefaces: '/typefaces/' };
+---
+
+<TypeHomePage routes={routes} />`,
+  },
+  {
+    slug: 'vinyl-kissa',
+    name: { en: 'KISSA PRESS · Vinyl Label & Listening Bar', es: 'KISSA PRESS · Sello de Vinilos y Listening Bar', ru: 'KISSA PRESS · Виниловый лейбл и Listening Bar' },
+    tagline: {
+      en: 'Japanese Jazz Kissa record label, pressing plant & listening bar with obi-strip sleeves, interactive A/B turntable preview, pressing estimator and Hi-Fi booth booking.',
+      es: 'Sello independiente de vinilos, planta de prensado y listening bar japonés con fajas obi, tocadiscos interactivo cara A/B, presupuestador de tiradas y reserva Hi-Fi.',
+      ru: 'Виниловый лейбл, завод прессовки и японский listening bar с полосами оби, интерактивным проигрывателем A/B, калькулятором тиража и бронью Hi-Fi-кабинок.',
+    },
+    description: {
+      en: 'KISSA PRESS brings Japanese archival print and analog Jazz Kissa culture to a six-page template in warm rice-paper daylight and evening listening-bar dark mode. Features procedural geometric SVG LP covers wrapped in vertical vermilion obi strips, an interactive turntable deck with Side A/B flip, 33⅓/45 RPM speed control and optional Web Audio ambient preview, a synchronized crate drawer across the site, a vinyl pressing plant estimator and a Hi-Fi rig spec & booth reservation flow.',
+      es: 'KISSA PRESS lleva la estética de imprenta analógica japonesa y Jazz Kissa a seis páginas en papel arroz cálido y modo noche de sala de escucha. Incluye portadas SVG geométricas con faja obi bermellón, tocadiscos interactivo con cambio cara A/B, selector 33⅓/45 RPM y audio ambiental Web Audio, cubeta sincronizada en todo el sitio, presupuestador de prensado en vinilo y reserva de sala Hi-Fi.',
+      ru: 'KISSA PRESS переносит эстетику японского Jazz Kissa и аналоговой полиграфии на шесть страниц в тёплой дневной и вечерней темах. Содержит SVG-обложки с полосами оби, интерактивный проигрыватель с переворотом сторон A/B и переключением 33⅓/45 RPM, корзину-ящик, калькулятор прессовки и бронь Hi-Fi-зала.',
+    },
+    highlights: {
+      en: [
+        'Tactile vinyl hero with vertical Japanese obi strip and interactive 12-inch disc slide-out',
+        'Interactive Turntable A/B Deck with spinning grooves, tonearm, 33⅓/45 RPM & Web Audio preview',
+        'Crate-digging catalog filterable by genre, RPM, weight and stock with synced header crate drawer',
+        'Vinyl Pressing Plant Calculator for 100–2000 runs, 140g/180g, color splatter and obi add-ons',
+        'Japanese Jazz Kissa Hi-Fi signal-chain spec board & instant listening booth reservation',
+        'Warm archival rice-paper light mode & evening listening-bar dark mode; zero external images',
+      ],
+      es: [
+        'Hero táctil con faja obi japonesa bermellón y vinilo de 12" deslizable de forma interactiva',
+        'Tocadiscos interactivo cara A/B con surcos giratorios, brazo, 33⅓/45 RPM y audio Web Audio',
+        'Explorador de cubetas filtrable por género, RPM, gramaje y stock sincronizado con la cabecera',
+        'Presupuestador de prensado en vinilo (100–2000 copias, 140g/180g, splatter, faja obi)',
+        'Ficha del equipo Hi-Fi a válvulas + formulario de reserva de cabina de escucha',
+        'Tema papel arroz archivístico y modo noche listening bar; cero imágenes externas',
+      ],
+      ru: [
+        'Обложка LP с вертикальной полосой оби и выдвижным 12-дюймовым диском',
+        'Интерактивный проигрыватель A/B с вращением, тонармом, 33⅓/45 RPM и Web Audio-превью',
+        'Каталог пластинок с фильтрами по жанру, RPM, весу и синхронизированной корзиной',
+        'Калькулятор прессовки тиража (100–2000 копий, 140g/180g, цвет, полоса оби)',
+        'Схема Hi-Fi-тракта и бронирование места в зале прослушивания',
+        'Тёплая дневная и вечерняя темы; без внешних изображений',
+      ],
+    },
+    tags: ['vinyl-kissa', 'vinyl', 'music', 'japanese', 'editorial', 'web-audio', 'ecommerce', 'booking'],
+    previewBase: '/preview/vinyl-kissa/',
+    importPath: 'astro-component-kit/templates/vinyl-kissa',
+    pages: [
+      {
+        id: 'home', path: '',
+        name: { en: 'Home', es: 'Inicio', ru: 'Главная' },
+        description: { en: 'Featured obi-strip LP hero, interactive turntable A/B preview, crate teaser and kissa room.', es: 'Hero con LP y faja obi, tocadiscos interactivo cara A/B, avance de cubeta y sala kissa.', ru: 'Главный экран с LP и оби, проигрыватель A/B, витрина каталога и listening bar.' },
+        file: 'src/pages/index.astro',
+        code: `---
+import { VinylHomePage } from 'astro-component-kit/templates/vinyl-kissa';
+---
+
+<VinylHomePage />`,
+      },
+      {
+        id: 'releases', path: 'releases/',
+        name: { en: 'Releases', es: 'Catálogo', ru: 'Релизы' },
+        description: { en: 'Filterable crate browser across 8 numbered pressings with synced add-to-crate state.', es: 'Explorador de cubetas con 8 ediciones numeradas y estado de cubeta sincronizado.', ru: 'Фильтруемый каталог из 8 нумерованных изданий с корзиной.' },
+        file: 'src/pages/releases/index.astro',
+        code: `---
+import { VinylReleasesPage } from 'astro-component-kit/templates/vinyl-kissa';
+---
+
+<VinylReleasesPage />`,
+      },
+      {
+        id: 'releaseDetail', path: 'releases/ksp-042/',
+        name: { en: 'Release sheet', es: 'Ficha de LP', ru: 'Карточка релиза' },
+        description: { en: 'Collector liner-notes sheet for KSP-042 with Side A/B tracklist and turntable deck.', es: 'Ficha de coleccionista de KSP-042 con créditos de masterización, matriz y tocadiscos.', ru: 'Страница релиза KSP-042 с треклистом сторон A/B и проигрывателем.' },
+        file: 'src/pages/releases/ksp-042.astro',
+        code: `---
+import { VinylReleaseDetailPage } from 'astro-component-kit/templates/vinyl-kissa';
+---
+
+<VinylReleaseDetailPage />`,
+      },
+      {
+        id: 'listeningBar', path: 'listening-bar/',
+        name: { en: 'Listening Bar', es: 'Listening Bar', ru: 'Listening Bar' },
+        description: { en: 'Hi-Fi equipment board, booth reservation form, nel-drip pairings and house etiquette.', es: 'Equipo Hi-Fi de referencia, reserva de mesa de escucha, maridajes y etiqueta kissa.', ru: 'Hi-Fi-система, бронирование кабинки, меню и этикет зала.' },
+        file: 'src/pages/listening-bar.astro',
+        code: `---
+import { VinylListeningBarPage } from 'astro-component-kit/templates/vinyl-kissa';
+---
+
+<VinylListeningBarPage />`,
+      },
+      {
+        id: 'pressing', path: 'pressing/',
+        name: { en: 'Pressing Plant', es: 'Planta de prensado', ru: 'Прессовка' },
+        description: { en: 'Interactive vinyl pressing quote estimator and 5-stage lacquering workflow timeline.', es: 'Presupuestador interactivo de tiradas en vinilo y cronograma de 5 fases de fabricación.', ru: 'Калькулятор прессовки винила и 5 этапов производства.' },
+        file: 'src/pages/pressing.astro',
+        code: `---
+import { VinylPressingPage } from 'astro-component-kit/templates/vinyl-kissa';
+---
+
+<VinylPressingPage />`,
+      },
+      {
+        id: 'journal', path: 'journal/',
+        name: { en: 'Journal', es: 'Diario', ru: 'Журнал' },
+        description: { en: 'Archival essays on half-speed lacquer cutting, tube amplification and room acoustics.', es: 'Ensayos de archivo sobre corte a media velocidad, válvulas y acústica de sala.', ru: 'Эссе о мастеринге, ламповом усилении и акустике.' },
+        file: 'src/pages/journal.astro',
+        code: `---
+import { VinylJournalPage } from 'astro-component-kit/templates/vinyl-kissa';
+---
+
+<VinylJournalPage />`,
+      },
+    ],
+    newComponents: [
+      'vinyl-header', 'vinyl-hero', 'vinyl-turntable-preview', 'vinyl-crate-browser', 'vinyl-pressing-calculator', 'vinyl-listening-bar', 'vinyl-release-sheet', 'vinyl-footer',
+    ],
+    reusedComponents: [],
+    storeConfigExample: `---
+import { VinylHomePage, vinylRoutes } from 'astro-component-kit/templates/vinyl-kissa';
+
+const routes = { ...vinylRoutes, home: '/', releases: '/releases/' };
+---
+
+<VinylHomePage routes={routes} />`,
+  },
+  {
+    slug: 'alpine-atlas',
+    name: { en: 'COTA 3000 · Alpine Topographic Atlas', es: 'COTA 3000 · Atlas Topográfico Alpino', ru: 'COTA 3000 · Альпийский топографический атлас' },
+    tagline: {
+      en: 'Swiss cartography trail atlas & mountain refuge guide with an interactive SVG elevation scrubber, SAC route index, refuge telemetry board and ultralight pack calculator.',
+      es: 'Atlas topográfico alpino de estética cartográfica suiza con perfil altimétrico SVG interactivo, índice de rutas SAC T2–T5, tablón de refugios y calculadora ultraligera de mochila.',
+      ru: 'Альпийский топографический атлас в стиле швейцарской картографии с интерактивным профилем высот SVG, каталогом маршрутов SAC, табло приютов и калькулятором рюкзака.',
+    },
+    description: {
+      en: 'COTA 3000 is a six-page mountain cartography and field journal template styled on Swiss topographic survey sheets with subtle SVG contour textures, UTM coordinates and a night-bivouac dark mode. Includes a multi-massif contour hero, an interactive SVG elevation profile scrubber showing live altitude, slope % and water/refuge points along the ridge, a SAC T2–T5 route directory with ridge sparklines, a live mountain refuge status board, an ultralight gram/kg/oz pack weight planner and a SAC/Munter pacing itinerary table.',
+      es: 'COTA 3000 es una plantilla de seis páginas de cartografía alpina inspirada en mapas topográficos suizos, con curvas de nivel SVG, coordenadas UTM y modo noche vivac. Incluye hero cartográfico con selector de macizo, perfil altimétrico SVG interactivo con altitud, pendiente % y puntos de agua/refugio, atlas de rutas T2–T5, tablón de estado de refugios, calculadora ultraligera de peso de mochila y tabla de hitos con cálculo de tiempos SAC/Munter.',
+      ru: 'COTA 3000 — шестистраничный шаблон горной картографии с изолиниями SVG, координатами UTM и ночным режимом бивуака. Включает интерактивный профиль высот, каталог маршрутов SAC T2–T5, табло состояния приютов, калькулятор веса снаряжения и таблицу контрольных точек с расчётом времени.',
+    },
+    highlights: {
+      en: [
+        'SVG topographic contour-map hero with clickable Pyrenees / Picos / Dolomites massif telemetry',
+        'Interactive SVG Elevation Scrubber with 3 routes, crosshair dot, slope %, water & refuge readouts',
+        'SAC T2–T5 filterable route atlas with computed per-route SVG ridge sparklines',
+        'Mountain Refuge Telemetry Board showing bunk capacity, snowline, wind alerts and VHF channel',
+        'Ultralight Pack Weight Calculator with custom gear entry, kg/g/oz units and category bar',
+        'Swiss survey parchment light mode & night-bivouac dark mode; zero external images',
+      ],
+      es: [
+        'Hero con mapa topográfico de curvas de nivel SVG y selector interactivo Pirineos / Picos / Dolomitas',
+        'Perfil altimétrico SVG interactivo con 3 rutas, cursor sobre la cresta, pendiente %, agua y refugios',
+        'Atlas de rutas filtrable por grado SAC T2–T5 con mini perfiles SVG calculados',
+        'Tablón de telemetría de refugios con plazas, cota de nieve, alertas de viento y canal VHF',
+        'Calculadora ultraligera de mochila con ítems propios, unidades kg/g/oz y desglose por categorías',
+        'Modo pergamino cartográfico y modo noche vivac; cero imágenes externas',
+      ],
+      ru: [
+        'Топографическая карта SVG на главном экране с переключением горных массивов',
+        'Интерактивный профиль высот SVG с 3 маршрутами, уклоном %, водой и приютами',
+        'Каталог маршрутов SAC T2–T5 со спарклайнами рельефа',
+        'Табло состояния горных приютов: места, линия снега, ветер и канал VHF',
+        'Калькулятор веса рюкзака с добавлением снаряжения и переключением kg/g/oz',
+        'Дневной режим карты и ночной режим бивуака; без внешних изображений',
+      ],
+    },
+    tags: ['alpine-atlas', 'cartography', 'outdoor', 'hiking', 'swiss', 'svg', 'calculator', 'telemetry'],
+    previewBase: '/preview/alpine-atlas/',
+    importPath: 'astro-component-kit/templates/alpine-atlas',
+    pages: [
+      {
+        id: 'home', path: '',
+        name: { en: 'Home', es: 'Inicio', ru: 'Главная' },
+        description: { en: 'Contour map hero, interactive elevation profile scrubber, route teaser and refuge board.', es: 'Hero cartográfico, perfil altimétrico interactivo, avance de rutas y tablón de refugios.', ru: 'Топографический главный экран, профиль высот, витрина маршрутов и приюты.' },
+        file: 'src/pages/index.astro',
+        code: `---
+import { TopoHomePage } from 'astro-component-kit/templates/alpine-atlas';
+---
+
+<TopoHomePage />`,
+      },
+      {
+        id: 'routes', path: 'routes/',
+        name: { en: 'Routes Atlas', es: 'Atlas de rutas', ru: 'Атлас маршрутов' },
+        description: { en: 'Full SAC T2–T5 filterable alpine route directory and grading methodology.', es: 'Directorio completo de rutas alpinas filtrable por grado SAC T2–T5 y metodología.', ru: 'Полный фильтруемый каталог альпийских маршрутов SAC T2–T5.' },
+        file: 'src/pages/routes/index.astro',
+        code: `---
+import { TopoRoutesPage } from 'astro-component-kit/templates/alpine-atlas';
+---
+
+<TopoRoutesPage />`,
+      },
+      {
+        id: 'routeDetail', path: 'routes/aneto-crest/',
+        name: { en: 'Route sheet', es: 'Ficha topográfica', ru: 'Карточка маршрута' },
+        description: { en: 'Aneto Crest topographic dossier with elevation scrubber and live SAC/Munter pacing table.', es: 'Ficha topográfica de la Cresta del Aneto con perfil interactivo y tabla de tiempos SAC/Munter.', ru: 'Топографический лист маршрута с профилем высот и таблицей расчёта времени.' },
+        file: 'src/pages/routes/aneto-crest.astro',
+        code: `---
+import { TopoRouteDetailPage } from 'astro-component-kit/templates/alpine-atlas';
+---
+
+<TopoRouteDetailPage />`,
+      },
+      {
+        id: 'refuges', path: 'refuges/',
+        name: { en: 'Refuges', es: 'Refugios', ru: 'Приюты' },
+        description: { en: 'Live alpine refuge status board, snowline telemetry and VHF mountain relay frequencies.', es: 'Tablón de estado de refugios, cota de nieve y frecuencias VHF de montaña.', ru: 'Табло состояния горных приютов и аварийные частоты VHF.' },
+        file: 'src/pages/refuges.astro',
+        code: `---
+import { TopoRefugesPage } from 'astro-component-kit/templates/alpine-atlas';
+---
+
+<TopoRefugesPage />`,
+      },
+      {
+        id: 'packLab', path: 'pack-lab/',
+        name: { en: 'Pack Lab', es: 'Pack Lab', ru: 'Калькулятор рюкзака' },
+        description: { en: 'Ultralight pack weight planner with custom items, unit switcher and load distribution bar.', es: 'Planificador ultraligero de mochila con ítems personalizados, unidades y barra de peso.', ru: 'Планировщик веса рюкзака с добавлением вещей и распределением по категориям.' },
+        file: 'src/pages/pack-lab.astro',
+        code: `---
+import { TopoPackLabPage } from 'astro-component-kit/templates/alpine-atlas';
+---
+
+<TopoPackLabPage />`,
+      },
+      {
+        id: 'fieldNotes', path: 'field-notes/',
+        name: { en: 'Field Notes', es: 'Cuaderno de campo', ru: 'Полевой дневник' },
+        description: { en: 'Regional snowline matrix and technical alpine dispatches on bivouac ethics and rescue.', es: 'Matriz regional de cota de nieve y notas técnicas sobre glaciares, vivac y rescate.', ru: 'Сводка снежного покрова и технические заметки о горах.' },
+        file: 'src/pages/field-notes.astro',
+        code: `---
+import { TopoFieldNotesPage } from 'astro-component-kit/templates/alpine-atlas';
+---
+
+<TopoFieldNotesPage />`,
+      },
+    ],
+    newComponents: [
+      'topo-header', 'topo-hero', 'topo-elevation-profile', 'topo-route-index', 'topo-refuge-board', 'topo-pack-calculator', 'topo-waypoint-table', 'topo-footer',
+    ],
+    reusedComponents: [],
+    storeConfigExample: `---
+import { TopoHomePage, topoRoutes } from 'astro-component-kit/templates/alpine-atlas';
+
+const routes = { ...topoRoutes, home: '/', routes: '/routes/' };
+---
+
+<TopoHomePage routes={routes} />`,
+  },
+  {
+    slug: 'coffee-roastery',
+    name: { en: 'TALA ROASTERS · Specialty Coffee & Brew Lab', es: 'TALA ROASTERS · Tostador de Café y Brew Lab', ru: 'TALA ROASTERS · Обжарщик кофе и Brew Lab' },
+    tagline: {
+      en: 'Nordic specialty coffee roastery & brew lab with an interactive SVG flavor radar, working pour-over ratio & stage timer, farm-gate price transparency ledger and subscription builder.',
+      es: 'Tostador de café de especialidad de estética packaging nórdico con radar sensorial SVG, calculadora y temporizador real de extracción, libro de transparencia farm-gate y configurador de suscripción.',
+      ru: 'Скандинавский обжарщик спешелти-кофе с интерактивным SVG-радаром вкусов, таймером и калькулятором заваривания, прозрачным отчётом farm-gate и конструктором подписки.',
+    },
+    description: {
+      en: 'TALA ROASTERS is a six-page specialty coffee storefront inspired by Nordic micro-lot bag labels and risograph craft on warm unbleached oat paper (with an espresso-bar dark mode). Features a structured micro-lot specimen hero, a 6-axis hexagonal SVG sensory flavor radar that filters active lots, a real interactive pour-over ratio calculator & live countdown/count-up stage timer (V60, AeroPress, Chemex, Espresso), origin-stamped bag cards with 250g/1kg switching, a farm-gate EUR/kg transparency ledger benchmarked against Fair Trade and a full subscription configurator.',
+      es: 'TALA ROASTERS es una tienda de café de especialidad de seis páginas inspirada en etiquetas nórdicas de micro-lote y risografía sobre papel avena (con modo oscuro barra espresso). Incluye hero tipo bolsa de micro-lote, radar sensorial hexagonal SVG que filtra lotes, calculadora de ratio y temporizador real paso a paso para V60/AeroPress/Chemex/Espresso, tarjetas con sello de origen y cambio 250g/1kg, libro de transparencia farm-gate y configurador de suscripción.',
+      ru: 'TALA ROASTERS — шестистраничный магазин спешелти-кофе в эстетике скандинавской упаковки. Включает шестиосевой SVG-радар вкусов, рабочий калькулятор пропорций и пошаговый таймер заваривания (V60, AeroPress, Chemex, Espresso), карточки лотов с переключением 250g/1kg, отчёт о прозрачности цены farm-gate и конструктор подписки.',
+    },
+    highlights: {
+      en: [
+        'Micro-lot coffee bag hero with Fraunces display typography, grind selector pills and synced bag pill',
+        'Interactive 6-axis hexagonal SVG Flavor Radar with sensory family chips and roast-style filtering',
+        'Real Brew Ratio Calculator & working Start/Pause/Reset live pour timer (V60, AeroPress, Chemex, Espresso)',
+        'Origin-stamped specialty lot cards with Washed/Natural/Honey filters and live 250g/1kg toggle',
+        'Farm-Gate Price Transparency Ledger comparing producer payout per kg against Fair Trade minimum',
+        'Nordic oat-paper light mode & espresso-bar dark mode; zero external images',
+      ],
+      es: [
+        'Hero estilo etiqueta de micro-lote con tipografía Fraunces, selector de molienda y bolsa sincronizada',
+        'Radar sensorial hexagonal SVG de 6 ejes con chips de notas y filtro por estilo de tueste',
+        'Calculadora real de ratio + temporizador vivo paso a paso (V60, AeroPress, Chemex, Espresso)',
+        'Tarjetas de micro-lotes con sellos de origen, filtro por proceso y cambio de precio 250g/1kg',
+        'Libro de transparencia farm-gate comparando el pago por kg al productor frente al mínimo Fair Trade',
+        'Modo papel avena nórdico y modo barra espresso oscuro; cero imágenes externas',
+      ],
+      ru: [
+        'Главный экран в стиле этикетки микролота с выбором помола и синхронизированной корзиной',
+        'Интерактивный 6-осевой SVG-радар вкусовых нот с фильтрацией лотов',
+        'Калькулятор пропорций и живой пошаговый таймер пролива (V60, AeroPress, Chemex, Espresso)',
+        'Карточки лотов с фильтрами по обработке и переключением фасовки 250g/1kg',
+        'Отчёт о прозрачности цены farm-gate в сравнении с минимумом Fair Trade',
+        'Светлая тема овсяной бумаги и тёмная тема эспрессо-бара; без внешних изображений',
+      ],
+    },
+    tags: ['coffee-roastery', 'coffee', 'ecommerce', 'nordic', 'timer', 'calculator', 'sustainability', 'subscription'],
+    previewBase: '/preview/coffee-roastery/',
+    importPath: 'astro-component-kit/templates/coffee-roastery',
+    pages: [
+      {
+        id: 'home', path: '',
+        name: { en: 'Home', es: 'Inicio', ru: 'Главная' },
+        description: { en: 'Micro-lot bag hero, interactive SVG flavor radar, seasonal lots teaser and brew timer.', es: 'Hero de micro-lote, radar sensorial SVG interactivo, avance de lotes y temporizador.', ru: 'Главный экран микролота, радар вкусов, витрина лотов и таймер заваривания.' },
+        file: 'src/pages/index.astro',
+        code: `---
+import { RoastHomePage } from 'astro-component-kit/templates/coffee-roastery';
+---
+
+<RoastHomePage />`,
+      },
+      {
+        id: 'lots', path: 'lots/',
+        name: { en: 'Seasonal Lots', es: 'Lotes de temporada', ru: 'Сезонные лоты' },
+        description: { en: 'Interactive flavor matrix paired with the process-filterable specialty coffee catalog.', es: 'Matriz sensorial interactiva junto al catálogo de micro-lotes filtrable por proceso.', ru: 'Матрица вкусов и каталог микролотов с фильтрами по обработке.' },
+        file: 'src/pages/lots/index.astro',
+        code: `---
+import { RoastLotsPage } from 'astro-component-kit/templates/coffee-roastery';
+---
+
+<RoastLotsPage />`,
+      },
+      {
+        id: 'lotDetail', path: 'lots/tl-eth-2604/',
+        name: { en: 'Lot dossier', es: 'Ficha de lote', ru: 'Карточка лота' },
+        description: { en: 'Worka Sakaro micro-lot dossier with pre-selected farm-gate ledger and dialed brew timer.', es: 'Ficha de Worka Sakaro con desglose farm-gate y receta preajustada en el Brew Timer.', ru: 'Страница лота Worka Sakaro с отчётом farm-gate и рецептом заваривания.' },
+        file: 'src/pages/lots/tl-eth-2604.astro',
+        code: `---
+import { RoastLotDetailPage } from 'astro-component-kit/templates/coffee-roastery';
+---
+
+<RoastLotDetailPage />`,
+      },
+      {
+        id: 'brewLab', path: 'brew-lab/',
+        name: { en: 'Brew Lab', es: 'Brew Lab', ru: 'Brew Lab' },
+        description: { en: 'Full interactive pour-over calculator, live stage timer and extraction calibration guide.', es: 'Calculadora completa de extracción, temporizador paso a paso y guía de calibración.', ru: 'Калькулятор пропорций, пошаговый таймер и руководство по экстракции.' },
+        file: 'src/pages/brew-lab.astro',
+        code: `---
+import { RoastBrewLabPage } from 'astro-component-kit/templates/coffee-roastery';
+---
+
+<RoastBrewLabPage />`,
+      },
+      {
+        id: 'traceability', path: 'traceability/',
+        name: { en: 'Traceability', es: 'Trazabilidad', ru: 'Прозрачность' },
+        description: { en: 'Farm-gate EUR/kg price transparency ledger across every harvest plus 12-month calendar.', es: 'Libro de transparencia de precios farm-gate por cosecha y calendario anual de orígenes.', ru: 'Отчёт о закупочных ценах farm-gate и 12-месячный календарь урожаев.' },
+        file: 'src/pages/traceability.astro',
+        code: `---
+import { RoastTraceabilityPage } from 'astro-component-kit/templates/coffee-roastery';
+---
+
+<RoastTraceabilityPage />`,
+      },
+      {
+        id: 'subscribe', path: 'subscribe/',
+        name: { en: 'Subscribe', es: 'Suscripción', ru: 'Подписка' },
+        description: { en: 'Interactive subscription configurator across flavor profile, weight, grind and cadence.', es: 'Configurador interactivo de suscripción según perfil, peso, molienda y cadencia.', ru: 'Конструктор кофейной подписки: профиль, вес, помол и периодичность.' },
+        file: 'src/pages/subscribe.astro',
+        code: `---
+import { RoastSubscribePage } from 'astro-component-kit/templates/coffee-roastery';
+---
+
+<RoastSubscribePage />`,
+      },
+    ],
+    newComponents: [
+      'roast-header', 'roast-hero', 'roast-flavor-matrix', 'roast-brew-timer', 'roast-lot-cards', 'roast-transparency-ledger', 'roast-subscription-builder', 'roast-footer',
+    ],
+    reusedComponents: [],
+    storeConfigExample: `---
+import { RoastHomePage, roastRoutes } from 'astro-component-kit/templates/coffee-roastery';
+
+const routes = { ...roastRoutes, home: '/', lots: '/lots/' };
+---
+
+<RoastHomePage routes={routes} />`,
+  },
 ];
 
 export function getTemplateBySlug(slug: string): TemplateDoc | undefined {

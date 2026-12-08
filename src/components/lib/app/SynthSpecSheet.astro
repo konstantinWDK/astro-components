@@ -1,0 +1,584 @@
+---
+/**
+ * SynthSpecSheet — Interactive industrial hardware specification sheet for
+ * KLANGWERK Eurorack units. Switch between modules to inspect mechanical
+ * dimensions (HP, depth mm), power-rail budgets (+12V / -12V / +5V mA),
+ * input/output impedance, anodized aluminum finish, and I/O jack inventory.
+ *
+ * @param {SynthModule[]} modules - Modules selectable in the spec sheet.
+ * @param {string} defaultModuleId - Initial selected module ID (default: "kw-01").
+ * @param {string} title - Section heading.
+ * @param {string} subtitle - Concise description.
+ * @param {string} class - Additional CSS class for the root element.
+ *
+ * Accessibility: Interactive module selector buttons with aria-pressed,
+ * semantic definition list and table with scope attributes, aria-live region
+ * for spec updates, and copy confirmation status.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import '../templates/synth-lab/synth-theme.css';
+import { synthModules, type SynthModule } from '../templates/synth-lab/data';
+
+interface OwnProps {
+  modules?: SynthModule[];
+  defaultModuleId?: string;
+  title?: string;
+  subtitle?: string;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'section'>, keyof OwnProps | 'class'> & { class?: string };
+
+const {
+  modules = synthModules,
+  defaultModuleId = 'kw-01',
+  title = 'Mechanical & Electrical Specification Sheet',
+  subtitle = 'Measured at 22 °C ambient on a linear ±12V bench supply. Select any Series IV module to inspect full tolerances and power-rail draw.',
+  class: classAttr,
+  ...rest
+} = Astro.props;
+
+const activeMod = modules.find((m) => m.id === defaultModuleId) ?? modules[0];
+const payload = JSON.stringify(modules);
+---
+
+<section class:list={['synth-surface', 'synth-spec', classAttr]} data-synth-specsheet {...rest}>
+  <script type="application/json" data-spec-payload set:html={payload}></script>
+
+  <div class="synth-container">
+    <div class="synth-spec__header">
+      <div>
+        <span class="synth-micro synth-spec__eyebrow">ENGINEERING DATASHEET // DIN 41494</span>
+        <h2 class="synth-spec__title">{title}</h2>
+        <p class="synth-spec__sub">{subtitle}</p>
+      </div>
+
+      <button type="button" class="synth-btn synth-btn--outline" data-spec-copy>
+        <span data-spec-copy-label>Copy Spec Summary</span>
+      </button>
+    </div>
+
+    <!-- Module selector strip -->
+    <div class="synth-spec__selector" role="group" aria-label="Select module datasheet">
+      {modules.map((mod) => {
+        const isCurrent = mod.id === activeMod.id;
+        return (
+          <button
+            type="button"
+            class:list={['synth-spec__mod-btn', isCurrent && 'synth-spec__mod-btn--active']}
+            data-spec-select={mod.id}
+            aria-pressed={isCurrent ? 'true' : 'false'}
+          >
+            <span class="synth-micro">{mod.code}</span>
+            <span class="synth-spec__mod-name">{mod.name}</span>
+          </button>
+        );
+      })}
+    </div>
+
+    <!-- Datasheet panel -->
+    <div class="synth-spec__sheet" aria-live="polite">
+      <div class="synth-spec__sheet-bar">
+        <div>
+          <span class="synth-micro synth-spec__badge" data-spec-cat>{activeMod.category} · {activeMod.revision}</span>
+          <h3 class="synth-spec__mod-title" data-spec-title>{activeMod.code} {activeMod.name}</h3>
+          <p class="synth-spec__mod-sub" data-spec-subtitle>{activeMod.subtitle}</p>
+        </div>
+
+        <div class="synth-spec__quick-stats">
+          <div class="synth-spec__stat">
+            <span class="synth-micro">WIDTH</span>
+            <strong class="synth-mono" data-spec-hp>{activeMod.hp} HP</strong>
+          </div>
+          <div class="synth-spec__stat">
+            <span class="synth-micro">DEPTH</span>
+            <strong class="synth-mono" data-spec-depth>{activeMod.depthMm} mm</strong>
+          </div>
+          <div class="synth-spec__stat">
+            <span class="synth-micro">LIST PRICE</span>
+            <strong class="synth-mono" data-spec-price>€{activeMod.priceEur}</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="synth-spec__grid">
+        <!-- Tabular technical specs -->
+        <div class="synth-spec__table-wrap">
+          <table class="synth-spec__table">
+            <thead>
+              <tr>
+                <th scope="col" class="synth-micro">PARAMETER</th>
+                <th scope="col" class="synth-micro">MEASURED VALUE</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Eurorack Width</th>
+                <td class="synth-mono" data-spec-width>{activeMod.hp} HP ({(activeMod.hp * 5.08).toFixed(2)} mm)</td>
+              </tr>
+              <tr>
+                <th scope="row">Skiff Depth (incl. Ribbon)</th>
+                <td class="synth-mono" data-spec-depth-row>{activeMod.depthMm} mm (skiff-friendly)</td>
+              </tr>
+              <tr>
+                <th scope="row">+12V Rail Current</th>
+                <td class="synth-mono" data-spec-p12>{activeMod.powerPlus12} mA</td>
+              </tr>
+              <tr>
+                <th scope="row">-12V Rail Current</th>
+                <td class="synth-mono" data-spec-m12>{activeMod.powerMinus12} mA</td>
+              </tr>
+              <tr>
+                <th scope="row">+5V Rail Current</th>
+                <td class="synth-mono" data-spec-p5>{activeMod.powerPlus5} mA (not required)</td>
+              </tr>
+              <tr>
+                <th scope="row">Input Impedance</th>
+                <td class="synth-mono" data-spec-zin>{activeMod.inputImpedance}</td>
+              </tr>
+              <tr>
+                <th scope="row">Output Impedance</th>
+                <td class="synth-mono" data-spec-zout>{activeMod.outputImpedance}</td>
+              </tr>
+              <tr>
+                <th scope="row">Front Panel Finish</th>
+                <td class="synth-mono" data-spec-finish>{activeMod.panelFinish}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Right side: Power rail visual bars + Jacks & Controls -->
+        <div class="synth-spec__side">
+          <div class="synth-spec__box">
+            <span class="synth-micro synth-spec__box-title">POWER RAIL LOAD (REF: 150 mA SCALE)</span>
+
+            <div class="synth-spec__rail">
+              <div class="synth-spec__rail-head synth-micro">
+                <span>+12V POSITIVE RAIL</span>
+                <span data-spec-p12-bar-lbl>{activeMod.powerPlus12} mA</span>
+              </div>
+              <div class="synth-spec__rail-track">
+                <div class="synth-spec__rail-fill synth-spec__rail-fill--pos" data-spec-p12-bar style={`width: ${Math.min(100, (activeMod.powerPlus12 / 150) * 100)}%`}></div>
+              </div>
+            </div>
+
+            <div class="synth-spec__rail">
+              <div class="synth-spec__rail-head synth-micro">
+                <span>-12V NEGATIVE RAIL</span>
+                <span data-spec-m12-bar-lbl>{activeMod.powerMinus12} mA</span>
+              </div>
+              <div class="synth-spec__rail-track">
+                <div class="synth-spec__rail-fill synth-spec__rail-fill--neg" data-spec-m12-bar style={`width: ${Math.min(100, (activeMod.powerMinus12 / 150) * 100)}%`}></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="synth-spec__box">
+            <span class="synth-micro synth-spec__box-title">3.5MM I/O JACK INVENTORY</span>
+            <ul class="synth-spec__tags" role="list" data-spec-jacks>
+              {activeMod.jacks.map((j) => (
+                <li class="synth-micro">{j}</li>
+              ))}
+            </ul>
+          </div>
+
+          <div class="synth-spec__box">
+            <span class="synth-micro synth-spec__box-title">TACTILE FRONT CONTROLS</span>
+            <ul class="synth-spec__tags" role="list" data-spec-controls>
+              {activeMod.controls.map((c) => (
+                <li class="synth-micro">{c}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .synth-spec {
+    background: var(--synth-bg);
+    color: var(--synth-ink);
+    padding-block: clamp(2.5rem, 5vw, 4rem);
+    border-bottom: 1px solid var(--synth-line);
+  }
+
+  .synth-spec__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .synth-spec__eyebrow {
+    display: block;
+    color: var(--synth-accent-ink);
+    margin-bottom: 0.35rem;
+  }
+
+  .synth-spec__title {
+    margin: 0;
+    font-size: clamp(1.5rem, 2.8vw, 2.1rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .synth-spec__sub {
+    margin: 0.45rem 0 0;
+    max-width: 62ch;
+    color: var(--synth-muted);
+    font-size: 0.96rem;
+  }
+
+  .synth-spec__selector {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .synth-spec__mod-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 44px;
+    padding: 0 0.85rem;
+    background: var(--synth-face);
+    color: var(--synth-ink);
+    border: 1px solid var(--synth-line-strong);
+    border-radius: var(--synth-r-xs);
+    cursor: pointer;
+    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+  }
+
+  .synth-spec__mod-btn:hover {
+    border-color: var(--synth-ink);
+  }
+
+  .synth-spec__mod-btn--active {
+    background: var(--synth-ink);
+    color: var(--synth-face);
+    border-color: var(--synth-ink);
+  }
+
+  .synth-spec__mod-btn--active .synth-micro {
+    color: #FF7A40;
+  }
+
+  .synth-spec__mod-name {
+    font-size: 0.86rem;
+    font-weight: 600;
+  }
+
+  .synth-spec__sheet {
+    background: var(--synth-face);
+    border: 1px solid var(--synth-line-strong);
+    border-radius: var(--synth-r-sm);
+    overflow: hidden;
+  }
+
+  .synth-spec__sheet-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.15rem;
+    background: var(--synth-panel);
+    border-bottom: 1px solid var(--synth-line);
+  }
+
+  .synth-spec__badge {
+    display: block;
+    color: var(--synth-accent-ink);
+    margin-bottom: 0.25rem;
+  }
+
+  .synth-spec__mod-title {
+    margin: 0;
+    font-size: 1.35rem;
+    font-weight: 700;
+  }
+
+  .synth-spec__mod-sub {
+    margin: 0.2rem 0 0;
+    color: var(--synth-muted);
+    font-size: 0.9rem;
+  }
+
+  .synth-spec__quick-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .synth-spec__stat {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    padding: 0.5rem 0.85rem;
+    background: var(--synth-face);
+    border: 1px solid var(--synth-line);
+    border-radius: var(--synth-r-xs);
+  }
+
+  .synth-spec__stat .synth-micro {
+    font-size: 0.65rem;
+    color: var(--synth-muted);
+  }
+
+  .synth-spec__stat strong {
+    font-size: 0.95rem;
+  }
+
+  .synth-spec__grid {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .synth-spec__table-wrap {
+    overflow-x: auto;
+    border-bottom: 1px solid var(--synth-line);
+  }
+
+  .synth-spec__table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+  }
+
+  .synth-spec__table th,
+  .synth-spec__table td {
+    padding: 0.78rem 1.15rem;
+    border-bottom: 1px solid var(--synth-line);
+    font-size: 0.86rem;
+  }
+
+  .synth-spec__table thead th {
+    background: var(--synth-face-alt);
+    color: var(--synth-muted);
+  }
+
+  .synth-spec__table tbody th {
+    font-weight: 600;
+    color: var(--synth-ink);
+    white-space: nowrap;
+  }
+
+  .synth-spec__table tbody td {
+    color: var(--synth-muted);
+  }
+
+  .synth-spec__table tbody tr:last-child th,
+  .synth-spec__table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .synth-spec__side {
+    display: grid;
+    gap: 1rem;
+    padding: 1.15rem;
+    background: var(--synth-face-alt);
+    align-content: start;
+  }
+
+  .synth-spec__box {
+    background: var(--synth-face);
+    border: 1px solid var(--synth-line);
+    border-radius: var(--synth-r-xs);
+    padding: 0.9rem;
+    display: grid;
+    gap: 0.65rem;
+  }
+
+  .synth-spec__box-title {
+    color: var(--synth-muted);
+    font-size: 0.68rem;
+  }
+
+  .synth-spec__rail {
+    display: grid;
+    gap: 0.3rem;
+  }
+
+  .synth-spec__rail-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.68rem;
+    color: var(--synth-ink);
+  }
+
+  .synth-spec__rail-track {
+    height: 8px;
+    background: var(--synth-panel);
+    border: 1px solid var(--synth-line);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .synth-spec__rail-fill {
+    height: 100%;
+    transition: width 0.25s var(--synth-ease);
+  }
+
+  .synth-spec__rail-fill--pos {
+    background: var(--synth-accent);
+  }
+
+  .synth-spec__rail-fill--neg {
+    background: var(--synth-ink);
+  }
+
+  .synth-spec__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .synth-spec__tags li {
+    padding: 0.28rem 0.5rem;
+    background: var(--synth-panel);
+    border: 1px solid var(--synth-line);
+    border-radius: var(--synth-r-xs);
+    font-size: 0.68rem;
+    color: var(--synth-ink);
+  }
+
+  @media (min-width: 900px) {
+    .synth-spec__grid {
+      grid-template-columns: 1.25fr 0.75fr;
+    }
+
+    .synth-spec__table-wrap {
+      border-bottom: 0;
+      border-right: 1px solid var(--synth-line);
+    }
+  }
+</style>
+
+<script>
+  interface SpecModule {
+    id: string;
+    code: string;
+    name: string;
+    subtitle: string;
+    category: string;
+    hp: number;
+    depthMm: number;
+    powerPlus12: number;
+    powerMinus12: number;
+    powerPlus5: number;
+    priceEur: number;
+    revision: string;
+    panelFinish: string;
+    inputImpedance: string;
+    outputImpedance: string;
+    jacks: string[];
+    controls: string[];
+  }
+
+  function initSynthSpecSheet(root: HTMLElement) {
+    if (root.dataset.synthBound) return;
+    root.dataset.synthBound = 'true';
+
+    const payloadEl = root.querySelector<HTMLScriptElement>('[data-spec-payload]');
+    if (!payloadEl?.textContent) return;
+
+    let modules: SpecModule[];
+    try {
+      modules = JSON.parse(payloadEl.textContent) as SpecModule[];
+    } catch {
+      return;
+    }
+
+    const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-spec-select]'));
+    const copyBtn = root.querySelector<HTMLButtonElement>('[data-spec-copy]');
+    const copyLabel = root.querySelector<HTMLElement>('[data-spec-copy-label]');
+
+    let current = modules[0];
+
+    const setText = (sel: string, val: string) => {
+      const el = root.querySelector<HTMLElement>(sel);
+      if (el) el.textContent = val;
+    };
+
+    const renderList = (sel: string, items: string[]) => {
+      const ul = root.querySelector<HTMLElement>(sel);
+      if (!ul) return;
+      ul.innerHTML = '';
+      items.forEach((item) => {
+        const li = document.createElement('li');
+        li.className = 'synth-micro';
+        li.textContent = item;
+        ul.appendChild(li);
+      });
+    };
+
+    const selectModule = (id: string) => {
+      const found = modules.find((m) => m.id === id);
+      if (!found) return;
+      current = found;
+
+      buttons.forEach((b) => {
+        const active = b.dataset.specSelect === id;
+        b.classList.toggle('synth-spec__mod-btn--active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
+
+      setText('[data-spec-cat]', `${found.category} · ${found.revision}`);
+      setText('[data-spec-title]', `${found.code} ${found.name}`);
+      setText('[data-spec-subtitle]', found.subtitle);
+      setText('[data-spec-hp]', `${found.hp} HP`);
+      setText('[data-spec-depth]', `${found.depthMm} mm`);
+      setText('[data-spec-price]', `€${found.priceEur}`);
+      setText('[data-spec-width]', `${found.hp} HP (${(found.hp * 5.08).toFixed(2)} mm)`);
+      setText('[data-spec-depth-row]', `${found.depthMm} mm (skiff-friendly)`);
+      setText('[data-spec-p12]', `${found.powerPlus12} mA`);
+      setText('[data-spec-m12]', `${found.powerMinus12} mA`);
+      setText('[data-spec-p5]', `${found.powerPlus5} mA (not required)`);
+      setText('[data-spec-zin]', found.inputImpedance);
+      setText('[data-spec-zout]', found.outputImpedance);
+      setText('[data-spec-finish]', found.panelFinish);
+      setText('[data-spec-p12-bar-lbl]', `${found.powerPlus12} mA`);
+      setText('[data-spec-m12-bar-lbl]', `${found.powerMinus12} mA`);
+
+      const p12Bar = root.querySelector<HTMLElement>('[data-spec-p12-bar]');
+      const m12Bar = root.querySelector<HTMLElement>('[data-spec-m12-bar]');
+      if (p12Bar) p12Bar.style.width = `${Math.min(100, (found.powerPlus12 / 150) * 100)}%`;
+      if (m12Bar) m12Bar.style.width = `${Math.min(100, (found.powerMinus12 / 150) * 100)}%`;
+
+      renderList('[data-spec-jacks]', found.jacks);
+      renderList('[data-spec-controls]', found.controls);
+    };
+
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.specSelect) selectModule(btn.dataset.specSelect);
+      });
+    });
+
+    copyBtn?.addEventListener('click', async () => {
+      if (!current) return;
+      const summary = `${current.code} ${current.name} (${current.revision}) | ${current.hp} HP | ${current.depthMm} mm depth | +12V: ${current.powerPlus12}mA, -12V: ${current.powerMinus12}mA | ${current.panelFinish}`;
+      try {
+        await navigator.clipboard.writeText(summary);
+        if (copyLabel) {
+          copyLabel.textContent = 'Copied Specs';
+          window.setTimeout(() => {
+            copyLabel.textContent = 'Copy Spec Summary';
+          }, 1800);
+        }
+      } catch {
+        if (copyLabel) copyLabel.textContent = 'Clipboard Blocked';
+      }
+    });
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-synth-specsheet]').forEach(initSynthSpecSheet);
+</script>

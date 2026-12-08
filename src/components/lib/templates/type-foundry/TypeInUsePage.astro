@@ -1,0 +1,407 @@
+---
+/**
+ * TypeInUsePage — Editorial Fonts in Use archive and interactive Trial Font
+ * Pack download section for FORMA FOUNDRY.
+ *
+ * @param {TypeRouteMap} routes - Foundry page route map.
+ *
+ * Accessibility: Single h1 page banner, filterable archive gallery, and an
+ * accessible Trial Pack form with checkbox validation and polite status output.
+ */
+import TypeSiteLayout from './TypeSiteLayout.astro';
+import TypeInUseGallery from '../../app/TypeInUseGallery.astro';
+import {
+  typeRoutes,
+  typeBrand,
+  typeFamilies,
+  type TypeRouteMap,
+} from './data';
+
+interface Props {
+  routes?: TypeRouteMap;
+}
+
+const { routes = typeRoutes } = Astro.props;
+---
+
+<TypeSiteLayout
+  title={`Fonts in Use & Trial Pack — ${typeBrand.name}`}
+  description="Commissioned Swiss posters, architectural monographs, transit signage, and digital telemetry interfaces set in Forma Foundry typefaces."
+  currentPath={routes.inUse}
+  routes={routes}
+>
+  <section class="type-surface type-banner">
+    <div class="type-banner__inner">
+      <div class="type-banner__meta">
+        <span>04 / ARCHIVE &amp; TRIAL SPECIMENS</span>
+        <span>COMMISSIONED WORKS 2024–2026</span>
+      </div>
+      <h1 class="type-banner__title">Fonts in Use</h1>
+      <p class="type-banner__sub">
+        Selected museum posters, Swiss monographs, transit wayfinding, and digital interfaces crafted with Forma Foundry cuts.
+      </p>
+    </div>
+  </section>
+
+  <TypeInUseGallery
+    routes={routes}
+    filters={true}
+    title="Commissioned Archive"
+    eyebrow="FILTER BY MEDIUM · PURE TYPOGRAPHIC PLATES"
+  />
+
+  <!-- Trial Font Pack Download Section -->
+  <section id="trial-pack" class="type-surface type-trial" data-type-trial>
+    <div class="type-trial__inner">
+      <div class="type-trial__info">
+        <p class="type-trial__eyebrow">EVALUATION PACKAGE · OTF + WOFF2</p>
+        <h2 class="type-trial__title">Download the Trial Font Pack</h2>
+        <p class="type-trial__desc">
+          Test every Forma Foundry typeface inside InDesign, Figma, or browser prototypes before purchasing a commercial license. Trial fonts include basic Latin uppercase, lowercase, numerals, and core punctuation.
+        </p>
+
+        <dl class="type-trial__specs">
+          <div>
+            <dt>Archive Package</dt>
+            <dd>Forma_Trial_Pack_2026.zip</dd>
+          </div>
+          <div>
+            <dt>Formats Included</dt>
+            <dd>Desktop OTF + Self-Hosted WOFF2</dd>
+          </div>
+          <div>
+            <dt>Printed Specimen</dt>
+            <dd>{typeBrand.specimenPdf}</dd>
+          </div>
+        </dl>
+      </div>
+
+      <form class="type-trial__form" novalidate data-trial-form>
+        <fieldset class="type-trial__fieldset">
+          <legend>Select Families to Include</legend>
+          <div class="type-trial__checks">
+            {typeFamilies.map((fam) => (
+              <label class="type-trial__check">
+                <input type="checkbox" name="families" value={fam.name} checked />
+                <span>
+                  <strong>{fam.code}</strong> {fam.name}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <div class="type-trial__field">
+          <label for="trial-email">Delivery Email</label>
+          <input
+            id="trial-email"
+            type="email"
+            required
+            autocomplete="email"
+            placeholder="designer@studio.ch"
+            data-trial-email
+          />
+        </div>
+
+        <label class="type-trial__eula">
+          <input type="checkbox" required data-trial-eula />
+          <span>I agree to the Forma Foundry Non-Commercial Trial EULA (evaluation &amp; student testing only).</span>
+        </label>
+
+        <button type="submit" class="type-trial__submit">
+          Generate Trial Font Pack
+        </button>
+
+        <p class="type-trial__status" role="status" aria-live="polite" data-trial-status></p>
+      </form>
+    </div>
+  </section>
+</TypeSiteLayout>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-type-trial]').forEach((root) => {
+    if (root.dataset.bound === '1') return;
+    root.dataset.bound = '1';
+
+    const form = root.querySelector<HTMLFormElement>('[data-trial-form]');
+    const emailInput = root.querySelector<HTMLInputElement>('[data-trial-email]');
+    const eulaInput = root.querySelector<HTMLInputElement>('[data-trial-eula]');
+    const statusEl = root.querySelector<HTMLElement>('[data-trial-status]');
+
+    form?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const checked = Array.from(
+        form.querySelectorAll<HTMLInputElement>('input[name="families"]:checked'),
+      ).map((i) => i.value);
+
+      if (checked.length === 0) {
+        if (statusEl) {
+          statusEl.textContent = 'Select at least one typeface family for your trial archive.';
+          statusEl.dataset.state = 'error';
+        }
+        return;
+      }
+
+      const email = emailInput?.value.trim() ?? '';
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        if (statusEl) {
+          statusEl.textContent = 'Please provide a valid email address for the trial package.';
+          statusEl.dataset.state = 'error';
+        }
+        emailInput?.focus();
+        return;
+      }
+
+      if (!eulaInput?.checked) {
+        if (statusEl) {
+          statusEl.textContent = 'Please confirm the Non-Commercial Trial EULA before downloading.';
+          statusEl.dataset.state = 'error';
+        }
+        eulaInput?.focus();
+        return;
+      }
+
+      if (statusEl) {
+        statusEl.textContent = `Trial pack ready (${checked.length} families: ${checked.join(', ')}) — download link sent to ${email}.`;
+        statusEl.dataset.state = 'ok';
+      }
+      if (emailInput) emailInput.value = '';
+    });
+  });
+</script>
+
+<style>
+  .type-banner {
+    padding: clamp(2.25rem, 4.5vw, 3.75rem) var(--type-gutter);
+    border-bottom: 1px solid var(--type-border-strong);
+    background: var(--type-surface);
+  }
+
+  .type-banner__inner,
+  .type-trial__inner {
+    max-width: var(--type-max-w);
+    margin: 0 auto;
+  }
+
+  .type-banner__meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-bottom: 1rem;
+    margin-bottom: 1.5rem;
+    border-bottom: 1px solid var(--type-border);
+    font: 600 0.75rem/1 var(--type-font-mono);
+    letter-spacing: 0.08em;
+    color: var(--type-accent);
+  }
+
+  .type-banner__title {
+    margin: 0 0 0.875rem;
+    font: 800 clamp(2.5rem, 6.5vw, 5.25rem)/0.95 var(--type-font-display);
+    letter-spacing: -0.04em;
+    color: var(--type-ink);
+  }
+
+  .type-banner__sub {
+    margin: 0;
+    max-width: 60ch;
+    font-size: clamp(1rem, 1.3vw, 1.1875rem);
+    line-height: 1.55;
+    color: var(--type-ink-2);
+  }
+
+  /* Trial Pack */
+  .type-trial {
+    padding: clamp(2.5rem, 5vw, 4.5rem) var(--type-gutter);
+    background: var(--type-band);
+  }
+
+  .type-trial__inner {
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    gap: clamp(1.5rem, 4vw, 3.5rem);
+    align-items: start;
+  }
+
+  .type-trial__eyebrow {
+    margin: 0 0 0.4rem;
+    font: 600 0.75rem/1.2 var(--type-font-mono);
+    letter-spacing: 0.08em;
+    color: var(--type-accent);
+  }
+
+  .type-trial__title {
+    margin: 0 0 1rem;
+    font: 800 clamp(1.75rem, 3.4vw, 2.75rem)/1 var(--type-font-display);
+    letter-spacing: -0.03em;
+    color: var(--type-ink);
+  }
+
+  .type-trial__desc {
+    margin: 0 0 1.5rem;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    color: var(--type-ink-2);
+  }
+
+  .type-trial__specs {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--type-border-strong);
+  }
+
+  .type-trial__specs dt {
+    font: 600 0.6875rem/1 var(--type-font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--type-ink-3);
+    margin-bottom: 0.25rem;
+  }
+
+  .type-trial__specs dd {
+    margin: 0;
+    font: 700 0.875rem/1.3 var(--type-font-mono);
+    color: var(--type-ink);
+  }
+
+  .type-trial__form {
+    display: grid;
+    gap: 1.125rem;
+    padding: clamp(1.25rem, 2.5vw, 2rem);
+    border: 1px solid var(--type-border-strong);
+    background: var(--type-surface);
+  }
+
+  .type-trial__fieldset {
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  .type-trial__fieldset legend {
+    margin-bottom: 0.75rem;
+    padding: 0;
+    font: 700 0.75rem/1 var(--type-font-mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--type-ink);
+  }
+
+  .type-trial__checks {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.5rem;
+  }
+
+  .type-trial__check {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: 44px;
+    padding: 0 0.75rem;
+    border: 1px solid var(--type-border);
+    background: var(--type-bg);
+    font-size: 0.875rem;
+    cursor: pointer;
+  }
+
+  .type-trial__check input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--type-accent);
+  }
+
+  .type-trial__check strong {
+    font: 700 0.75rem/1 var(--type-font-mono);
+    color: var(--type-accent);
+    margin-right: 0.25rem;
+  }
+
+  .type-trial__field {
+    display: grid;
+    gap: 0.4rem;
+  }
+
+  .type-trial__field label {
+    font: 700 0.6875rem/1 var(--type-font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--type-ink-2);
+  }
+
+  .type-trial__field input {
+    width: 100%;
+    min-height: 48px;
+    padding: 0 0.875rem;
+    border: 1px solid var(--type-border-strong);
+    background: var(--type-bg);
+    color: var(--type-ink);
+    font-size: 0.9375rem;
+  }
+
+  .type-trial__eula {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--type-ink-2);
+    cursor: pointer;
+  }
+
+  .type-trial__eula input {
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    flex-shrink: 0;
+    accent-color: var(--type-accent);
+  }
+
+  .type-trial__submit {
+    min-height: 48px;
+    padding: 0 1.35rem;
+    border: 1px solid var(--type-accent);
+    background: var(--type-accent);
+    color: var(--type-on-accent);
+    font: 700 0.8125rem/1 var(--type-font-mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .type-trial__submit:hover {
+    background: var(--type-accent-hover);
+  }
+
+  .type-trial__status {
+    margin: 0;
+    min-height: 1.25rem;
+    font: 600 0.8125rem/1.45 var(--type-font-mono);
+    color: var(--type-accent);
+  }
+
+  .type-trial__status[data-state='error'] {
+    color: var(--type-error, #b91c1c);
+  }
+
+  .type-trial input:focus-visible,
+  .type-trial button:focus-visible {
+    outline: 2px solid var(--type-accent);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 900px) {
+    .type-trial__inner {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .type-trial__checks {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

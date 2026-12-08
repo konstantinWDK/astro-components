@@ -1,0 +1,519 @@
+---
+/**
+ * TopoHero — Swiss alpine cartography hero with bespoke multi-ring SVG topographic
+ * contour map, compass rose, and interactive massif selector (Pyrenees / Picos / Dolomites)
+ * that updates live UTM coordinates, peak elevation, snowline, and recommended route CTA.
+ *
+ * @param {TopoMassif[]} massifs - Array of selectable alpine massifs.
+ * @param {TopoRouteMap} routes - Template route URLs for CTA links.
+ * @param {string} eyebrow - Survey sheet eyebrow label.
+ * @param {string} title - Hero headline.
+ * @param {string} description - Field survey introduction copy.
+ * @param {string} class - Additional CSS class applied to the root section.
+ */
+import '../templates/alpine-atlas/topo-theme.css';
+import {
+  topoBrand,
+  topoMassifs,
+  topoRoutes,
+  type TopoMassif,
+  type TopoRouteMap,
+} from '../templates/alpine-atlas/data';
+
+interface Props {
+  massifs?: TopoMassif[];
+  routes?: TopoRouteMap;
+  eyebrow?: string;
+  title?: string;
+  description?: string;
+  class?: string;
+}
+
+const {
+  massifs = topoMassifs,
+  routes = topoRoutes,
+  eyebrow = `${topoBrand.sheetCode} · ${topoBrand.edition}`,
+  title = 'High-Mountain Cartography & Field Survey Atlas',
+  description = 'Verified 1:25,000 ridge itineraries, live elevation profiles, refuge telemetry, and ultralight load planning across Europe’s limestone and granite massifs.',
+  class: className = '',
+} = Astro.props;
+
+const initial = massifs[0];
+const massifsPayload = JSON.stringify(massifs);
+---
+
+<section
+  class:list={['topo-surface topo-hero', className]}
+  aria-labelledby="topo-hero-title"
+  data-topo-hero
+  data-massifs={massifsPayload}
+  data-route-detail={routes.routeDetail}
+>
+  <div class="topo-container topo-hero__grid">
+    <div class="topo-hero__copy">
+      <p class="topo-eyebrow">{eyebrow}</p>
+      <h1 id="topo-hero-title" class="topo-heading topo-hero__title">{title}</h1>
+      <p class="topo-hero__desc">{description}</p>
+
+      <div class="topo-hero__selector" role="group" aria-label="Select alpine massif sector">
+        {massifs.map((m, idx) => (
+          <button
+            type="button"
+            class:list={['topo-hero__tab', { 'is-active': idx === 0 }]}
+            aria-pressed={idx === 0 ? 'true' : 'false'}
+            data-topo-massif-btn={m.id}
+          >
+            <span class="topo-hero__tab-label">{m.label}</span>
+            <span class="topo-hero__tab-alt topo-mono">{m.peakAltitudeM.toLocaleString('en-US')} m</span>
+          </button>
+        ))}
+      </div>
+
+      <div class="topo-hero__readout" aria-live="polite">
+        <div class="topo-hero__readout-head">
+          <span class="topo-mono topo-hero__sheet" data-topo-field="sheet">{initial.sheet}</span>
+          <span class="topo-grade topo-grade--T4" data-topo-field="grade">{initial.recommendedGrade}</span>
+        </div>
+
+        <dl class="topo-hero__telemetry">
+          <div>
+            <dt>Reference Summit</dt>
+            <dd>
+              <strong data-topo-field="peakName">{initial.peakName}</strong>
+              <span class="topo-mono topo-hero__alt" data-topo-field="peakAltitude">{initial.peakAltitudeM.toLocaleString('en-US')} m</span>
+            </dd>
+          </div>
+          <div>
+            <dt>UTM Grid (WGS84)</dt>
+            <dd class="topo-mono" data-topo-field="utm">{initial.utm}</dd>
+          </div>
+          <div>
+            <dt>Current Snowline</dt>
+            <dd class="topo-mono" data-topo-field="snowline">{initial.snowlineM.toLocaleString('en-US')} m</dd>
+          </div>
+          <div>
+            <dt>Surveyed Routes</dt>
+            <dd class="topo-mono" data-topo-field="routesCount">{initial.routesCount} sheets</dd>
+          </div>
+        </dl>
+
+        <p class="topo-hero__sector-note" data-topo-field="summary">{initial.summary}</p>
+      </div>
+
+      <div class="topo-hero__ctas">
+        <a href={routes.routeDetail} class="topo-btn" data-topo-recommended-cta>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M3 17l6-6 4 4 8-8" />
+            <path d="M14 7h7v7" />
+          </svg>
+          <span>Inspect: <span data-topo-field="recommendedRoute">{initial.recommendedRouteName}</span></span>
+        </a>
+        <a href={routes.routes} class="topo-btn topo-btn--outline">Browse All Routes</a>
+      </div>
+    </div>
+
+    <div class="topo-hero__map-frame">
+      <div class="topo-hero__map-bar topo-mono">
+        <span>TOPOGRAPHIC RELIEF · CONTOUR INTERVAL 100 M</span>
+        <span data-topo-field="coordsLabel">{initial.coordsLabel}</span>
+      </div>
+
+      <div class="topo-hero__map-wrap">
+        <svg
+          class="topo-hero__svg"
+          viewBox="0 0 460 360"
+          role="img"
+          aria-label="Interactive topographic contour map showing Pyrenees, Picos de Europa, and Dolomites massif markers"
+        >
+          <!-- UTM grid hairlines -->
+          <g stroke="var(--topo-line)" stroke-width="0.75" stroke-dasharray="2 4" opacity="0.8">
+            <line x1="90" y1="0" x2="90" y2="360" />
+            <line x1="180" y1="0" x2="180" y2="360" />
+            <line x1="270" y1="0" x2="270" y2="360" />
+            <line x1="360" y1="0" x2="360" y2="360" />
+            <line x1="0" y1="90" x2="460" y2="90" />
+            <line x1="0" y1="180" x2="460" y2="180" />
+            <line x1="0" y1="270" x2="460" y2="270" />
+          </g>
+
+          <!-- Concentric alpine contour rings (multi-peak relief) -->
+          <g fill="none" stroke="var(--topo-line-strong)" stroke-width="0.9" opacity="0.45">
+            <path d="M 30 290 C 65 215, 110 155, 165 100 C 225 45, 315 55, 375 110 C 430 160, 445 255, 415 318 C 365 348, 260 330, 178 326 C 110 322, 55 320, 30 290 Z" />
+            <path d="M 60 264 C 88 202, 125 148, 175 108 C 228 65, 300 72, 354 122 C 402 166, 410 245, 382 292 C 338 315, 250 302, 182 296 C 122 290, 78 286, 60 264 Z" />
+            <path d="M 88 238 C 112 188, 140 144, 182 114 C 232 82, 290 88, 336 134 C 378 174, 384 235, 355 268 C 318 286, 244 275, 184 268 C 134 262, 102 258, 88 238 Z" />
+          </g>
+
+          <!-- Primary index contour bands (Pine highlight) -->
+          <g fill="none" stroke="var(--topo-pine)" stroke-width="1.35" opacity="0.65">
+            <!-- Western peak cluster (Pyrenees) -->
+            <path d="M 105 190 C 110 146, 138 112, 172 110 C 204 108, 224 138, 218 176 C 212 212, 176 234, 140 226 C 114 220, 102 206, 105 190 Z" />
+            <path d="M 126 176 C 130 146, 148 124, 170 124 C 190 124, 200 144, 196 168 C 192 190, 168 204, 146 198 C 130 194, 124 186, 126 176 Z" />
+            <path d="M 144 158 C 147 142, 156 133, 167 134 C 178 135, 183 145, 180 157 C 177 168, 164 176, 154 172 C 146 169, 143 164, 144 158 Z" />
+
+            <!-- Northern limestone ridge (Picos) -->
+            <path d="M 218 126 C 224 94, 248 78, 276 84 C 302 90, 314 114, 304 138 C 294 162, 260 166, 238 156 C 220 148, 215 138, 218 126 Z" />
+            <path d="M 236 120 C 240 103, 254 94, 270 98 C 284 102, 290 116, 282 129 C 274 142, 255 144, 244 136 C 236 130, 234 126, 236 120 Z" />
+
+            <!-- Eastern dolomitic tower (Dolomites) -->
+            <path d="M 278 202 C 284 164, 316 144, 348 152 C 378 160, 392 192, 382 222 C 372 252, 336 262, 306 250 C 284 240, 274 222, 278 202 Z" />
+            <path d="M 298 196 C 303 174, 322 162, 342 168 C 360 174, 368 194, 360 212 C 352 228, 328 234, 312 224 C 300 216, 296 206, 298 196 Z" />
+            <path d="M 316 190 C 319 179, 328 174, 337 177 C 346 180, 349 190, 344 198 C 339 206, 327 208, 320 202 C 316 198, 315 194, 316 190 Z" />
+          </g>
+
+          <!-- Dashed alpine traverse spine -->
+          <path
+            d="M 162 142 Q 214 146 256 112 T 330 186"
+            fill="none"
+            stroke="var(--topo-ochre)"
+            stroke-width="1.6"
+            stroke-dasharray="5 4"
+          />
+
+          <!-- Contour elevation labels -->
+          <g font-family="var(--topo-font-mono)" font-size="9" fill="var(--topo-muted)">
+            <text x="108" y="218">2400</text>
+            <text x="198" y="138">3000</text>
+            <text x="282" y="96">2200</text>
+            <text x="358" y="232">2800</text>
+            <text x="94" y="348">307E</text>
+            <text x="184" y="348">352E</text>
+            <text x="274" y="348">719E</text>
+            <text x="10" y="86">4784N</text>
+            <text x="10" y="176">4722N</text>
+            <text x="10" y="266">5146N</text>
+          </g>
+
+          <!-- Compass rose (top right) -->
+          <g transform="translate(410, 48)" aria-hidden="true">
+            <circle cx="0" cy="0" r="22" fill="var(--topo-card)" stroke="var(--topo-line-strong)" stroke-width="1" />
+            <polygon points="0,-17 4,-3 0,-6 -4,-3" fill="var(--topo-danger)" />
+            <polygon points="0,17 4,3 0,6 -4,3" fill="var(--topo-muted)" />
+            <line x1="-14" y1="0" x2="14" y2="0" stroke="var(--topo-line-strong)" stroke-width="0.9" />
+            <text x="0" y="-25" text-anchor="middle" font-family="var(--topo-font-mono)" font-size="9" font-weight="700" fill="var(--topo-ink)">N</text>
+          </g>
+
+          <!-- Interactive summit markers -->
+          {massifs.map((m, idx) => (
+            <g
+              class:list={['topo-hero__marker', { 'is-active': idx === 0 }]}
+              transform={`translate(${m.mapX}, ${m.mapY})`}
+              data-topo-map-marker={m.id}
+              tabindex="0"
+              role="button"
+              aria-label={`Select ${m.label} massif, ${m.peakName} at ${m.peakAltitudeM} meters`}
+            >
+              <circle class="topo-hero__marker-ring" cx="0" cy="0" r="16" fill="var(--topo-beacon)" opacity="0.22" />
+              <polygon points="0,-8 7,5 -7,5" fill="var(--topo-pine)" stroke="var(--topo-card)" stroke-width="1.5" />
+              <circle cx="0" cy="0" r="2.2" fill="var(--topo-beacon)" />
+              <g transform="translate(11, -6)">
+                <rect x="0" y="-10" width="76" height="22" rx="1" fill="var(--topo-card)" stroke="var(--topo-line-strong)" stroke-width="0.9" />
+                <text x="5" y="0" font-family="var(--topo-font-mono)" font-size="8.5" font-weight="700" fill="var(--topo-ink)">{m.label.toUpperCase()}</text>
+                <text x="5" y="9" font-family="var(--topo-font-mono)" font-size="8" fill="var(--topo-ochre-text)">{m.peakAltitudeM} m</text>
+              </g>
+            </g>
+          ))}
+        </svg>
+      </div>
+
+      <div class="topo-hero__map-foot topo-mono">
+        <span>CLICK MASSIF PIN TO RE-CENTER TELEMETRY</span>
+        <span data-topo-field="range">{initial.range}</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import type { TopoMassif } from '../templates/alpine-atlas/data';
+
+  document.querySelectorAll<HTMLElement>('[data-topo-hero]').forEach((hero) => {
+    if (hero.dataset.topoBound === 'true') return;
+    hero.dataset.topoBound = 'true';
+
+    let massifs: TopoMassif[] = [];
+    try {
+      massifs = JSON.parse(hero.dataset.massifs || '[]') as TopoMassif[];
+    } catch {
+      return;
+    }
+    if (!massifs.length) return;
+
+    const buttons = hero.querySelectorAll<HTMLButtonElement>('[data-topo-massif-btn]');
+    const markers = hero.querySelectorAll<SVGGElement>('[data-topo-map-marker]');
+
+    const setField = (key: string, value: string) => {
+      const el = hero.querySelector<HTMLElement>(`[data-topo-field="${key}"]`);
+      if (el) el.textContent = value;
+    };
+
+    const selectMassif = (id: string) => {
+      const m = massifs.find((item) => item.id === id);
+      if (!m) return;
+
+      buttons.forEach((btn) => {
+        const active = btn.dataset.topoMassifBtn === id;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', String(active));
+      });
+
+      markers.forEach((pin) => {
+        pin.classList.toggle('is-active', pin.dataset.topoMapMarker === id);
+      });
+
+      setField('sheet', m.sheet);
+      setField('peakName', m.peakName);
+      setField('peakAltitude', `${m.peakAltitudeM.toLocaleString('en-US')} m`);
+      setField('utm', m.utm);
+      setField('snowline', `${m.snowlineM.toLocaleString('en-US')} m`);
+      setField('routesCount', `${m.routesCount} sheets`);
+      setField('summary', m.summary);
+      setField('recommendedRoute', m.recommendedRouteName);
+      setField('coordsLabel', m.coordsLabel);
+      setField('range', m.range);
+
+      const gradeEl = hero.querySelector<HTMLElement>('[data-topo-field="grade"]');
+      if (gradeEl) {
+        gradeEl.textContent = m.recommendedGrade;
+        gradeEl.className = `topo-grade topo-grade--${m.recommendedGrade}`;
+      }
+    };
+
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.topoMassifBtn) selectMassif(btn.dataset.topoMassifBtn);
+      });
+    });
+
+    markers.forEach((pin) => {
+      const activate = () => {
+        if (pin.dataset.topoMapMarker) selectMassif(pin.dataset.topoMapMarker);
+      };
+      pin.addEventListener('click', activate);
+      pin.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          activate();
+        }
+      });
+    });
+  });
+</script>
+
+<style>
+  .topo-hero {
+    padding: clamp(2.25rem, 5vw, 4rem) 0;
+    background-color: var(--topo-bg);
+    color: var(--topo-ink);
+    border-bottom: 1px solid var(--topo-line);
+  }
+
+  .topo-hero__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: clamp(1.75rem, 4vw, 3rem);
+    align-items: start;
+  }
+
+  .topo-hero__title {
+    font-size: clamp(2.4rem, 5vw, 3.85rem);
+    margin-bottom: 0.9rem;
+  }
+
+  .topo-hero__desc {
+    margin: 0 0 1.4rem;
+    color: var(--topo-muted);
+    font-size: 1rem;
+    max-width: 56ch;
+  }
+
+  .topo-hero__selector {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .topo-hero__tab {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
+    min-height: 48px;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid var(--topo-line-strong);
+    border-radius: 2px;
+    background: var(--topo-card);
+    color: var(--topo-ink);
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.18s ease, background-color 0.18s ease;
+  }
+
+  .topo-hero__tab:hover {
+    background: var(--topo-sheet);
+  }
+
+  .topo-hero__tab.is-active {
+    background: var(--topo-pine);
+    border-color: var(--topo-pine);
+    color: var(--topo-on-pine);
+  }
+
+  .topo-hero__tab-label {
+    font-family: var(--topo-font-display);
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    line-height: 1.1;
+  }
+
+  .topo-hero__tab-alt {
+    font-size: 0.72rem;
+    opacity: 0.85;
+  }
+
+  .topo-hero__readout {
+    background: var(--topo-card);
+    border: 1px solid var(--topo-line);
+    padding: 1rem 1.1rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .topo-hero__readout-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-bottom: 0.7rem;
+    margin-bottom: 0.8rem;
+    border-bottom: 1px solid var(--topo-line);
+  }
+
+  .topo-hero__sheet {
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--topo-muted);
+  }
+
+  .topo-hero__telemetry {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem 1rem;
+    margin: 0 0 0.85rem;
+  }
+
+  .topo-hero__telemetry dt {
+    font-family: var(--topo-font-mono);
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--topo-muted);
+    margin-bottom: 0.15rem;
+  }
+
+  .topo-hero__telemetry dd {
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--topo-ink);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.45rem;
+  }
+
+  .topo-hero__alt {
+    color: var(--topo-pine);
+    font-weight: 700;
+  }
+
+  .topo-hero__sector-note {
+    margin: 0;
+    padding-top: 0.75rem;
+    border-top: 1px dashed var(--topo-line);
+    font-size: 0.88rem;
+    color: var(--topo-muted);
+  }
+
+  .topo-hero__ctas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .topo-hero__map-frame {
+    background: var(--topo-card);
+    border: 1px solid var(--topo-line-strong);
+    box-shadow: var(--topo-shadow);
+  }
+
+  .topo-hero__map-bar,
+  .topo-hero__map-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.55rem 0.9rem;
+    background: var(--topo-sheet);
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    color: var(--topo-muted);
+  }
+
+  .topo-hero__map-bar {
+    border-bottom: 1px solid var(--topo-line);
+  }
+
+  .topo-hero__map-foot {
+    border-top: 1px solid var(--topo-line);
+  }
+
+  .topo-hero__map-wrap {
+    padding: 0.75rem;
+    background: var(--topo-card);
+  }
+
+  .topo-hero__svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--topo-line);
+    background: var(--topo-bg);
+  }
+
+  .topo-hero__marker {
+    cursor: pointer;
+  }
+
+  .topo-hero__marker-ring {
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+
+  .topo-hero__marker:hover .topo-hero__marker-ring,
+  .topo-hero__marker.is-active .topo-hero__marker-ring {
+    opacity: 0.42;
+  }
+
+  .topo-hero__marker.is-active polygon {
+    fill: var(--topo-danger);
+  }
+
+  @media (max-width: 960px) {
+    .topo-hero__grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .topo-hero__selector {
+      grid-template-columns: 1fr;
+    }
+
+    .topo-hero__telemetry {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

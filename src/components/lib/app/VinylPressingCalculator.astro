@@ -1,0 +1,702 @@
+---
+/**
+ * VinylPressingCalculator — Interactive analog vinyl pressing quote estimator for KISSA PRESS.
+ * Calculates real-time per-unit and total EUR pricing plus production turnaround in weeks
+ * across run sizes (100–2000), formats (12" LP, 2xLP Gatefold, 7" 45), weights (140g, 180g),
+ * PVC compounds (Black Virgin, Transparent, Splatter), and archival add-ons (Japanese Obi Strip,
+ * Test Pressings x5, Poly-Lined Inners).
+ *
+ * @param {string} heading - Section heading.
+ * @param {string} class - Additional CSS class applied to the root section.
+ *
+ * Accessibility: radio-like toggle groups with aria-pressed, labelled checkboxes,
+ * aria-live="polite" on the live job-ticket quote panel, 44px minimum touch targets.
+ */
+import '../templates/vinyl-kissa/vinyl-theme.css';
+
+interface Props {
+  heading?: string;
+  class?: string;
+}
+
+const {
+  heading = 'Pressing Plant Quote & Job Ticket',
+  class: className = '',
+} = Astro.props;
+
+const runSizes = [100, 300, 500, 1000, 2000] as const;
+const formats = [
+  { id: '12lp', label: '12" LP', note: 'Single 350gsm Jacket' },
+  { id: '2xlp', label: '2xLP Gatefold', note: 'Double Disc · Tip-On Spine' },
+  { id: '7in', label: '7" 45 RPM', note: 'Dinked or Solid Center' },
+] as const;
+const weights = [
+  { id: '140g', label: '140g Standard', note: 'Balanced resonant profile' },
+  { id: '180g', label: '180g Audiophile', note: 'Heavyweight flat-cured' },
+] as const;
+const colors = [
+  { id: 'black', label: 'Black Virgin', swatch: '#171513', note: 'Lowest noise floor' },
+  { id: 'transparent', label: 'Transparent', swatch: '#D8D2C5', note: 'Crystal virgin PVC' },
+  { id: 'splatter', label: 'Splatter', swatch: '#B83220', note: 'Hand-poured pellets' },
+] as const;
+---
+
+<section class:list={['vinyl-surface', 'vk-calc-section', className]} data-vinyl-calculator>
+  <div class="vk-container">
+    <div class="vk-calc-head">
+      <div>
+        <p class="vk-kicker">KISSA PRESSWORKS · NEUMANN VMS-70 &amp; VIRYL PRESSES</p>
+        <h2 class="vk-serif vk-calc-head__title">{heading}</h2>
+      </div>
+      <p class="vk-calc-head__sub">
+        Transparent small-batch pricing cut from analog tape or 24-bit masters. Every quote includes half-speed lacquer audit and optical stamper QA.
+      </p>
+    </div>
+
+    <div class="vk-calc-grid">
+      <!-- Left: Tactile Specification Sheet -->
+      <div class="vk-calc-form">
+        <!-- Run Size -->
+        <fieldset class="vk-field">
+          <legend class="vk-field__legend vk-mono">01 · PRESSING RUN SIZE (COPIES)</legend>
+          <div class="vk-choice-row" role="group" aria-label="Pressing run size">
+            {runSizes.map((qty) => (
+              <button
+                type="button"
+                class:list={['vk-choice vk-mono', qty === 300 && 'is-active']}
+                data-vc-opt="runSize"
+                data-vc-val={qty}
+                aria-pressed={qty === 300 ? 'true' : 'false'}
+              >
+                {qty}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <!-- Format -->
+        <fieldset class="vk-field">
+          <legend class="vk-field__legend vk-mono">02 · DISC FORMAT</legend>
+          <div class="vk-choice-cards" role="group" aria-label="Disc format">
+            {formats.map((f) => (
+              <button
+                type="button"
+                class:list={['vk-choice-card', f.id === '12lp' && 'is-active']}
+                data-vc-opt="format"
+                data-vc-val={f.id}
+                aria-pressed={f.id === '12lp' ? 'true' : 'false'}
+              >
+                <span class="vk-choice-card__title">{f.label}</span>
+                <span class="vk-choice-card__note">{f.note}</span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <!-- Weight -->
+        <fieldset class="vk-field">
+          <legend class="vk-field__legend vk-mono">03 · VINYL WEIGHT</legend>
+          <div class="vk-choice-cards vk-choice-cards--2" role="group" aria-label="Vinyl weight">
+            {weights.map((w) => (
+              <button
+                type="button"
+                class:list={['vk-choice-card', w.id === '180g' && 'is-active']}
+                data-vc-opt="weight"
+                data-vc-val={w.id}
+                aria-pressed={w.id === '180g' ? 'true' : 'false'}
+              >
+                <span class="vk-choice-card__title">{w.label}</span>
+                <span class="vk-choice-card__note">{w.note}</span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <!-- Compound / Color -->
+        <fieldset class="vk-field">
+          <legend class="vk-field__legend vk-mono">04 · PVC COMPOUND &amp; COLOR</legend>
+          <div class="vk-choice-cards" role="group" aria-label="Vinyl color">
+            {colors.map((c) => (
+              <button
+                type="button"
+                class:list={['vk-choice-card', c.id === 'black' && 'is-active']}
+                data-vc-opt="color"
+                data-vc-val={c.id}
+                aria-pressed={c.id === 'black' ? 'true' : 'false'}
+              >
+                <span class="vk-choice-card__top">
+                  <span class="vk-swatch" style={`background:${c.swatch}`} aria-hidden="true"></span>
+                  <span class="vk-choice-card__title">{c.label}</span>
+                </span>
+                <span class="vk-choice-card__note">{c.note}</span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <!-- Add-ons -->
+        <fieldset class="vk-field vk-field--last">
+          <legend class="vk-field__legend vk-mono">05 · ARCHIVAL ADD-ONS</legend>
+          <div class="vk-addons">
+            <label class="vk-addon">
+              <input type="checkbox" checked data-vc-addon="obi" />
+              <span class="vk-addon__copy">
+                <strong>Japanese Obi Strip (Letterpress)</strong>
+                <small>135gsm uncoated cotton wrap, hand-folded along spine (+€0.85/unit + €110 plate)</small>
+              </span>
+            </label>
+
+            <label class="vk-addon">
+              <input type="checkbox" checked data-vc-addon="tests" />
+              <span class="vk-addon__copy">
+                <strong>Test Pressings ×5 (White-Label Cuts)</strong>
+                <small>Auditioned in-house + shipped via express courier before main run (+€180 flat)</small>
+              </span>
+            </label>
+
+            <label class="vk-addon">
+              <input type="checkbox" data-vc-addon="inners" />
+              <span class="vk-addon__copy">
+                <strong>Poly-Lined Anti-Static Inners</strong>
+                <small>Archival Japanese rounded rice-paper sleeves inside jacket (+€0.45/unit)</small>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+      </div>
+
+      <!-- Right: Live Job Ticket Estimate -->
+      <aside class="vk-ticket" aria-label="Pressing estimate summary">
+        <div class="vk-ticket__head">
+          <span class="vk-mono vk-ticket__stamp">JOB TICKET · ESTIMATE</span>
+          <span class="vk-mono vk-ticket__ref" data-vq-spec-summary>300 × 12" LP · 180G</span>
+        </div>
+
+        <div class="vk-ticket__totals" aria-live="polite">
+          <div>
+            <span class="vk-ticket__label vk-mono">ESTIMATED TOTAL (EX. VAT)</span>
+            <p class="vk-serif vk-ticket__big" data-vq-total>€2,685</p>
+          </div>
+          <div class="vk-ticket__unit-row">
+            <div class="vk-ticket__metric">
+              <span class="vk-mono">PER UNIT</span>
+              <strong class="vk-mono" data-vq-unit>€8.95 / copy</strong>
+            </div>
+            <div class="vk-ticket__metric">
+              <span class="vk-mono">TURNAROUND</span>
+              <strong class="vk-mono" data-vq-weeks>7–8 weeks</strong>
+            </div>
+          </div>
+        </div>
+
+        <dl class="vk-ticket__ledger vk-mono" aria-live="polite">
+          <div>
+            <dt>Lacquer Cut &amp; Nickel Stampers</dt>
+            <dd data-vq-setup>€760</dd>
+          </div>
+          <div>
+            <dt>Pressing, PVC &amp; Jackets</dt>
+            <dd data-vq-pressing>€1,380</dd>
+          </div>
+          <div>
+            <dt>Archival Add-Ons</dt>
+            <dd data-vq-addons>€545</dd>
+          </div>
+        </dl>
+
+        <p class="vk-ticket__note">
+          Includes master inspection, matrix runout hand-etching, 24-hour flat curing, and palletized EU/JP export packing.
+        </p>
+
+        <div class="vk-ticket__actions">
+          <button type="button" class="vk-btn vk-btn--obi" data-vq-copy>
+            Lock &amp; Copy Spec Sheet
+          </button>
+          <p class="vk-ticket__feedback vk-mono" aria-live="polite" data-vq-feedback></p>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<style>
+  .vk-calc-section {
+    padding-block: clamp(2.75rem, 6vw, 4.75rem);
+    border-bottom: 1px solid var(--vk-rule);
+  }
+
+  .vk-calc-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.25rem;
+    margin-bottom: 2rem;
+  }
+
+  .vk-calc-head__title {
+    margin: 0;
+    font-size: clamp(2rem, 4.5vw, 3.2rem);
+  }
+
+  .vk-calc-head__sub {
+    margin: 0;
+    max-width: 46ch;
+    color: var(--vk-muted);
+    font-size: 0.94rem;
+  }
+
+  .vk-calc-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.75rem;
+    align-items: start;
+  }
+
+  @media (min-width: 960px) {
+    .vk-calc-grid {
+      grid-template-columns: minmax(0, 1.3fr) minmax(300px, 0.78fr);
+    }
+  }
+
+  .vk-calc-form {
+    border: 1px solid var(--vk-rule-strong);
+    background: var(--vk-sleeve);
+  }
+
+  .vk-field {
+    border: 0;
+    margin: 0;
+    padding: 1.25rem;
+    border-bottom: 1px solid var(--vk-rule);
+  }
+
+  .vk-field--last {
+    border-bottom: 0;
+  }
+
+  .vk-field__legend {
+    display: block;
+    width: 100%;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: var(--vk-muted);
+    margin-bottom: 0.85rem;
+  }
+
+  .vk-choice-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+    gap: 0.5rem;
+  }
+
+  .vk-choice {
+    min-height: 46px;
+    border: 1px solid var(--vk-rule-strong);
+    background: var(--vk-bg);
+    color: var(--vk-ink);
+    font-size: 0.88rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+
+  .vk-choice:hover {
+    border-color: var(--vk-ink);
+  }
+
+  .vk-choice.is-active {
+    background: var(--vk-obi);
+    border-color: var(--vk-obi);
+    color: var(--vk-on-obi);
+  }
+
+  .vk-choice-cards {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.6rem;
+  }
+
+  @media (min-width: 580px) {
+    .vk-choice-cards {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .vk-choice-cards--2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .vk-choice-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2rem;
+    min-height: 68px;
+    padding: 0.8rem 0.9rem;
+    border: 1px solid var(--vk-rule-strong);
+    background: var(--vk-bg);
+    color: var(--vk-ink);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .vk-choice-card:hover {
+    border-color: var(--vk-ink);
+  }
+
+  .vk-choice-card.is-active {
+    background: var(--vk-obi-soft);
+    border-color: var(--vk-obi);
+  }
+
+  .vk-choice-card__top {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .vk-swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1px solid var(--vk-rule-strong);
+    flex-shrink: 0;
+  }
+
+  .vk-choice-card__title {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--vk-ink);
+  }
+
+  .vk-choice-card__note {
+    font-size: 0.76rem;
+    color: var(--vk-muted);
+  }
+
+  .vk-addons {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .vk-addon {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.75rem 0.85rem;
+    border: 1px solid var(--vk-rule);
+    background: var(--vk-bg);
+    cursor: pointer;
+  }
+
+  .vk-addon:hover {
+    border-color: var(--vk-rule-strong);
+  }
+
+  .vk-addon input {
+    width: 18px;
+    height: 18px;
+    margin-top: 0.15rem;
+    accent-color: var(--vk-obi);
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+
+  .vk-addon__copy {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .vk-addon__copy strong {
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+
+  .vk-addon__copy small {
+    font-size: 0.78rem;
+    color: var(--vk-muted);
+  }
+
+  /* Job Ticket Summary */
+  .vk-ticket {
+    border: 1px solid var(--vk-ink);
+    background: var(--vk-card);
+    padding: 1.35rem;
+  }
+
+  @media (min-width: 960px) {
+    .vk-ticket {
+      position: sticky;
+      top: 112px;
+    }
+  }
+
+  .vk-ticket__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding-bottom: 0.85rem;
+    border-bottom: 1px solid var(--vk-rule-strong);
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+  }
+
+  .vk-ticket__stamp {
+    color: var(--vk-obi);
+    font-weight: 600;
+  }
+
+  .vk-ticket__ref {
+    color: var(--vk-muted);
+  }
+
+  .vk-ticket__totals {
+    padding-block: 1.25rem;
+    border-bottom: 1px solid var(--vk-rule);
+  }
+
+  .vk-ticket__label {
+    display: block;
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+    color: var(--vk-muted);
+    margin-bottom: 0.35rem;
+  }
+
+  .vk-ticket__big {
+    margin: 0 0 1rem;
+    font-size: clamp(2.5rem, 5vw, 3.35rem);
+    color: var(--vk-ink);
+  }
+
+  .vk-ticket__unit-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+  }
+
+  .vk-ticket__metric {
+    padding: 0.65rem 0.75rem;
+    border: 1px solid var(--vk-rule);
+    background: var(--vk-sleeve);
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .vk-ticket__metric span {
+    font-size: 0.64rem;
+    letter-spacing: 0.12em;
+    color: var(--vk-muted);
+  }
+
+  .vk-ticket__metric strong {
+    font-size: 0.92rem;
+    color: var(--vk-ink);
+  }
+
+  .vk-ticket__ledger {
+    margin: 0;
+    padding-block: 1rem;
+    border-bottom: 1px solid var(--vk-rule);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    font-size: 0.78rem;
+  }
+
+  .vk-ticket__ledger div {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .vk-ticket__ledger dt {
+    color: var(--vk-muted);
+  }
+
+  .vk-ticket__ledger dd {
+    margin: 0;
+    font-weight: 600;
+    color: var(--vk-ink);
+  }
+
+  .vk-ticket__note {
+    margin: 1rem 0 1.2rem;
+    font-size: 0.82rem;
+    color: var(--vk-muted);
+  }
+
+  .vk-ticket__actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .vk-ticket__actions .vk-btn {
+    width: 100%;
+  }
+
+  .vk-ticket__feedback {
+    min-height: 1.25rem;
+    margin: 0;
+    font-size: 0.74rem;
+    color: var(--vk-olive);
+  }
+</style>
+
+<script>
+  type FormatId = '12lp' | '2xlp' | '7in';
+  type WeightId = '140g' | '180g';
+  type ColorId = 'black' | 'transparent' | 'splatter';
+
+  const UNIT_CURVE: Record<number, number> = {
+    100: 6.4,
+    300: 4.15,
+    500: 3.45,
+    1000: 2.75,
+    2000: 2.25,
+  };
+
+  const FORMAT_CONFIG: Record<FormatId, { label: string; setup: number; unitMult: number; extraWeeks: number }> = {
+    '12lp': { label: '12" LP', setup: 760, unitMult: 1.0, extraWeeks: 0 },
+    '2xlp': { label: '2xLP Gatefold', setup: 1290, unitMult: 1.72, extraWeeks: 2 },
+    '7in': { label: '7" 45 RPM', setup: 540, unitMult: 0.62, extraWeeks: -1 },
+  };
+
+  const COLOR_UNIT: Record<ColorId, { label: string; addUnit: number; setup: number; extraWeeks: number }> = {
+    black: { label: 'Black Virgin', addUnit: 0, setup: 0, extraWeeks: 0 },
+    transparent: { label: 'Transparent', addUnit: 0.45, setup: 65, extraWeeks: 0 },
+    splatter: { label: 'Splatter', addUnit: 1.15, setup: 140, extraWeeks: 1 },
+  };
+
+  document.querySelectorAll<HTMLElement>('[data-vinyl-calculator]').forEach((root) => {
+    if (root.dataset.vinylInit === '1') return;
+    root.dataset.vinylInit = '1';
+
+    const state: {
+      runSize: number;
+      format: FormatId;
+      weight: WeightId;
+      color: ColorId;
+      obi: boolean;
+      tests: boolean;
+      inners: boolean;
+    } = {
+      runSize: 300,
+      format: '12lp',
+      weight: '180g',
+      color: 'black',
+      obi: true,
+      tests: true,
+      inners: false,
+    };
+
+    const optBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-vc-opt]'));
+    const addonInputs = Array.from(root.querySelectorAll<HTMLInputElement>('[data-vc-addon]'));
+    const totalEl = root.querySelector<HTMLElement>('[data-vq-total]');
+    const unitEl = root.querySelector<HTMLElement>('[data-vq-unit]');
+    const weeksEl = root.querySelector<HTMLElement>('[data-vq-weeks]');
+    const setupEl = root.querySelector<HTMLElement>('[data-vq-setup]');
+    const pressingEl = root.querySelector<HTMLElement>('[data-vq-pressing]');
+    const addonsEl = root.querySelector<HTMLElement>('[data-vq-addons]');
+    const specEl = root.querySelector<HTMLElement>('[data-vq-spec-summary]');
+    const copyBtn = root.querySelector<HTMLButtonElement>('[data-vq-copy]');
+    const feedbackEl = root.querySelector<HTMLElement>('[data-vq-feedback]');
+
+    const fmtEur = (n: number) => `€${Math.round(n).toLocaleString('en-US')}`;
+
+    const compute = () => {
+      const fmt = FORMAT_CONFIG[state.format];
+      const clr = COLOR_UNIT[state.color];
+      const baseUnit = UNIT_CURVE[state.runSize] ?? 4.15;
+      const weightAdd = state.weight === '180g' ? (state.format === '2xlp' ? 1.15 : state.format === '7in' ? 0.35 : 0.65) : 0;
+
+      const setupCost = fmt.setup + clr.setup;
+      const pressingCost = Math.round(state.runSize * (baseUnit * fmt.unitMult + weightAdd + clr.addUnit));
+
+      let addonsCost = 0;
+      if (state.obi) addonsCost += 110 + Math.round(state.runSize * 0.85);
+      if (state.tests) addonsCost += state.format === '2xlp' ? 260 : 180;
+      if (state.inners) addonsCost += Math.round(state.runSize * (state.format === '2xlp' ? 0.8 : 0.45));
+
+      const total = setupCost + pressingCost + addonsCost;
+      const perUnit = total / state.runSize;
+
+      const baseWeeks = state.runSize >= 1000 ? 8 : 6;
+      const weeksMin = Math.max(
+        5,
+        baseWeeks + fmt.extraWeeks + clr.extraWeeks + (state.obi ? 1 : 0) + (state.tests ? 1 : 0),
+      );
+      const weeksMax = weeksMin + 1;
+
+      if (totalEl) totalEl.textContent = fmtEur(total);
+      if (unitEl) unitEl.textContent = `€${perUnit.toFixed(2)} / copy`;
+      if (weeksEl) weeksEl.textContent = `${weeksMin}–${weeksMax} weeks`;
+      if (setupEl) setupEl.textContent = fmtEur(setupCost);
+      if (pressingEl) pressingEl.textContent = fmtEur(pressingCost);
+      if (addonsEl) addonsEl.textContent = fmtEur(addonsCost);
+      if (specEl) specEl.textContent = `${state.runSize} × ${fmt.label.toUpperCase()} · ${state.weight.toUpperCase()}`;
+
+      return { total, perUnit, weeksMin, weeksMax, fmtLabel: fmt.label, clrLabel: clr.label };
+    };
+
+    optBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.vcOpt as 'runSize' | 'format' | 'weight' | 'color';
+        const val = btn.dataset.vcVal || '';
+        if (key === 'runSize') state.runSize = Number(val);
+        if (key === 'format') state.format = val as FormatId;
+        if (key === 'weight') state.weight = val as WeightId;
+        if (key === 'color') state.color = val as ColorId;
+
+        optBtns
+          .filter((b) => b.dataset.vcOpt === key)
+          .forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-pressed', String(active));
+          });
+
+        compute();
+      });
+    });
+
+    addonInputs.forEach((input) => {
+      input.addEventListener('change', () => {
+        const key = input.dataset.vcAddon as 'obi' | 'tests' | 'inners';
+        state[key] = input.checked;
+        compute();
+      });
+    });
+
+    copyBtn?.addEventListener('click', () => {
+      const res = compute();
+      const addons = [
+        state.obi ? 'Japanese Obi Strip' : null,
+        state.tests ? 'Test Pressings x5' : null,
+        state.inners ? 'Poly-Lined Inners' : null,
+      ]
+        .filter(Boolean)
+        .join(', ') || 'None';
+
+      const summary = `KISSA PRESS JOB TICKET: ${state.runSize}x ${res.fmtLabel} (${state.weight}, ${res.clrLabel}) | Add-ons: ${addons} | Est: €${Math.round(res.total)} (€${res.perUnit.toFixed(2)}/unit) | Turnaround: ${res.weeksMin}-${res.weeksMax} wks`;
+
+      if (navigator.clipboard?.writeText) {
+        void navigator.clipboard.writeText(summary).catch(() => undefined);
+      }
+      if (feedbackEl) {
+        feedbackEl.textContent = `Job-ticket spec locked (${state.runSize}× ${res.fmtLabel}, €${Math.round(res.total)}) and copied to clipboard.`;
+      }
+    });
+
+    compute();
+  });
+</script>

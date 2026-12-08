@@ -1,0 +1,546 @@
+---
+/**
+ * TopoRouteIndex — Filterable alpine route atlas with SAC grade selector (All / T2–T5),
+ * elevation gain filter, season selector, and per-card SVG ridge sparkline profiles.
+ *
+ * @param {TopoRoute[]} items - Route sheets to display and filter.
+ * @param {TopoRouteMap} routes - Template route URLs for detail and atlas links.
+ * @param {number} limit - Optional max number of cards to display (e.g. teaser mode).
+ * @param {boolean} showFilters - Whether to render the interactive filter bar (default true).
+ * @param {string} heading - Section heading.
+ * @param {string} class - Additional CSS class applied to the root section.
+ */
+import '../templates/alpine-atlas/topo-theme.css';
+import {
+  topoRoutes,
+  topoRoutesData,
+  type SacGrade,
+  type TopoRoute,
+  type TopoRouteMap,
+} from '../templates/alpine-atlas/data';
+
+interface Props {
+  items?: TopoRoute[];
+  routes?: TopoRouteMap;
+  limit?: number;
+  showFilters?: boolean;
+  heading?: string;
+  class?: string;
+}
+
+const {
+  items = topoRoutesData,
+  routes = topoRoutes,
+  limit,
+  showFilters = true,
+  heading = 'Surveyed High-Mountain Routes',
+  class: className = '',
+} = Astro.props;
+
+const displayedItems = typeof limit === 'number' ? items.slice(0, limit) : items;
+const grades: Array<'All' | SacGrade> = ['All', 'T2', 'T3', 'T4', 'T5'];
+
+function sparklinePoints(route: TopoRoute): string {
+  const alts = route.waypoints.map((w) => w.altitudeM);
+  const min = Math.min(...alts);
+  const max = Math.max(...alts);
+  const span = Math.max(100, max - min);
+  const maxKm = Math.max(1, route.waypoints[route.waypoints.length - 1]?.km ?? route.distanceKm);
+  return route.waypoints
+    .map((w) => {
+      const x = (6 + (w.km / maxKm) * 188).toFixed(1);
+      const y = (46 - ((w.altitudeM - min) / span) * 36).toFixed(1);
+      return `${x},${y}`;
+    })
+    .join(' ');
+}
+
+function sparklineArea(route: TopoRoute): string {
+  const pts = sparklinePoints(route);
+  return `6,50 ${pts} 194,50`;
+}
+---
+
+<section
+  class:list={['topo-surface topo-index', className]}
+  aria-labelledby="topo-index-heading"
+  data-topo-route-index
+>
+  <div class="topo-container">
+    <div class="topo-index__header">
+      <div>
+        <p class="topo-eyebrow">ROUTE ATLAS · SAC SCALE T2–T5</p>
+        <h2 id="topo-index-heading" class="topo-heading topo-index__title">{heading}</h2>
+      </div>
+      {typeof limit === 'number' && limit < items.length && (
+        <a href={routes.routes} class="topo-btn topo-btn--outline">
+          All {items.length} Route Sheets
+        </a>
+      )}
+    </div>
+
+    {showFilters && (
+      <div class="topo-index__controls" role="region" aria-label="Filter alpine routes">
+        <div class="topo-index__grades" role="group" aria-label="Filter by SAC difficulty grade">
+          {grades.map((g, idx) => (
+            <button
+              type="button"
+              class:list={['topo-index__chip topo-mono', { 'is-active': idx === 0 }]}
+              aria-pressed={idx === 0 ? 'true' : 'false'}
+              data-topo-filter-grade={g}
+            >
+              {g === 'All' ? 'All Grades' : g}
+            </button>
+          ))}
+        </div>
+
+        <div class="topo-index__selects">
+          <label class="topo-index__select-wrap">
+            <span class="topo-mono">Max Gain</span>
+            <select class="topo-index__select topo-mono" data-topo-filter-gain aria-label="Filter by elevation gain">
+              <option value="any">Any elevation gain</option>
+              <option value="1000">&le; 1,000 m+</option>
+              <option value="1500">&le; 1,500 m+</option>
+              <option value="1501">&gt; 1,500 m+</option>
+            </select>
+          </label>
+
+          <label class="topo-index__select-wrap">
+            <span class="topo-mono">Season</span>
+            <select class="topo-index__select topo-mono" data-topo-filter-season aria-label="Filter by climbing season">
+              <option value="all">All seasons</option>
+              <option value="Summer">Summer</option>
+              <option value="Late Summer">Late Summer</option>
+              <option value="Spring-Autumn">Spring-Autumn</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    )}
+
+    {showFilters && (
+      <p class="topo-index__count topo-mono" aria-live="polite" data-topo-index-count>
+        Showing {displayedItems.length} of {displayedItems.length} surveyed routes
+      </p>
+    )}
+
+    <div class="topo-index__grid" data-topo-index-grid>
+      {displayedItems.map((route) => (
+        <article
+          class="topo-route-card"
+          data-topo-route-card
+          data-grade={route.sacGrade}
+          data-gain={String(route.elevationGainM)}
+          data-season={route.season}
+        >
+          <div class="topo-route-card__top">
+            <div class="topo-route-card__codes">
+              <span class="topo-mono topo-route-card__code">{route.code}</span>
+              <span class="topo-route-card__massif">{route.massif}</span>
+            </div>
+            <span class={`topo-grade topo-grade--${route.sacGrade}`}>{route.sacGrade}</span>
+          </div>
+
+          <h3 class="topo-heading topo-route-card__name">
+            <a href={routes.routeDetail} class="topo-route-card__link">{route.name}</a>
+          </h3>
+
+          <p class="topo-route-card__summary">{route.summary}</p>
+
+          <div class="topo-route-card__spark" aria-hidden="true">
+            <svg viewBox="0 0 200 54" width="200" height="54" preserveAspectRatio="none">
+              <line x1="6" y1="26" x2="194" y2="26" stroke="var(--topo-line)" stroke-width="0.8" stroke-dasharray="2 3" />
+              <polygon points={sparklineArea(route)} fill="var(--topo-pine)" fill-opacity="0.14" />
+              <polyline points={sparklinePoints(route)} fill="none" stroke="var(--topo-pine)" stroke-width="2" stroke-linejoin="round" />
+            </svg>
+            <span class="topo-mono topo-route-card__summit">MAX {route.maxSummitM.toLocaleString('en-US')} m</span>
+          </div>
+
+          <dl class="topo-route-card__stats topo-mono">
+            <div>
+              <dt>Dist</dt>
+              <dd>{route.distanceKm.toFixed(1)} km</dd>
+            </div>
+            <div>
+              <dt>Gain</dt>
+              <dd>+{route.elevationGainM} m</dd>
+            </div>
+            <div>
+              <dt>Time</dt>
+              <dd>{route.durationHours} h</dd>
+            </div>
+            <div>
+              <dt>Window</dt>
+              <dd>{route.season}</dd>
+            </div>
+          </dl>
+
+          <div class="topo-route-card__foot">
+            <span class="topo-mono topo-route-card__utm">{route.utm}</span>
+            <a href={routes.routeDetail} class="topo-route-card__cta topo-mono">
+              Open Topo Sheet
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <line x1="5" y1="12" x2="19" y2="12" />
+                <polyline points="12 5 19 12 12 19" />
+              </svg>
+            </a>
+          </div>
+        </article>
+      ))}
+    </div>
+
+    {showFilters && (
+      <div class="topo-index__empty" hidden data-topo-index-empty>
+        <p class="topo-mono">No alpine routes match the active SAC grade, elevation, and season filters.</p>
+        <button type="button" class="topo-btn topo-btn--outline" data-topo-index-reset>Reset Filters</button>
+      </div>
+    )}
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-topo-route-index]').forEach((root) => {
+    if (root.dataset.topoBound === 'true') return;
+    root.dataset.topoBound = 'true';
+
+    const gradeBtns = root.querySelectorAll<HTMLButtonElement>('[data-topo-filter-grade]');
+    const gainSelect = root.querySelector<HTMLSelectElement>('[data-topo-filter-gain]');
+    const seasonSelect = root.querySelector<HTMLSelectElement>('[data-topo-filter-season]');
+    const cards = root.querySelectorAll<HTMLElement>('[data-topo-route-card]');
+    const countEl = root.querySelector<HTMLElement>('[data-topo-index-count]');
+    const emptyEl = root.querySelector<HTMLElement>('[data-topo-index-empty]');
+    const resetBtn = root.querySelector<HTMLButtonElement>('[data-topo-index-reset]');
+
+    if (!gradeBtns.length && !gainSelect && !seasonSelect) return;
+
+    let selectedGrade = 'All';
+
+    const applyFilters = () => {
+      const gainVal = gainSelect?.value || 'any';
+      const seasonVal = seasonSelect?.value || 'all';
+      let visible = 0;
+
+      cards.forEach((card) => {
+        const grade = card.dataset.grade || '';
+        const gain = Number(card.dataset.gain || '0');
+        const season = card.dataset.season || '';
+
+        const matchGrade = selectedGrade === 'All' || grade === selectedGrade;
+        const matchSeason = seasonVal === 'all' || season === seasonVal;
+        let matchGain = true;
+        if (gainVal === '1000') matchGain = gain <= 1000;
+        else if (gainVal === '1500') matchGain = gain <= 1500;
+        else if (gainVal === '1501') matchGain = gain > 1500;
+
+        const show = matchGrade && matchSeason && matchGain;
+        card.hidden = !show;
+        if (show) visible += 1;
+      });
+
+      if (countEl) {
+        countEl.textContent = `Showing ${visible} of ${cards.length} surveyed routes`;
+      }
+      if (emptyEl) {
+        emptyEl.hidden = visible > 0;
+      }
+    };
+
+    gradeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedGrade = btn.dataset.topoFilterGrade || 'All';
+        gradeBtns.forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-pressed', String(active));
+        });
+        applyFilters();
+      });
+    });
+
+    gainSelect?.addEventListener('change', applyFilters);
+    seasonSelect?.addEventListener('change', applyFilters);
+
+    resetBtn?.addEventListener('click', () => {
+      selectedGrade = 'All';
+      gradeBtns.forEach((b, idx) => {
+        b.classList.toggle('is-active', idx === 0);
+        b.setAttribute('aria-pressed', String(idx === 0));
+      });
+      if (gainSelect) gainSelect.value = 'any';
+      if (seasonSelect) seasonSelect.value = 'all';
+      applyFilters();
+    });
+  });
+</script>
+
+<style>
+  .topo-index {
+    padding: clamp(2.5rem, 5vw, 4rem) 0;
+    background-color: var(--topo-bg);
+    color: var(--topo-ink);
+    border-bottom: 1px solid var(--topo-line);
+  }
+
+  .topo-index__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .topo-index__title {
+    font-size: clamp(1.85rem, 3.6vw, 2.7rem);
+  }
+
+  .topo-index__controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--topo-sheet);
+    border: 1px solid var(--topo-line);
+    margin-bottom: 0.9rem;
+  }
+
+  .topo-index__grades {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .topo-index__chip {
+    min-height: 44px;
+    padding: 0 0.85rem;
+    border: 1px solid var(--topo-line-strong);
+    border-radius: 2px;
+    background: var(--topo-card);
+    color: var(--topo-ink);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+  }
+
+  .topo-index__chip:hover {
+    background: var(--topo-bg);
+  }
+
+  .topo-index__chip.is-active {
+    background: var(--topo-pine);
+    border-color: var(--topo-pine);
+    color: var(--topo-on-pine);
+  }
+
+  .topo-index__selects {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .topo-index__select-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--topo-muted);
+  }
+
+  .topo-index__select {
+    min-height: 44px;
+    padding: 0 0.75rem;
+    border: 1px solid var(--topo-line-strong);
+    border-radius: 2px;
+    background: var(--topo-card);
+    color: var(--topo-ink);
+    font-size: 0.78rem;
+  }
+
+  .topo-index__count {
+    margin: 0 0 1rem;
+    font-size: 0.74rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--topo-muted);
+  }
+
+  .topo-index__grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.15rem;
+  }
+
+  .topo-route-card {
+    display: flex;
+    flex-direction: column;
+    background: var(--topo-card);
+    border: 1px solid var(--topo-line-strong);
+    padding: 1.1rem;
+    transition: border-color 0.18s ease, background-color 0.18s ease;
+  }
+
+  .topo-route-card:hover {
+    border-color: var(--topo-pine);
+    background: var(--topo-card-hover);
+  }
+
+  .topo-route-card__top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.65rem;
+  }
+
+  .topo-route-card__codes {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+
+  .topo-route-card__code {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--topo-ochre-text);
+    letter-spacing: 0.08em;
+  }
+
+  .topo-route-card__massif {
+    font-size: 0.78rem;
+    color: var(--topo-muted);
+  }
+
+  .topo-route-card__name {
+    font-size: 1.42rem;
+    line-height: 1.08;
+    margin-bottom: 0.55rem;
+  }
+
+  .topo-route-card__link {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .topo-route-card__link:hover {
+    color: var(--topo-pine);
+  }
+
+  .topo-route-card__summary {
+    margin: 0 0 0.9rem;
+    font-size: 0.87rem;
+    color: var(--topo-muted);
+    flex: 1;
+  }
+
+  .topo-route-card__spark {
+    position: relative;
+    background: var(--topo-bg);
+    border: 1px solid var(--topo-line);
+    padding: 0.35rem 0.4rem 0.25rem;
+    margin-bottom: 0.9rem;
+  }
+
+  .topo-route-card__spark svg {
+    display: block;
+    width: 100%;
+    height: 54px;
+  }
+
+  .topo-route-card__summit {
+    position: absolute;
+    top: 0.3rem;
+    right: 0.45rem;
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: var(--topo-pine);
+  }
+
+  .topo-route-card__stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.4rem;
+    margin: 0 0 0.9rem;
+    padding: 0.65rem 0;
+    border-top: 1px solid var(--topo-line);
+    border-bottom: 1px solid var(--topo-line);
+  }
+
+  .topo-route-card__stats dt {
+    font-size: 0.62rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--topo-muted);
+  }
+
+  .topo-route-card__stats dd {
+    margin: 0.1rem 0 0;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--topo-ink);
+  }
+
+  .topo-route-card__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .topo-route-card__utm {
+    font-size: 0.66rem;
+    color: var(--topo-muted);
+  }
+
+  .topo-route-card__cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--topo-pine);
+    text-decoration: none;
+    min-height: 36px;
+  }
+
+  .topo-route-card__cta:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .topo-index__empty {
+    padding: 2rem;
+    text-align: center;
+    background: var(--topo-card);
+    border: 1px dashed var(--topo-line-strong);
+  }
+
+  .topo-index__empty p {
+    margin: 0 0 1rem;
+    color: var(--topo-muted);
+    font-size: 0.85rem;
+  }
+
+  @media (max-width: 1020px) {
+    .topo-index__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 680px) {
+    .topo-index__grid {
+      grid-template-columns: 1fr;
+    }
+
+    .topo-route-card__stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>

@@ -1,0 +1,749 @@
+---
+/**
+ * VinylCrateBrowser — Interactive crate-digging catalog for KISSA PRESS.
+ * Filters numbered vinyl pressings by Genre (Modal Jazz, Ambient, Dub, Post-Bop),
+ * RPM (33⅓, 45), Weight (180g, 140g), and In-Stock availability. Each card renders
+ * a bespoke procedural geometric SVG sleeve artwork, vertical Japanese obi strip,
+ * sliding vinyl edge peek, and instant synchronized Add-to-Crate action.
+ *
+ * @param {VinylRelease[]} releases - Array of releases to display (defaults to full 8-release catalog).
+ * @param {boolean} showFilters - Whether to display the interactive filter bar (default true).
+ * @param {number} limit - Optional max number of items to show (e.g. 4 for home teaser).
+ * @param {string} detailHref - Destination link for inspecting the featured pressing sheet.
+ * @param {string} catalogHref - Destination link when rendered in teaser mode.
+ * @param {string} heading - Section heading.
+ * @param {string} class - Additional CSS class applied to the root section.
+ *
+ * Accessibility: pressed state on filter buttons (aria-pressed), live count announcement
+ * (aria-live="polite"), keyboard focus-visible rings, disabled state on sold-out pressings.
+ */
+import '../templates/vinyl-kissa/vinyl-theme.css';
+import {
+  vinylReleases,
+  vinylRoutes,
+  type VinylRelease,
+} from '../templates/vinyl-kissa/data';
+
+interface Props {
+  releases?: VinylRelease[];
+  showFilters?: boolean;
+  limit?: number;
+  detailHref?: string;
+  catalogHref?: string;
+  heading?: string;
+  class?: string;
+}
+
+const {
+  releases = vinylReleases,
+  showFilters = true,
+  limit,
+  detailHref = vinylRoutes.releaseDetail,
+  catalogHref = vinylRoutes.releases,
+  heading = 'Pressing Catalog · Crate Index',
+  class: className = '',
+} = Astro.props;
+
+const visibleReleases = typeof limit === 'number' ? releases.slice(0, limit) : releases;
+const genres = ['All', 'Modal Jazz', 'Ambient', 'Dub', 'Post-Bop'] as const;
+const rpms = ['All', '33⅓', '45'] as const;
+const weights = ['All', '180g', '140g'] as const;
+---
+
+<section class:list={['vinyl-surface', 'vk-crate-section', className]} data-vinyl-crate-browser>
+  <div class="vk-container">
+    <div class="vk-crate-head">
+      <div>
+        <p class="vk-kicker">CATALOG INDEX · KSP-035 — KSP-042</p>
+        <h2 class="vk-serif vk-crate-head__title">{heading}</h2>
+      </div>
+      {!showFilters && (
+        <a href={catalogHref} class="vk-btn vk-btn--ghost">
+          View All {releases.length} Pressings
+        </a>
+      )}
+    </div>
+
+    {showFilters && (
+      <div class="vk-filters" role="region" aria-label="Catalog filters">
+        <div class="vk-filter-group">
+          <span class="vk-filter-label vk-mono">GENRE</span>
+          <div class="vk-pill-row" role="group" aria-label="Filter by genre">
+            {genres.map((g) => (
+              <button
+                type="button"
+                class:list={['vk-pill vk-mono', g === 'All' && 'is-active']}
+                data-vc-filter="genre"
+                data-vc-value={g}
+                aria-pressed={g === 'All' ? 'true' : 'false'}
+              >
+                {g}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div class="vk-filter-row-split">
+          <div class="vk-filter-group">
+            <span class="vk-filter-label vk-mono">SPEED (RPM)</span>
+            <div class="vk-pill-row" role="group" aria-label="Filter by RPM">
+              {rpms.map((r) => (
+                <button
+                  type="button"
+                  class:list={['vk-pill vk-mono', r === 'All' && 'is-active']}
+                  data-vc-filter="rpm"
+                  data-vc-value={r}
+                  aria-pressed={r === 'All' ? 'true' : 'false'}
+                >
+                  {r === 'All' ? 'All RPM' : `${r} RPM`}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div class="vk-filter-group">
+            <span class="vk-filter-label vk-mono">WEIGHT</span>
+            <div class="vk-pill-row" role="group" aria-label="Filter by vinyl weight">
+              {weights.map((w) => (
+                <button
+                  type="button"
+                  class:list={['vk-pill vk-mono', w === 'All' && 'is-active']}
+                  data-vc-filter="weight"
+                  data-vc-value={w}
+                  aria-pressed={w === 'All' ? 'true' : 'false'}
+                >
+                  {w === 'All' ? 'All Weight' : w}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <label class="vk-stock-toggle vk-mono">
+            <input type="checkbox" data-vc-instock />
+            <span>In-Stock Only</span>
+          </label>
+        </div>
+
+        <div class="vk-filter-bar-foot vk-mono">
+          <span aria-live="polite" data-vc-count>
+            Showing {visibleReleases.length} of {visibleReleases.length} pressings
+          </span>
+          <button type="button" class="vk-reset-link vk-mono" data-vc-reset>
+            Reset Filters
+          </button>
+        </div>
+      </div>
+    )}
+
+    <div class="vk-crate-grid" data-vc-grid>
+      {visibleReleases.map((item) => {
+        const soldOut = item.stockRemaining === 0;
+        return (
+          <article
+            class="vk-card"
+            data-vc-card
+            data-genre={item.genre}
+            data-rpm={item.rpm}
+            data-weight={item.weight}
+            data-instock={soldOut ? '0' : '1'}
+          >
+            <div class="vk-card__sleeve-stage">
+              <div class="vk-card__vinyl-edge" aria-hidden="true"></div>
+              <a
+                href={detailHref}
+                class="vk-card__sleeve"
+                aria-label={`${item.catalogNo} ${item.artist} — ${item.title}`}
+                style={`--card-paper:${item.palette.paper};--card-ink:${item.palette.ink};--card-primary:${item.palette.primary};--card-secondary:${item.palette.secondary};--card-accent:${item.palette.accent};`}
+              >
+                <div class="vk-card__obi" aria-hidden="true">
+                  <span class="vk-card__obi-jp" lang="ja">{item.jpSubtitle}</span>
+                  <span class="vk-card__obi-cat vk-mono">{item.catalogNo}</span>
+                </div>
+
+                <div class="vk-card__art">
+                  <svg viewBox="0 0 200 200" class="vk-card__svg" aria-hidden="true">
+                    {item.pattern === 'concentric' && (
+                      <g>
+                        <circle cx="110" cy="100" r="72" fill="none" stroke={item.palette.primary} stroke-width="1.4" />
+                        <circle cx="110" cy="100" r="52" fill="none" stroke={item.palette.primary} stroke-width="1" stroke-dasharray="3 3" />
+                        <circle cx="110" cy="100" r="32" fill={item.palette.primary} />
+                        <path d="M110 68 A32 32 0 0 1 142 100 L110 100 Z" fill={item.palette.secondary} />
+                        <line x1="18" y1="100" x2="188" y2="100" stroke={item.palette.accent} stroke-width="1" />
+                      </g>
+                    )}
+                    {item.pattern === 'waves' && (
+                      <g>
+                        <path d="M14 55 Q60 28 106 55 T190 55" fill="none" stroke={item.palette.primary} stroke-width="2" />
+                        <path d="M14 85 Q60 58 106 85 T190 85" fill="none" stroke={item.palette.secondary} stroke-width="2" />
+                        <path d="M14 115 Q60 88 106 115 T190 115" fill="none" stroke={item.palette.primary} stroke-width="2" />
+                        <path d="M14 145 Q60 118 106 145 T190 145" fill="none" stroke={item.palette.accent} stroke-width="1.6" />
+                        <circle cx="146" cy="52" r="16" fill={item.palette.accent} />
+                      </g>
+                    )}
+                    {item.pattern === 'monolith' && (
+                      <g>
+                        <rect x="26" y="28" width="46" height="144" fill={item.palette.primary} />
+                        <rect x="82" y="54" width="38" height="118" fill={item.palette.secondary} />
+                        <rect x="130" y="96" width="46" height="76" fill="none" stroke={item.palette.primary} stroke-width="1.8" />
+                        <circle cx="153" cy="54" r="18" fill={item.palette.accent} />
+                      </g>
+                    )}
+                    {item.pattern === 'grid' && (
+                      <g>
+                        <rect x="24" y="24" width="152" height="152" fill="none" stroke={item.palette.primary} stroke-width="1.4" />
+                        <line x1="74" y1="24" x2="74" y2="176" stroke={item.palette.primary} stroke-width="1" />
+                        <line x1="126" y1="24" x2="126" y2="176" stroke={item.palette.primary} stroke-width="1" />
+                        <line x1="24" y1="74" x2="176" y2="74" stroke={item.palette.primary} stroke-width="1" />
+                        <line x1="24" y1="126" x2="176" y2="126" stroke={item.palette.primary} stroke-width="1" />
+                        <rect x="24" y="24" width="50" height="50" fill={item.palette.primary} />
+                        <rect x="126" y="74" width="50" height="52" fill={item.palette.secondary} />
+                        <circle cx="100" cy="151" r="14" fill={item.palette.accent} />
+                      </g>
+                    )}
+                    {item.pattern === 'eclipse' && (
+                      <g>
+                        <circle cx="90" cy="100" r="56" fill={item.palette.primary} />
+                        <circle cx="122" cy="100" r="56" fill={item.palette.paper} stroke={item.palette.secondary} stroke-width="1.5" />
+                        <circle cx="122" cy="100" r="22" fill={item.palette.accent} />
+                        <line x1="20" y1="172" x2="180" y2="172" stroke={item.palette.secondary} stroke-width="1.2" />
+                      </g>
+                    )}
+                    {item.pattern === 'horizon' && (
+                      <g>
+                        <rect x="20" y="24" width="160" height="84" fill={item.palette.primary} />
+                        <circle cx="136" cy="70" r="22" fill={item.palette.paper} />
+                        <line x1="20" y1="122" x2="180" y2="122" stroke={item.palette.secondary} stroke-width="2" />
+                        <line x1="20" y1="138" x2="180" y2="138" stroke={item.palette.secondary} stroke-width="1.4" />
+                        <line x1="20" y1="154" x2="180" y2="154" stroke={item.palette.accent} stroke-width="1.2" />
+                        <line x1="20" y1="170" x2="140" y2="170" stroke={item.palette.primary} stroke-width="1" />
+                      </g>
+                    )}
+                    {item.pattern === 'stripes' && (
+                      <g>
+                        <rect x="22" y="24" width="14" height="152" fill={item.palette.primary} />
+                        <rect x="48" y="24" width="22" height="152" fill={item.palette.secondary} />
+                        <rect x="82" y="24" width="10" height="152" fill={item.palette.primary} />
+                        <rect x="104" y="24" width="32" height="152" fill={item.palette.accent} />
+                        <rect x="148" y="24" width="28" height="152" fill="none" stroke={item.palette.primary} stroke-width="1.5" />
+                        <circle cx="162" cy="100" r="10" fill={item.palette.primary} />
+                      </g>
+                    )}
+                    {item.pattern === 'pendulum' && (
+                      <g>
+                        <line x1="100" y1="20" x2="100" y2="132" stroke={item.palette.primary} stroke-width="1.4" />
+                        <line x1="100" y1="20" x2="148" y2="122" stroke={item.palette.secondary} stroke-width="1.2" stroke-dasharray="3 3" />
+                        <path d="M 46 122 A 74 74 0 0 0 154 122" fill="none" stroke={item.palette.primary} stroke-width="1" />
+                        <circle cx="100" cy="138" r="24" fill={item.palette.primary} />
+                        <circle cx="148" cy="122" r="14" fill={item.palette.accent} />
+                      </g>
+                    )}
+                  </svg>
+                </div>
+              </a>
+            </div>
+
+            <div class="vk-card__body">
+              <div class="vk-card__meta vk-mono">
+                <span class="vk-card__cat">{item.catalogNo}</span>
+                <span>{item.rpm} RPM</span>
+                <span>{item.weight}</span>
+              </div>
+
+              <h3 class="vk-serif vk-card__title">
+                <a href={detailHref}>{item.title}</a>
+              </h3>
+              <p class="vk-card__artist">{item.artist}</p>
+
+              <div class="vk-card__tags vk-mono">
+                <span>{item.genre}</span>
+                <span class:list={['vk-card__stock', soldOut && 'is-out']}>
+                  {soldOut ? 'ARCHIVAL · SOLD OUT' : `${item.stockRemaining} / ${item.editionSize} LEFT`}
+                </span>
+              </div>
+
+              <div class="vk-card__foot">
+                <span class="vk-card__price vk-mono">€{item.priceEur}</span>
+                <button
+                  type="button"
+                  class="vk-btn vk-btn--sm"
+                  disabled={soldOut}
+                  data-vc-add
+                  data-cat={item.catalogNo}
+                  data-title={item.title}
+                  data-artist={item.artist}
+                  data-price={item.priceEur}
+                >
+                  {soldOut ? 'Sold Out' : '+ Crate'}
+                </button>
+              </div>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+
+    <div class="vk-crate-empty" hidden data-vc-empty>
+      <p class="vk-serif vk-crate-empty__title">No pressings match that exact combination.</p>
+      <p class="vk-crate-empty__copy">Clear one or more crate dividers to restore the full archival run.</p>
+      <button type="button" class="vk-btn vk-btn--obi vk-btn--sm" data-vc-reset>Show All Pressings</button>
+    </div>
+  </div>
+</section>
+
+<style>
+  .vk-crate-section {
+    padding-block: clamp(2.75rem, 6vw, 4.75rem);
+    border-bottom: 1px solid var(--vk-rule);
+  }
+
+  .vk-crate-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.75rem;
+  }
+
+  .vk-crate-head__title {
+    margin: 0;
+    font-size: clamp(2rem, 4.5vw, 3.1rem);
+  }
+
+  /* Filter Console */
+  .vk-filters {
+    padding: 1.15rem 1.25rem;
+    margin-bottom: 2rem;
+    background: var(--vk-card);
+    border: 1px solid var(--vk-rule-strong);
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .vk-filter-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+
+  .vk-filter-label {
+    font-size: 0.68rem;
+    letter-spacing: 0.14em;
+    color: var(--vk-muted);
+  }
+
+  .vk-pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .vk-pill {
+    min-height: 38px;
+    padding: 0.35rem 0.78rem;
+    border: 1px solid var(--vk-rule-strong);
+    border-radius: 2px;
+    background: var(--vk-sleeve);
+    color: var(--vk-ink);
+    font-size: 0.74rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .vk-pill:hover {
+    border-color: var(--vk-ink);
+  }
+
+  .vk-pill.is-active {
+    background: var(--vk-obi);
+    border-color: var(--vk-obi);
+    color: var(--vk-on-obi);
+  }
+
+  .vk-filter-row-split {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 1.25rem 2rem;
+  }
+
+  .vk-stock-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: 44px;
+    font-size: 0.78rem;
+    cursor: pointer;
+    color: var(--vk-ink);
+  }
+
+  .vk-stock-toggle input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--vk-obi);
+    cursor: pointer;
+  }
+
+  .vk-filter-bar-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--vk-rule);
+    font-size: 0.74rem;
+    color: var(--vk-muted);
+  }
+
+  .vk-reset-link {
+    border: 0;
+    background: transparent;
+    color: var(--vk-obi);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+    min-height: 36px;
+    font-size: 0.74rem;
+    padding: 0.2rem 0.3rem;
+  }
+
+  /* Grid of Sleeve Cards */
+  .vk-crate-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.75rem 1.35rem;
+  }
+
+  @media (min-width: 600px) {
+    .vk-crate-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 1020px) {
+    .vk-crate-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  .vk-card {
+    display: flex;
+    flex-direction: column;
+    background: var(--vk-sleeve);
+    border: 1px solid var(--vk-rule);
+    transition: border-color 0.2s ease, transform 0.2s ease;
+  }
+
+  .vk-card:hover {
+    border-color: var(--vk-rule-strong);
+  }
+
+  .vk-card__sleeve-stage {
+    position: relative;
+    padding: 1rem 1.45rem 0.85rem 1rem;
+    background: var(--vk-card);
+    border-bottom: 1px solid var(--vk-rule);
+    overflow: hidden;
+  }
+
+  .vk-card__vinyl-edge {
+    position: absolute;
+    top: 1.35rem;
+    right: 0.65rem;
+    width: 68%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: repeating-radial-gradient(
+      circle at center,
+      var(--vk-vinyl-black) 0 3px,
+      var(--vk-vinyl-groove) 3px 4px
+    );
+    border: 1px solid #2f2a25;
+    transform: translateX(-8px);
+    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .vk-card:hover .vk-card__vinyl-edge,
+  .vk-card:focus-within .vk-card__vinyl-edge {
+    transform: translateX(12px);
+  }
+
+  .vk-card__sleeve {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: 32px 1fr;
+    aspect-ratio: 1;
+    background: var(--card-paper);
+    border: 1px solid rgba(20, 18, 16, 0.22);
+    box-shadow: 0 10px 22px -12px rgba(20, 18, 16, 0.4);
+    text-decoration: none;
+    overflow: hidden;
+  }
+
+  .vk-card__obi {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.45rem 0.15rem;
+    background: #B83220;
+    color: #FBF8F1;
+    border-right: 1px solid rgba(20, 18, 16, 0.2);
+  }
+
+  .vk-card__obi-jp {
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    font-size: 0.62rem;
+    letter-spacing: 0.12em;
+    line-height: 1;
+    max-height: 70%;
+    overflow: hidden;
+  }
+
+  .vk-card__obi-cat {
+    font-size: 0.48rem;
+    letter-spacing: 0.02em;
+  }
+
+  .vk-card__art {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.35rem;
+  }
+
+  .vk-card__svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .vk-card__body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    padding: 0.95rem 1rem 1rem;
+  }
+
+  .vk-card__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    color: var(--vk-muted);
+    margin-bottom: 0.4rem;
+  }
+
+  .vk-card__cat {
+    color: var(--vk-obi);
+    font-weight: 600;
+  }
+
+  .vk-card__title {
+    margin: 0 0 0.2rem;
+    font-size: 1.35rem;
+    line-height: 1.1;
+  }
+
+  .vk-card__title a {
+    color: var(--vk-ink);
+    text-decoration: none;
+  }
+
+  .vk-card__title a:hover {
+    color: var(--vk-obi);
+  }
+
+  .vk-card__artist {
+    margin: 0 0 0.75rem;
+    font-size: 0.88rem;
+    color: var(--vk-muted);
+  }
+
+  .vk-card__tags {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.35rem;
+    font-size: 0.67rem;
+    letter-spacing: 0.06em;
+    color: var(--vk-muted);
+    padding-top: 0.6rem;
+    margin-top: auto;
+    border-top: 1px solid var(--vk-rule);
+  }
+
+  .vk-card__stock {
+    color: var(--vk-olive);
+  }
+
+  .vk-card__stock.is-out {
+    color: var(--vk-obi);
+  }
+
+  .vk-card__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    margin-top: 0.85rem;
+  }
+
+  .vk-card__price {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--vk-ink);
+  }
+
+  .vk-crate-empty {
+    text-align: center;
+    padding: 3rem 1.5rem;
+    border: 1px dashed var(--vk-rule-strong);
+    background: var(--vk-card);
+  }
+
+  .vk-crate-empty__title {
+    margin: 0 0 0.4rem;
+    font-size: 1.7rem;
+  }
+
+  .vk-crate-empty__copy {
+    margin: 0 0 1.25rem;
+    color: var(--vk-muted);
+  }
+</style>
+
+<script>
+  interface CrateRecord {
+    catalogNo: string;
+    title: string;
+    artist: string;
+    priceEur: number;
+    qty: number;
+  }
+
+  const CRATE_STORAGE = 'kissa-crate';
+
+  document.querySelectorAll<HTMLElement>('[data-vinyl-crate-browser]').forEach((browser) => {
+    if (browser.dataset.vinylInit === '1') return;
+    browser.dataset.vinylInit = '1';
+
+    const cards = Array.from(browser.querySelectorAll<HTMLElement>('[data-vc-card]'));
+    const filterBtns = Array.from(browser.querySelectorAll<HTMLButtonElement>('[data-vc-filter]'));
+    const inStockBox = browser.querySelector<HTMLInputElement>('[data-vc-instock]');
+    const countEl = browser.querySelector<HTMLElement>('[data-vc-count]');
+    const emptyEl = browser.querySelector<HTMLElement>('[data-vc-empty]');
+    const resetBtns = Array.from(browser.querySelectorAll<HTMLButtonElement>('[data-vc-reset]'));
+
+    const state = {
+      genre: 'All',
+      rpm: 'All',
+      weight: 'All',
+      inStock: false,
+    };
+
+    const applyFilters = () => {
+      let visible = 0;
+      cards.forEach((card) => {
+        const matchGenre = state.genre === 'All' || card.dataset.genre === state.genre;
+        const matchRpm = state.rpm === 'All' || card.dataset.rpm === state.rpm;
+        const matchWeight = state.weight === 'All' || card.dataset.weight === state.weight;
+        const matchStock = !state.inStock || card.dataset.instock === '1';
+        const show = matchGenre && matchRpm && matchWeight && matchStock;
+        card.hidden = !show;
+        if (show) visible += 1;
+      });
+
+      if (countEl) {
+        countEl.textContent = `Showing ${visible} of ${cards.length} pressings`;
+      }
+      if (emptyEl) {
+        emptyEl.hidden = visible > 0;
+      }
+    };
+
+    filterBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const group = btn.dataset.vcFilter as 'genre' | 'rpm' | 'weight';
+        const value = btn.dataset.vcValue || 'All';
+        state[group] = value;
+
+        filterBtns
+          .filter((b) => b.dataset.vcFilter === group)
+          .forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-pressed', String(active));
+          });
+
+        applyFilters();
+      });
+    });
+
+    inStockBox?.addEventListener('change', () => {
+      state.inStock = inStockBox.checked;
+      applyFilters();
+    });
+
+    resetBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.genre = 'All';
+        state.rpm = 'All';
+        state.weight = 'All';
+        state.inStock = false;
+        if (inStockBox) inStockBox.checked = false;
+        filterBtns.forEach((b) => {
+          const isAll = b.dataset.vcValue === 'All';
+          b.classList.toggle('is-active', isAll);
+          b.setAttribute('aria-pressed', String(isAll));
+        });
+        applyFilters();
+      });
+    });
+
+    browser.querySelectorAll<HTMLButtonElement>('[data-vc-add]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.disabled) return;
+        const catalogNo = btn.dataset.cat || '';
+        const title = btn.dataset.title || '';
+        const artist = btn.dataset.artist || '';
+        const priceEur = Number(btn.dataset.price || 0);
+
+        let items: CrateRecord[] = [];
+        try {
+          const raw = localStorage.getItem(CRATE_STORAGE);
+          if (raw) items = JSON.parse(raw) as CrateRecord[];
+        } catch {
+          items = [];
+        }
+
+        const found = items.find((i) => i.catalogNo === catalogNo);
+        if (found) {
+          found.qty += 1;
+        } else {
+          items.push({ catalogNo, title, artist, priceEur, qty: 1 });
+        }
+
+        try {
+          localStorage.setItem(CRATE_STORAGE, JSON.stringify(items));
+        } catch {
+          // ignore
+        }
+        window.dispatchEvent(new CustomEvent('vinyl:crate-change', { detail: items }));
+
+        const prev = btn.textContent;
+        btn.textContent = 'In Crate ✓';
+        btn.classList.add('vk-btn--obi');
+        window.setTimeout(() => {
+          btn.textContent = prev;
+          btn.classList.remove('vk-btn--obi');
+        }, 1200);
+      });
+    });
+  });
+</script>

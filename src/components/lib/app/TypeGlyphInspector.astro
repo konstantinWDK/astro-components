@@ -1,0 +1,694 @@
+---
+/**
+ * TypeGlyphInspector — Interactive glyph anatomy explorer.
+ * Filterable glyph matrix (All, Uppercase, Lowercase, Figures, Punctuation &
+ * Symbols). Selecting any glyph displays it at 220px scale overlaid with
+ * architectural SVG metric lines (Cap Height, X-Height, Baseline, Descender,
+ * LSB/RSB) plus official Unicode codepoint, HTML entity, and CSS escape.
+ *
+ * @param {TypeGlyph[]} glyphs - Array of glyph metadata entries.
+ * @param {TypeFamily[]} families - Typefaces to preview glyphs in.
+ * @param {string} defaultFamily - Initial family slug.
+ * @param {string} title - Section heading.
+ * @param {string} variant - Surface mode (split|compact).
+ * @param {string} size - Vertical padding scale (sm|md|lg).
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: Category filter buttons use aria-pressed; glyph grid cells
+ * are native buttons with descriptive aria-labels (character + Unicode name);
+ * copy actions announce status via aria-live="polite".
+ */
+import type { HTMLAttributes } from 'astro/types';
+import '../templates/type-foundry/type-theme.css';
+import {
+  typeGlyphs,
+  typeFamilies,
+  type TypeGlyph,
+  type TypeFamily,
+} from '../templates/type-foundry/data';
+
+interface Props extends HTMLAttributes<'section'> {
+  glyphs?: TypeGlyph[];
+  families?: TypeFamily[];
+  defaultFamily?: string;
+  title?: string;
+  eyebrow?: string;
+  variant?: 'split' | 'compact';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  glyphs = typeGlyphs,
+  families = typeFamilies,
+  defaultFamily = 'forma-grotesque',
+  title = 'Glyph Anatomy & Character Set',
+  eyebrow = 'OPTICAL METRICS · 1000 UPEM GRID',
+  variant = 'split',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+
+const activeFamily = families.find((f) => f.slug === defaultFamily) ?? families[0];
+const initialGlyph = glyphs.find((g) => g.char === 'A') ?? glyphs[0];
+const uid = `tgi-${Math.random().toString(36).slice(2, 7)}`;
+
+const categoryTabs = [
+  { id: 'all', label: 'All', count: glyphs.length },
+  { id: 'uppercase', label: 'Uppercase', count: glyphs.filter((g) => g.category === 'uppercase').length },
+  { id: 'lowercase', label: 'Lowercase', count: glyphs.filter((g) => g.category === 'lowercase').length },
+  { id: 'figures', label: 'Figures', count: glyphs.filter((g) => g.category === 'figures').length },
+  { id: 'punctuation', label: 'Punctuation & Symbols', count: glyphs.filter((g) => g.category === 'punctuation').length },
+];
+---
+
+<section
+  class:list={[
+    'type-surface',
+    'type-glyphs',
+    `type-glyphs--${variant}`,
+    `type-glyphs--${size}`,
+    className,
+  ]}
+  data-type-glyphs
+  style={`--tg-font: ${activeFamily.cssFamily};`}
+  {...rest}
+>
+  <div class="type-glyphs__inner">
+    <div class="type-glyphs__head">
+      <div>
+        <p class="type-glyphs__eyebrow">{eyebrow}</p>
+        <h2 class="type-glyphs__title">{title}</h2>
+      </div>
+
+      <div class="type-glyphs__fam-select">
+        <label for={`${uid}-fam`}>Inspect Family</label>
+        <select id={`${uid}-fam`} data-tg-family>
+          {families.map((fam) => (
+            <option
+              value={fam.slug}
+              data-css-family={fam.cssFamily}
+              selected={fam.slug === activeFamily.slug}
+            >
+              {fam.code} — {fam.name}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+
+    <!-- Category Filter Rail -->
+    <div class="type-glyphs__tabs" role="toolbar" aria-label="Filter glyph categories">
+      {categoryTabs.map((tab, idx) => (
+        <button
+          type="button"
+          class="type-glyphs__tab"
+          aria-pressed={idx === 0 ? 'true' : 'false'}
+          data-tg-filter={tab.id}
+        >
+          <span>{tab.label}</span>
+          <span class="type-glyphs__tab-count">{String(tab.count).padStart(2, '0')}</span>
+        </button>
+      ))}
+    </div>
+
+    <!-- Main Two-Pane Anatomy + Matrix Grid -->
+    <div class="type-glyphs__layout">
+      <!-- Left: 220px Anatomy Stage with SVG Metric Lines -->
+      <div class="type-glyphs__inspector" aria-live="polite">
+        <div class="type-glyphs__stage">
+          <!-- Precision Anatomical Metric SVG Overlay -->
+          <svg
+            class="type-glyphs__metrics-svg"
+            viewBox="0 0 400 320"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <!-- Vertical sidebearing guides -->
+            <line x1="92" y1="0" x2="92" y2="320" stroke="var(--type-border)" stroke-width="1" stroke-dasharray="3 4" />
+            <line x1="308" y1="0" x2="308" y2="320" stroke="var(--type-border)" stroke-width="1" stroke-dasharray="3 4" />
+            <line x1="200" y1="0" x2="200" y2="320" stroke="var(--type-grid-line)" stroke-width="1" />
+
+            <!-- Cap Height (720u) -->
+            <line x1="0" y1="68" x2="400" y2="68" stroke="var(--type-accent)" stroke-width="1.2" stroke-dasharray="5 4" />
+            <!-- X-Height (530u) -->
+            <line x1="0" y1="122" x2="400" y2="122" stroke="var(--type-ink-3)" stroke-width="1" stroke-dasharray="2 4" />
+            <!-- Baseline (0u) -->
+            <line x1="0" y1="242" x2="400" y2="242" stroke="var(--type-border-strong)" stroke-width="1.5" />
+            <!-- Descender (-220u) -->
+            <line x1="0" y1="294" x2="400" y2="294" stroke="var(--type-accent)" stroke-width="1" stroke-dasharray="4 4" opacity="0.65" />
+          </svg>
+
+          <!-- Metric Labels -->
+          <span class="type-glyphs__line-tag type-glyphs__line-tag--cap" aria-hidden="true">CAP HEIGHT · 720U</span>
+          <span class="type-glyphs__line-tag type-glyphs__line-tag--x" aria-hidden="true">X-HEIGHT · 530U</span>
+          <span class="type-glyphs__line-tag type-glyphs__line-tag--base" aria-hidden="true">BASELINE · 0U</span>
+          <span class="type-glyphs__line-tag type-glyphs__line-tag--desc" aria-hidden="true">DESCENDER · -220U</span>
+
+          <!-- Monumental 220px Glyph -->
+          <span class="type-glyphs__big-char" data-tg-char>{initialGlyph.char}</span>
+        </div>
+
+        <!-- Technical Readout Sheet -->
+        <div class="type-glyphs__meta">
+          <div class="type-glyphs__meta-top">
+            <span class="type-glyphs__unicode-pill" data-tg-unicode>{initialGlyph.unicode}</span>
+            <h3 class="type-glyphs__glyph-name" data-tg-name>{initialGlyph.name}</h3>
+          </div>
+
+          <p class="type-glyphs__note" data-tg-note>{initialGlyph.note}</p>
+
+          <dl class="type-glyphs__specs">
+            <div>
+              <dt>Unicode</dt>
+              <dd data-tg-spec-unicode>{initialGlyph.unicode}</dd>
+            </div>
+            <div>
+              <dt>HTML Entity</dt>
+              <dd data-tg-spec-html>{initialGlyph.htmlEntity}</dd>
+            </div>
+            <div>
+              <dt>CSS Escape</dt>
+              <dd data-tg-spec-css>{initialGlyph.cssEscape}</dd>
+            </div>
+            <div>
+              <dt>Advance / Bearings</dt>
+              <dd data-tg-spec-metrics>
+                {initialGlyph.advanceWidth}u · L{initialGlyph.lsb} / R{initialGlyph.rsb}
+              </dd>
+            </div>
+          </dl>
+
+          <div class="type-glyphs__actions">
+            <button type="button" class="type-glyphs__action-btn type-glyphs__action-btn--primary" data-tg-copy-char>
+              Copy Glyph
+            </button>
+            <button type="button" class="type-glyphs__action-btn" data-tg-copy-css>
+              Copy CSS Escape
+            </button>
+            <span class="type-sr-only" role="status" aria-live="polite" data-tg-status></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Dense Swiss Specimen Matrix -->
+      <div class="type-glyphs__matrix" role="region" aria-label="Glyph selection grid" data-tg-matrix>
+        {glyphs.map((g) => (
+          <button
+            type="button"
+            class="type-glyphs__cell"
+            aria-pressed={g.char === initialGlyph.char ? 'true' : 'false'}
+            aria-label={`${g.char} — ${g.name} (${g.unicode})`}
+            data-tg-cell
+            data-category={g.category}
+            data-char={g.char}
+            data-name={g.name}
+            data-unicode={g.unicode}
+            data-html={g.htmlEntity}
+            data-css={g.cssEscape}
+            data-advance={String(g.advanceWidth)}
+            data-lsb={String(g.lsb)}
+            data-rsb={String(g.rsb)}
+            data-note={g.note}
+          >
+            <span class="type-glyphs__cell-char">{g.char}</span>
+            <span class="type-glyphs__cell-code" aria-hidden="true">{g.unicode.replace('U+', '')}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-type-glyphs]').forEach((root) => {
+    if (root.dataset.bound === '1') return;
+    root.dataset.bound = '1';
+
+    const familySel = root.querySelector<HTMLSelectElement>('[data-tg-family]');
+    const filterBtns = root.querySelectorAll<HTMLButtonElement>('[data-tg-filter]');
+    const cells = root.querySelectorAll<HTMLButtonElement>('[data-tg-cell]');
+
+    const bigChar = root.querySelector<HTMLElement>('[data-tg-char]');
+    const unicodePill = root.querySelector<HTMLElement>('[data-tg-unicode]');
+    const nameEl = root.querySelector<HTMLElement>('[data-tg-name]');
+    const noteEl = root.querySelector<HTMLElement>('[data-tg-note]');
+    const specUnicode = root.querySelector<HTMLElement>('[data-tg-spec-unicode]');
+    const specHtml = root.querySelector<HTMLElement>('[data-tg-spec-html]');
+    const specCss = root.querySelector<HTMLElement>('[data-tg-spec-css]');
+    const specMetrics = root.querySelector<HTMLElement>('[data-tg-spec-metrics]');
+    const copyCharBtn = root.querySelector<HTMLButtonElement>('[data-tg-copy-char]');
+    const copyCssBtn = root.querySelector<HTMLButtonElement>('[data-tg-copy-css]');
+    const statusEl = root.querySelector<HTMLElement>('[data-tg-status]');
+
+    let activeChar = bigChar?.textContent ?? 'A';
+    let activeCss = specCss?.textContent ?? '\\0041';
+
+    const selectCell = (cell: HTMLButtonElement) => {
+      cells.forEach((c) => c.setAttribute('aria-pressed', 'false'));
+      cell.setAttribute('aria-pressed', 'true');
+
+      activeChar = cell.dataset.char ?? '';
+      activeCss = cell.dataset.css ?? '';
+
+      if (bigChar) bigChar.textContent = activeChar;
+      if (unicodePill) unicodePill.textContent = cell.dataset.unicode ?? '';
+      if (nameEl) nameEl.textContent = cell.dataset.name ?? '';
+      if (noteEl) noteEl.textContent = cell.dataset.note ?? '';
+      if (specUnicode) specUnicode.textContent = cell.dataset.unicode ?? '';
+      if (specHtml) specHtml.textContent = cell.dataset.html ?? '';
+      if (specCss) specCss.textContent = activeCss;
+      if (specMetrics) {
+        specMetrics.textContent = `${cell.dataset.advance ?? '600'}u · L${cell.dataset.lsb ?? '0'} / R${cell.dataset.rsb ?? '0'}`;
+      }
+    };
+
+    const applyFamily = () => {
+      const opt = familySel?.selectedOptions[0];
+      if (opt?.dataset.cssFamily) {
+        root.style.setProperty('--tg-font', opt.dataset.cssFamily);
+      }
+    };
+
+    // Honor ?family=<slug> on load
+    const paramSlug = new URLSearchParams(window.location.search).get('family');
+    if (paramSlug && familySel) {
+      const opt = Array.from(familySel.options).find((o) => o.value === paramSlug);
+      if (opt) {
+        familySel.value = paramSlug;
+        applyFamily();
+      }
+    }
+
+    familySel?.addEventListener('change', applyFamily);
+
+    cells.forEach((cell) => {
+      cell.addEventListener('click', () => selectCell(cell));
+    });
+
+    filterBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cat = btn.dataset.tgFilter ?? 'all';
+        filterBtns.forEach((b) => b.setAttribute('aria-pressed', 'false'));
+        btn.setAttribute('aria-pressed', 'true');
+
+        let firstVisible: HTMLButtonElement | null = null;
+        let currentVisible = false;
+
+        cells.forEach((cell) => {
+          const match = cat === 'all' || cell.dataset.category === cat;
+          cell.hidden = !match;
+          if (match) {
+            if (!firstVisible) firstVisible = cell;
+            if (cell.getAttribute('aria-pressed') === 'true') currentVisible = true;
+          }
+        });
+
+        if (!currentVisible && firstVisible) {
+          selectCell(firstVisible);
+        }
+      });
+    });
+
+    const copyText = async (value: string, btn: HTMLButtonElement | null, label: string, feedback: string) => {
+      try {
+        await navigator.clipboard.writeText(value);
+      } catch {
+        return;
+      }
+      if (btn) btn.textContent = 'Copied';
+      if (statusEl) statusEl.textContent = feedback;
+      setTimeout(() => {
+        if (btn) btn.textContent = label;
+        if (statusEl) statusEl.textContent = '';
+      }, 1500);
+    };
+
+    copyCharBtn?.addEventListener('click', () =>
+      copyText(activeChar, copyCharBtn, 'Copy Glyph', `Copied glyph ${activeChar} to clipboard.`),
+    );
+
+    copyCssBtn?.addEventListener('click', () =>
+      copyText(activeCss, copyCssBtn, 'Copy CSS Escape', `Copied CSS escape ${activeCss} to clipboard.`),
+    );
+  });
+</script>
+
+<style>
+  .type-glyphs {
+    --tg-py: clamp(2.5rem, 5vw, 4.5rem);
+    padding: var(--tg-py) var(--type-gutter);
+    border-bottom: 1px solid var(--type-border-strong);
+    background: var(--type-bg);
+    color: var(--type-ink);
+  }
+
+  .type-glyphs--sm {
+    --tg-py: 1.75rem;
+  }
+
+  .type-glyphs--lg {
+    --tg-py: clamp(3.5rem, 6vw, 5.5rem);
+  }
+
+  .type-glyphs [hidden] {
+    display: none !important;
+  }
+
+  .type-glyphs__inner {
+    max-width: var(--type-max-w);
+    margin: 0 auto;
+  }
+
+  .type-glyphs__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .type-glyphs__eyebrow {
+    margin: 0 0 0.4rem;
+    font: 600 0.75rem/1.2 var(--type-font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--type-accent);
+  }
+
+  .type-glyphs__title {
+    margin: 0;
+    font: 800 clamp(1.75rem, 3.4vw, 2.75rem)/1 var(--type-font-display);
+    letter-spacing: -0.03em;
+    color: var(--type-ink);
+  }
+
+  .type-glyphs__fam-select {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+  }
+
+  .type-glyphs__fam-select label {
+    font: 600 0.6875rem/1 var(--type-font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--type-ink-2);
+  }
+
+  .type-glyphs__fam-select select {
+    min-height: 44px;
+    padding: 0 0.875rem;
+    border: 1px solid var(--type-border-strong);
+    background: var(--type-surface);
+    color: var(--type-ink);
+    font: 600 0.8125rem/1 var(--type-font-sans);
+    cursor: pointer;
+  }
+
+  .type-glyphs__tabs {
+    display: flex;
+    flex-wrap: wrap;
+    border: 1px solid var(--type-border-strong);
+    border-bottom: 0;
+    background: var(--type-band);
+  }
+
+  .type-glyphs__tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0 1.125rem;
+    border: 0;
+    border-right: 1px solid var(--type-border);
+    background: transparent;
+    color: var(--type-ink-2);
+    font: 600 0.75rem/1 var(--type-font-mono);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background-color 0.16s ease, color 0.16s ease;
+  }
+
+  .type-glyphs__tab:hover {
+    background: var(--type-surface);
+    color: var(--type-ink);
+  }
+
+  .type-glyphs__tab[aria-pressed='true'] {
+    background: var(--type-invert-bg);
+    color: var(--type-invert-ink);
+  }
+
+  .type-glyphs__tab-count {
+    opacity: 0.65;
+  }
+
+  .type-glyphs__layout {
+    display: grid;
+    grid-template-columns: minmax(320px, 430px) 1fr;
+    border: 1px solid var(--type-border-strong);
+    background: var(--type-surface);
+  }
+
+  .type-glyphs__inspector {
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--type-border-strong);
+  }
+
+  .type-glyphs__stage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: 320px;
+    overflow: hidden;
+    background: var(--type-surface);
+    border-bottom: 1px solid var(--type-border-strong);
+  }
+
+  .type-glyphs__metrics-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  .type-glyphs__line-tag {
+    position: absolute;
+    left: 0.625rem;
+    padding: 0.1rem 0.35rem;
+    background: var(--type-surface);
+    font: 600 0.625rem/1 var(--type-font-mono);
+    letter-spacing: 0.06em;
+    pointer-events: none;
+  }
+
+  .type-glyphs__line-tag--cap {
+    top: 52px;
+    color: var(--type-accent);
+  }
+
+  .type-glyphs__line-tag--x {
+    top: 106px;
+    color: var(--type-ink-3);
+  }
+
+  .type-glyphs__line-tag--base {
+    top: 226px;
+    color: var(--type-ink);
+  }
+
+  .type-glyphs__line-tag--desc {
+    top: 298px;
+    color: var(--type-accent);
+  }
+
+  .type-glyphs__big-char {
+    position: relative;
+    z-index: 1;
+    font-family: var(--tg-font, var(--type-font-sans));
+    font-size: 220px;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--type-ink);
+    transform: translateY(-6px);
+    user-select: all;
+  }
+
+  .type-glyphs__meta {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.25rem;
+    background: var(--type-bg);
+    flex: 1;
+  }
+
+  .type-glyphs__meta-top {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    flex-wrap: wrap;
+  }
+
+  .type-glyphs__unicode-pill {
+    padding: 0.25rem 0.5rem;
+    background: var(--type-accent);
+    color: var(--type-on-accent);
+    font: 700 0.75rem/1 var(--type-font-mono);
+  }
+
+  .type-glyphs__glyph-name {
+    margin: 0;
+    font: 700 0.8125rem/1.3 var(--type-font-mono);
+    letter-spacing: 0.04em;
+    color: var(--type-ink);
+  }
+
+  .type-glyphs__note {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--type-ink-2);
+  }
+
+  .type-glyphs__specs {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1px;
+    margin: 0;
+    border: 1px solid var(--type-border);
+    background: var(--type-border);
+  }
+
+  .type-glyphs__specs > div {
+    padding: 0.625rem 0.75rem;
+    background: var(--type-surface);
+  }
+
+  .type-glyphs__specs dt {
+    margin-bottom: 0.25rem;
+    font: 600 0.625rem/1 var(--type-font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--type-ink-3);
+  }
+
+  .type-glyphs__specs dd {
+    margin: 0;
+    font: 600 0.8125rem/1.2 var(--type-font-mono);
+    color: var(--type-ink);
+  }
+
+  .type-glyphs__actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: auto;
+  }
+
+  .type-glyphs__action-btn {
+    flex: 1;
+    min-height: 44px;
+    padding: 0 0.75rem;
+    border: 1px solid var(--type-border-strong);
+    background: var(--type-surface);
+    color: var(--type-ink);
+    font: 700 0.75rem/1 var(--type-font-mono);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background-color 0.16s ease, color 0.16s ease;
+  }
+
+  .type-glyphs__action-btn:hover {
+    background: var(--type-band);
+  }
+
+  .type-glyphs__action-btn--primary {
+    border-color: var(--type-accent);
+    background: var(--type-accent);
+    color: var(--type-on-accent);
+  }
+
+  .type-glyphs__action-btn--primary:hover {
+    background: var(--type-accent-hover);
+  }
+
+  .type-glyphs__matrix {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+    align-content: start;
+    background: var(--type-border);
+    gap: 1px;
+    max-height: 620px;
+    overflow-y: auto;
+  }
+
+  .type-glyphs__cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    min-height: 70px;
+    padding: 0.35rem;
+    border: 0;
+    background: var(--type-surface);
+    color: var(--type-ink);
+    cursor: pointer;
+    transition: background-color 0.12s ease, color 0.12s ease;
+  }
+
+  .type-glyphs__cell:hover {
+    background: var(--type-band);
+  }
+
+  .type-glyphs__cell[aria-pressed='true'] {
+    background: var(--type-accent);
+    color: var(--type-on-accent);
+  }
+
+  .type-glyphs__cell-char {
+    font-family: var(--tg-font, var(--type-font-sans));
+    font-size: 1.625rem;
+    font-weight: 500;
+    line-height: 1.1;
+  }
+
+  .type-glyphs__cell-code {
+    font: 500 0.625rem/1 var(--type-font-mono);
+    opacity: 0.65;
+  }
+
+  .type-glyphs button:focus-visible,
+  .type-glyphs select:focus-visible {
+    outline: 2px solid var(--type-accent);
+    outline-offset: -2px;
+  }
+
+  @media (max-width: 920px) {
+    .type-glyphs__layout {
+      grid-template-columns: 1fr;
+    }
+    .type-glyphs__inspector {
+      border-right: 0;
+      border-bottom: 1px solid var(--type-border-strong);
+    }
+    .type-glyphs__matrix {
+      max-height: 420px;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .type-glyphs__big-char {
+      font-size: 168px;
+    }
+    .type-glyphs__specs {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

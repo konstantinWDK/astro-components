@@ -177,7 +177,7 @@ Add this endpoint to your editor's MCP settings (`claude_desktop_config.json`, C
 | `get_component` | Detailed component metadata, TypeScript `Props`, import statements, and usage code |
 | `get_component_code` | Raw `.astro` source code ready to inject into your project |
 | `list_categories` | Overview of all 13 component categories with item counts |
-| `list_templates` | Overview of the multi-page production templates (all 29, from Nova Store and Forma Studio to Veritas University) |
+| `list_templates` | Overview of the multi-page production templates (all 35, from Nova Store to KLANGWERK, FORMA FOUNDRY, KISSA PRESS, COTA 3000 & TALA ROASTERS) |
 | `get_template` | Complete template architecture, pages, store configuration, and routing guide |
 | `get_design_tokens` | CSS tokens, color variables, spacing scale, and dark/light theme setup |
 | `get_library_info` | High-level overview, active version, total counts, and quickstart guide |
@@ -186,7 +186,7 @@ Add this endpoint to your editor's MCP settings (`claude_desktop_config.json`, C
 
 ## 📚 Component & Section Library
 
-**700+ components & full-page sections** across 15 categories plus 30 complete templates:
+**860+ components & full-page sections** across 15 categories plus 35 complete templates:
 
 | Category | Components | Description |
 |----------|:----------:|-------------|

@@ -1,0 +1,447 @@
+---
+/**
+ * TopoWaypointTable — Structured alpine itinerary table with live pacing calculator.
+ * Displays every route waypoint with altitude (m), cumulative distance (km), leg gain/loss,
+ * recalculated elapsed time (ETA), and water/refuge or escape notes. Switching between
+ * Slow (300 m+/h), Standard (400 m+/h), and Fast (550 m+/h) recalculates all leg ETAs live.
+ *
+ * @param {TopoRoute} route - Alpine route whose waypoints populate the itinerary table.
+ * @param {string} heading - Section heading.
+ * @param {string} class - Additional CSS class applied to the root section.
+ */
+import '../templates/alpine-atlas/topo-theme.css';
+import { topoRoutesData, type TopoRoute, type TopoWaypoint } from '../templates/alpine-atlas/data';
+
+interface Props {
+  route?: TopoRoute;
+  heading?: string;
+  class?: string;
+}
+
+const {
+  route = topoRoutesData[0],
+  heading = 'Waypoint Itinerary & Live Pacing Table',
+  class: className = '',
+} = Astro.props;
+
+// Swiss mountain hiking time estimation (Munter / SAC formula):
+// leg hours = max(horiz/speedKm, climb/climbRate + descent/descRate) + 0.5 * min(...)
+function computeCumulativeMinutes(
+  waypoints: TopoWaypoint[],
+  speedKmH: number,
+  climbMH: number,
+  descentMH: number
+): number[] {
+  const mins: number[] = [0];
+  let total = 0;
+  for (let i = 1; i < waypoints.length; i++) {
+    const prev = waypoints[i - 1];
+    const curr = waypoints[i];
+    const dKm = Math.max(0, curr.km - prev.km);
+    const hHoriz = dKm / speedKmH;
+    const hVert = curr.legGainM / climbMH + curr.legLossM / descentMH;
+    const legHours = Math.max(hHoriz, hVert) + 0.5 * Math.min(hHoriz, hVert);
+    total += Math.round(legHours * 60);
+    mins.push(total);
+  }
+  return mins;
+}
+
+function formatHm(totalMinutes: number): string {
+  const h = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+  return `${h}h ${String(m).padStart(2, '0')}m`;
+}
+
+const stdMins = computeCumulativeMinutes(route.waypoints, 4.0, 400, 650);
+const waypointsPayload = JSON.stringify(route.waypoints);
+---
+
+<section
+  class:list={['topo-surface topo-table-sec', className]}
+  aria-labelledby="topo-wp-table-heading"
+  data-topo-waypoints
+  data-waypoints={waypointsPayload}
+>
+  <div class="topo-container">
+    <div class="topo-table-sec__header">
+      <div>
+        <p class="topo-eyebrow">STAGE-BY-STAGE TIMING · {route.code}</p>
+        <h2 id="topo-wp-table-heading" class="topo-heading topo-table-sec__title">{heading}</h2>
+      </div>
+
+      <div class="topo-table-sec__pacing">
+        <span class="topo-mono topo-table-sec__pacing-label">ASCENT PACING PROFILE</span>
+        <div class="topo-table-sec__pace-group" role="group" aria-label="Select alpine hiking pace">
+          <button type="button" class="topo-table-sec__pace-btn topo-mono" aria-pressed="false" data-topo-pace="slow">
+            Slow · 300 m+/h
+          </button>
+          <button type="button" class="topo-table-sec__pace-btn topo-mono is-active" aria-pressed="true" data-topo-pace="standard">
+            Standard · 400 m+/h
+          </button>
+          <button type="button" class="topo-table-sec__pace-btn topo-mono" aria-pressed="false" data-topo-pace="fast">
+            Fast · 550 m+/h
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="topo-table-sec__banner topo-mono" aria-live="polite">
+      <span>ROUTE: <strong>{route.name}</strong></span>
+      <span>
+        ESTIMATED TOTAL TIME: <strong data-topo-total-eta>{formatHm(stdMins[stdMins.length - 1] ?? 0)}</strong>
+      </span>
+    </div>
+
+    <div class="topo-table-sec__wrap" role="region" aria-label="Route waypoints table" tabindex="0">
+      <table class="topo-wp-table">
+        <thead>
+          <tr>
+            <th scope="col" class="topo-mono">WP</th>
+            <th scope="col">Waypoint &amp; Terrain</th>
+            <th scope="col" class="topo-mono is-num">Altitude</th>
+            <th scope="col" class="topo-mono is-num">Cum. Dist</th>
+            <th scope="col" class="topo-mono is-num">Leg +/-</th>
+            <th scope="col" class="topo-mono is-num">Elapsed ETA</th>
+            <th scope="col">Water / Refuge &amp; Field Note</th>
+          </tr>
+        </thead>
+        <tbody>
+          {route.waypoints.map((wp, idx) => {
+            const legMinutes = idx === 0 ? 0 : stdMins[idx] - stdMins[idx - 1];
+            const isSummit = wp.altitudeM === route.maxSummitM;
+            return (
+              <tr class:list={[{ 'is-summit': isSummit }]}>
+                <td class="topo-mono topo-wp-table__idx">
+                  {String(idx + 1).padStart(2, '0')}
+                </td>
+                <td>
+                  <div class="topo-wp-table__name">
+                    <strong>{wp.name}</strong>
+                    {isSummit && <span class="topo-wp-table__summit-tag topo-mono">SUMMIT</span>}
+                  </div>
+                  <div class="topo-wp-table__terrain">{wp.terrain}</div>
+                </td>
+                <td class="topo-mono is-num">
+                  <strong>{wp.altitudeM.toLocaleString('en-US')} m</strong>
+                </td>
+                <td class="topo-mono is-num">{wp.km.toFixed(1)} km</td>
+                <td class="topo-mono is-num">
+                  {idx === 0 ? (
+                    <span class="topo-wp-table__muted">Start</span>
+                  ) : (
+                    <span>
+                      {wp.legGainM > 0 && <span class="topo-wp-table__gain">+{wp.legGainM}m</span>}
+                      {wp.legGainM > 0 && wp.legLossM > 0 && ' / '}
+                      {wp.legLossM > 0 && <span class="topo-wp-table__loss">-{wp.legLossM}m</span>}
+                    </span>
+                  )}
+                </td>
+                <td class="topo-mono is-num">
+                  <strong data-topo-eta-cum={idx}>{formatHm(stdMins[idx])}</strong>
+                  {idx > 0 && (
+                    <span class="topo-wp-table__leg-delta" data-topo-eta-leg={idx}>
+                      (+{formatHm(legMinutes)})
+                    </span>
+                  )}
+                </td>
+                <td>
+                  <div class="topo-wp-table__status">
+                    {wp.refuge ? (
+                      <span class="topo-wp-table__badge topo-wp-table__badge--refuge topo-mono">{wp.refuge}</span>
+                    ) : wp.water !== 'none' ? (
+                      <span class="topo-wp-table__badge topo-wp-table__badge--water topo-mono">Water · {wp.water}</span>
+                    ) : (
+                      <span class="topo-wp-table__badge topo-wp-table__badge--dry topo-mono">Dry</span>
+                    )}
+                    <span class="topo-wp-table__note">{wp.note}</span>
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<script>
+  import type { TopoWaypoint } from '../templates/alpine-atlas/data';
+
+  const PACES: Record<string, { speedKmH: number; climbMH: number; descentMH: number }> = {
+    slow: { speedKmH: 3.1, climbMH: 300, descentMH: 500 },
+    standard: { speedKmH: 4.0, climbMH: 400, descentMH: 650 },
+    fast: { speedKmH: 5.2, climbMH: 550, descentMH: 850 },
+  };
+
+  const formatHm = (totalMinutes: number): string => {
+    const h = Math.floor(totalMinutes / 60);
+    const m = totalMinutes % 60;
+    return `${h}h ${String(m).padStart(2, '0')}m`;
+  };
+
+  document.querySelectorAll<HTMLElement>('[data-topo-waypoints]').forEach((root) => {
+    if (root.dataset.topoBound === 'true') return;
+    root.dataset.topoBound = 'true';
+
+    let waypoints: TopoWaypoint[] = [];
+    try {
+      waypoints = JSON.parse(root.dataset.waypoints || '[]') as TopoWaypoint[];
+    } catch {
+      return;
+    }
+    if (!waypoints.length) return;
+
+    const paceBtns = root.querySelectorAll<HTMLButtonElement>('[data-topo-pace]');
+    const totalEl = root.querySelector<HTMLElement>('[data-topo-total-eta]');
+
+    const applyPace = (paceKey: string) => {
+      const cfg = PACES[paceKey] || PACES.standard;
+      let total = 0;
+
+      waypoints.forEach((wp, idx) => {
+        let legMin = 0;
+        if (idx > 0) {
+          const prev = waypoints[idx - 1];
+          const dKm = Math.max(0, wp.km - prev.km);
+          const hHoriz = dKm / cfg.speedKmH;
+          const hVert = wp.legGainM / cfg.climbMH + wp.legLossM / cfg.descentMH;
+          const legHours = Math.max(hHoriz, hVert) + 0.5 * Math.min(hHoriz, hVert);
+          legMin = Math.round(legHours * 60);
+          total += legMin;
+        }
+
+        const cumCell = root.querySelector<HTMLElement>(`[data-topo-eta-cum="${idx}"]`);
+        if (cumCell) cumCell.textContent = formatHm(total);
+
+        const legCell = root.querySelector<HTMLElement>(`[data-topo-eta-leg="${idx}"]`);
+        if (legCell) legCell.textContent = `(+${formatHm(legMin)})`;
+      });
+
+      if (totalEl) totalEl.textContent = formatHm(total);
+
+      paceBtns.forEach((btn) => {
+        const active = btn.dataset.topoPace === paceKey;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', String(active));
+      });
+    };
+
+    paceBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.topoPace) applyPace(btn.dataset.topoPace);
+      });
+    });
+  });
+</script>
+
+<style>
+  .topo-table-sec {
+    padding: clamp(2.5rem, 5vw, 4rem) 0;
+    background-color: var(--topo-bg);
+    color: var(--topo-ink);
+    border-bottom: 1px solid var(--topo-line);
+  }
+
+  .topo-table-sec__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.25rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .topo-table-sec__title {
+    font-size: clamp(1.85rem, 3.6vw, 2.7rem);
+  }
+
+  .topo-table-sec__pacing {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .topo-table-sec__pacing-label {
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    color: var(--topo-muted);
+  }
+
+  .topo-table-sec__pace-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .topo-table-sec__pace-btn {
+    min-height: 44px;
+    padding: 0 0.8rem;
+    border: 1px solid var(--topo-line-strong);
+    border-radius: 2px;
+    background: var(--topo-card);
+    color: var(--topo-ink);
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.16s ease, color 0.16s ease;
+  }
+
+  .topo-table-sec__pace-btn:hover {
+    background: var(--topo-sheet);
+  }
+
+  .topo-table-sec__pace-btn.is-active {
+    background: var(--topo-pine);
+    border-color: var(--topo-pine);
+    color: var(--topo-on-pine);
+  }
+
+  .topo-table-sec__banner {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.7rem 1rem;
+    background: var(--topo-sheet);
+    border: 1px solid var(--topo-line-strong);
+    border-bottom: 0;
+    font-size: 0.74rem;
+    color: var(--topo-muted);
+    letter-spacing: 0.04em;
+  }
+
+  .topo-table-sec__banner strong {
+    color: var(--topo-ink);
+  }
+
+  .topo-table-sec__wrap {
+    overflow-x: auto;
+    border: 1px solid var(--topo-line-strong);
+    background: var(--topo-card);
+  }
+
+  .topo-wp-table {
+    width: 100%;
+    min-width: 780px;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 0.86rem;
+  }
+
+  .topo-wp-table thead th {
+    padding: 0.75rem 0.85rem;
+    background: var(--topo-sheet);
+    border-bottom: 1px solid var(--topo-line-strong);
+    font-size: 0.7rem;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--topo-muted);
+    white-space: nowrap;
+  }
+
+  .topo-wp-table tbody td {
+    padding: 0.8rem 0.85rem;
+    border-bottom: 1px solid var(--topo-line);
+    vertical-align: top;
+  }
+
+  .topo-wp-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .topo-wp-table tbody tr.is-summit {
+    background: var(--topo-pine-soft);
+  }
+
+  .topo-wp-table .is-num {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .topo-wp-table__idx {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--topo-ochre-text);
+  }
+
+  .topo-wp-table__name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--topo-ink);
+  }
+
+  .topo-wp-table__summit-tag {
+    padding: 0.12rem 0.4rem;
+    background: var(--topo-beacon);
+    color: var(--topo-on-beacon);
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+  }
+
+  .topo-wp-table__terrain {
+    font-size: 0.78rem;
+    color: var(--topo-muted);
+    margin-top: 0.15rem;
+  }
+
+  .topo-wp-table__muted {
+    color: var(--topo-muted);
+  }
+
+  .topo-wp-table__gain {
+    color: var(--topo-pine);
+    font-weight: 600;
+  }
+
+  .topo-wp-table__loss {
+    color: var(--topo-ochre-text);
+    font-weight: 600;
+  }
+
+  .topo-wp-table__leg-delta {
+    display: block;
+    font-size: 0.68rem;
+    color: var(--topo-muted);
+  }
+
+  .topo-wp-table__status {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+
+  .topo-wp-table__badge {
+    align-self: flex-start;
+    padding: 0.14rem 0.45rem;
+    border-radius: 2px;
+    font-size: 0.66rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .topo-wp-table__badge--refuge {
+    background: var(--topo-pine-soft);
+    color: var(--topo-pine);
+  }
+
+  .topo-wp-table__badge--water {
+    background: var(--topo-water-soft);
+    color: var(--topo-water);
+  }
+
+  .topo-wp-table__badge--dry {
+    background: var(--topo-sheet);
+    color: var(--topo-muted);
+  }
+
+  .topo-wp-table__note {
+    font-size: 0.8rem;
+    color: var(--topo-muted);
+  }
+</style>

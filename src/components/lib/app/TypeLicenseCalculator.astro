@@ -1,0 +1,880 @@
+---
+/**
+ * TypeLicenseCalculator — Interactive Swiss font licensing quote calculator.
+ * Select typeface family (or Complete Foundry Pack), toggle license scopes
+ * (Desktop, Web, App, Broadcast), dial organization size tier (1–5 through
+ * Enterprise), review live itemized perpetual quote with multi-scope bundle
+ * discounts, and copy a formatted license summary.
+ *
+ * @param {TypeFamily[]} families - Typeface families with base pricing.
+ * @param {TypeRouteMap} routes - Foundry page route map.
+ * @param {string} defaultFamily - Initial family slug.
+ * @param {string} title - Section heading.
+ * @param {string} variant - Layout style (split|compact).
+ * @param {string} size - Padding scale (sm|md|lg).
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: Native <fieldset>/<legend>, accessible checkbox cards,
+ * range input with labelled step buttons, live quote updates via aria-live="polite".
+ */
+import type { HTMLAttributes } from 'astro/types';
+import '../templates/type-foundry/type-theme.css';
+import {
+  typeFamilies,
+  typeLicenseScopes,
+  typeOrgTiers,
+  typeRoutes,
+  type TypeFamily,
+  type TypeRouteMap,
+} from '../templates/type-foundry/data';
+
+interface Props extends HTMLAttributes<'section'> {
+  families?: TypeFamily[];
+  routes?: TypeRouteMap;
+  defaultFamily?: string;
+  title?: string;
+  eyebrow?: string;
+  variant?: 'split' | 'compact';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  families = typeFamilies,
+  routes = typeRoutes,
+  defaultFamily = 'forma-grotesque',
+  title = 'Perpetual License Calculator',
+  eyebrow = 'ONE-TIME PAYMENT · ZERO TRACKING · TRANSPARENT TIERS',
+  variant = 'split',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+
+const uid = `tlc-${Math.random().toString(36).slice(2, 7)}`;
+const bundleBasePrice = Math.round(
+  families.reduce((acc, f) => acc + f.priceFamily, 0) * 0.72,
+);
+
+const initialFamily = families.find((f) => f.slug === defaultFamily) ?? families[0];
+
+const serializedConfig = JSON.stringify({
+  families: [
+    ...families.map((f) => ({
+      slug: f.slug,
+      code: f.code,
+      name: f.name,
+      stylesCount: f.stylesCount,
+      priceFamily: f.priceFamily,
+    })),
+    {
+      slug: 'complete-pack',
+      code: 'FF-ALL',
+      name: 'Complete Foundry Pack (06 Families)',
+      stylesCount: families.reduce((acc, f) => acc + f.stylesCount, 0),
+      priceFamily: bundleBasePrice,
+    },
+  ],
+  scopes: typeLicenseScopes,
+  tiers: typeOrgTiers,
+});
+---
+
+<section
+  class:list={[
+    'type-surface',
+    'type-calc',
+    `type-calc--${variant}`,
+    `type-calc--${size}`,
+    className,
+  ]}
+  data-type-calc
+  data-calc-config={serializedConfig}
+  {...rest}
+>
+  <div class="type-calc__inner">
+    <div class="type-calc__head">
+      <p class="type-calc__eyebrow">{eyebrow}</p>
+      <h2 class="type-calc__title">{title}</h2>
+    </div>
+
+    <div class="type-calc__grid">
+      <!-- Left: Configuration Ledger -->
+      <div class="type-calc__ledger">
+        <!-- Step 01: Family -->
+        <fieldset class="type-calc__section">
+          <legend class="type-calc__legend">
+            <span class="type-calc__step">01</span>
+            <span>Select Typeface Family</span>
+          </legend>
+          <div class="type-calc__select-wrap">
+            <label class="type-sr-only" for={`${uid}-fam`}>Typeface family</label>
+            <select id={`${uid}-fam`} data-calc-family>
+              {families.map((fam) => (
+                <option value={fam.slug} selected={fam.slug === initialFamily.slug}>
+                  {fam.code} · {fam.name} ({fam.stylesCount} styles) — Base CHF {fam.priceFamily}
+                </option>
+              ))}
+              <option value="complete-pack">
+                FF-ALL · Complete Foundry Pack (All 06 Families · 78 styles) — Base CHF {bundleBasePrice}
+              </option>
+            </select>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M4 6L8 10L12 6" stroke="currentColor" stroke-width="1.6" />
+            </svg>
+          </div>
+        </fieldset>
+
+        <!-- Step 02: License Scopes -->
+        <fieldset class="type-calc__section">
+          <legend class="type-calc__legend">
+            <span class="type-calc__step">02</span>
+            <span>License Scope (Multi-Scope Bundle Saves Up to 25%)</span>
+          </legend>
+          <div class="type-calc__scopes">
+            {typeLicenseScopes.map((scope) => {
+              const checked = scope.id === 'desktop' || scope.id === 'web';
+              return (
+                <label class="type-calc__scope-card">
+                  <input
+                    type="checkbox"
+                    value={scope.id}
+                    checked={checked}
+                    data-calc-scope
+                  />
+                  <span class="type-calc__scope-box" aria-hidden="true"></span>
+                  <span class="type-calc__scope-body">
+                    <span class="type-calc__scope-top">
+                      <strong>{scope.label}</strong>
+                      <span class="type-calc__scope-fmt">{scope.format} · {scope.multiplier.toFixed(1)}×</span>
+                    </span>
+                    <span class="type-calc__scope-desc">{scope.description}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        <!-- Step 03: Organization Size Slider -->
+        <fieldset class="type-calc__section type-calc__section--last">
+          <legend class="type-calc__legend">
+            <span class="type-calc__step">03</span>
+            <span>Client Organization Size</span>
+          </legend>
+
+          <div class="type-calc__tier-readout">
+            <strong data-calc-tier-label>{typeOrgTiers[0].label}</strong>
+            <span data-calc-tier-allowance>
+              {typeOrgTiers[0].seats} · {typeOrgTiers[0].pageviews}
+            </span>
+          </div>
+
+          <label class="type-sr-only" for={`${uid}-tier`}>Organization size tier</label>
+          <input
+            id={`${uid}-tier`}
+            class="type-calc__range"
+            type="range"
+            min="0"
+            max={String(typeOrgTiers.length - 1)}
+            step="1"
+            value="0"
+            data-calc-tier
+          />
+
+          <div class="type-calc__tier-steps" role="group" aria-label="Quick select organization tier">
+            {typeOrgTiers.map((tier) => (
+              <button
+                type="button"
+                class="type-calc__tier-btn"
+                aria-pressed={tier.index === 0 ? 'true' : 'false'}
+                data-calc-tier-btn={String(tier.index)}
+              >
+                <span>{tier.shortLabel}</span>
+                <small>{tier.multiplier}×</small>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      </div>
+
+      <!-- Right: Live Itemized Swiss Quote Sheet -->
+      <aside class="type-calc__quote" aria-label="Live license quote summary">
+        <div class="type-calc__quote-head">
+          <span>SPECIMEN QUOTE SHEET</span>
+          <span data-calc-quote-code>{initialFamily.code}</span>
+        </div>
+
+        <div class="type-calc__quote-family">
+          <h3 data-calc-quote-name>{initialFamily.name}</h3>
+          <p data-calc-quote-sub>
+            {initialFamily.stylesCount} styles · {typeOrgTiers[0].label}
+          </p>
+        </div>
+
+        <ul class="type-calc__lines" data-calc-lines aria-live="polite">
+          <li>
+            <span>Desktop & Print (OTF / TTF)</span>
+            <strong>CHF {initialFamily.priceFamily}</strong>
+          </li>
+          <li>
+            <span>Web Self-Hosted (WOFF2)</span>
+            <strong>CHF {Math.round(initialFamily.priceFamily * 0.8)}</strong>
+          </li>
+        </ul>
+
+        <div class="type-calc__discount" data-calc-discount-row>
+          <span data-calc-discount-label>Multi-Scope Bundle (-15%)</span>
+          <strong data-calc-discount-val>-CHF {Math.round(initialFamily.priceFamily * 1.8 * 0.15)}</strong>
+        </div>
+
+        <div class="type-calc__total">
+          <div>
+            <span class="type-calc__total-label">TOTAL PERPETUAL FEE</span>
+            <span class="type-calc__total-note">One-time invoice · OTF + WOFF2 + Variable</span>
+          </div>
+          <output class="type-calc__total-price" data-calc-total aria-live="polite">
+            CHF {Math.round(initialFamily.priceFamily * 1.8 * 0.85)}
+          </output>
+        </div>
+
+        <div class="type-calc__quote-actions">
+          <button
+            type="button"
+            class="type-calc__btn type-calc__btn--primary"
+            data-calc-copy
+          >
+            Copy License Summary
+          </button>
+          <a class="type-calc__btn" href={`${routes.inUse}#trial-pack`}>
+            Download Free Trial First
+          </a>
+          <span class="type-sr-only" role="status" aria-live="polite" data-calc-status></span>
+        </div>
+
+        <p class="type-calc__legal">
+          Swiss EULA v4.2 · Perpetual offline files · Zero recurring webview fees · Student 70% discount available upon verification.
+        </p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<script>
+  interface CalcFamily {
+    slug: string;
+    code: string;
+    name: string;
+    stylesCount: number;
+    priceFamily: number;
+  }
+  interface CalcScope {
+    id: string;
+    label: string;
+    format: string;
+    multiplier: number;
+  }
+  interface CalcTier {
+    index: number;
+    label: string;
+    shortLabel: string;
+    seats: string;
+    pageviews: string;
+    multiplier: number;
+  }
+  interface CalcConfig {
+    families: CalcFamily[];
+    scopes: CalcScope[];
+    tiers: CalcTier[];
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-type-calc]').forEach((root) => {
+    if (root.dataset.bound === '1') return;
+    root.dataset.bound = '1';
+
+    let cfg: CalcConfig = { families: [], scopes: [], tiers: [] };
+    try {
+      cfg = JSON.parse(root.dataset.calcConfig ?? '{}');
+    } catch {
+      return;
+    }
+
+    const familySel = root.querySelector<HTMLSelectElement>('[data-calc-family]');
+    const scopeInputs = root.querySelectorAll<HTMLInputElement>('[data-calc-scope]');
+    const tierRange = root.querySelector<HTMLInputElement>('[data-calc-tier]');
+    const tierBtns = root.querySelectorAll<HTMLButtonElement>('[data-calc-tier-btn]');
+
+    const tierLabelEl = root.querySelector<HTMLElement>('[data-calc-tier-label]');
+    const tierAllowEl = root.querySelector<HTMLElement>('[data-calc-tier-allowance]');
+    const quoteCode = root.querySelector<HTMLElement>('[data-calc-quote-code]');
+    const quoteName = root.querySelector<HTMLElement>('[data-calc-quote-name]');
+    const quoteSub = root.querySelector<HTMLElement>('[data-calc-quote-sub]');
+    const linesList = root.querySelector<HTMLUListElement>('[data-calc-lines]');
+    const discountRow = root.querySelector<HTMLElement>('[data-calc-discount-row]');
+    const discountLabel = root.querySelector<HTMLElement>('[data-calc-discount-label]');
+    const discountVal = root.querySelector<HTMLElement>('[data-calc-discount-val]');
+    const totalEl = root.querySelector<HTMLElement>('[data-calc-total]');
+    const copyBtn = root.querySelector<HTMLButtonElement>('[data-calc-copy]');
+    const statusEl = root.querySelector<HTMLElement>('[data-calc-status]');
+
+    let latestSummary = '';
+
+    const fmt = (n: number) => `CHF ${n.toLocaleString('en-US')}`;
+
+    const compute = () => {
+      const fam = cfg.families.find((f) => f.slug === familySel?.value) ?? cfg.families[0];
+      const tierIdx = Number(tierRange?.value ?? 0);
+      const tier = cfg.tiers[tierIdx] ?? cfg.tiers[0];
+      if (!fam || !tier) return;
+
+      const selectedScopeIds = Array.from(scopeInputs)
+        .filter((inp) => inp.checked)
+        .map((inp) => inp.value);
+
+      const activeScopes = cfg.scopes.filter((s) => selectedScopeIds.includes(s.id));
+
+      if (tierLabelEl) tierLabelEl.textContent = tier.label;
+      if (tierAllowEl) tierAllowEl.textContent = `${tier.seats} · ${tier.pageviews}`;
+      tierBtns.forEach((b) =>
+        b.setAttribute('aria-pressed', String(Number(b.dataset.calcTierBtn) === tierIdx)),
+      );
+
+      if (quoteCode) quoteCode.textContent = fam.code;
+      if (quoteName) quoteName.textContent = fam.name;
+      if (quoteSub) quoteSub.textContent = `${fam.stylesCount} styles · ${tier.label}`;
+
+      if (activeScopes.length === 0) {
+        if (linesList) {
+          linesList.innerHTML =
+            '<li class="type-calc__empty"><span>Select at least one license scope to calculate fee.</span></li>';
+        }
+        if (discountRow) discountRow.hidden = true;
+        if (totalEl) totalEl.textContent = 'CHF 0';
+        latestSummary = `${fam.name} — No license scope selected.`;
+        return;
+      }
+
+      let subtotal = 0;
+      const lineItems = activeScopes.map((sc) => {
+        const linePrice = Math.round(fam.priceFamily * sc.multiplier * tier.multiplier);
+        subtotal += linePrice;
+        return { label: `${sc.label} (${sc.format})`, price: linePrice };
+      });
+
+      const discountRate =
+        activeScopes.length >= 4 ? 0.25 : activeScopes.length >= 2 ? 0.15 : 0;
+      const discountAmount = Math.round(subtotal * discountRate);
+      const finalTotal = subtotal - discountAmount;
+
+      if (linesList) {
+        linesList.innerHTML = lineItems
+          .map((item) => `<li><span>${item.label}</span><strong>${fmt(item.price)}</strong></li>`)
+          .join('');
+      }
+
+      if (discountRow) {
+        discountRow.hidden = discountRate === 0;
+        if (discountLabel) {
+          discountLabel.textContent = `Multi-Scope Bundle (-${Math.round(discountRate * 100)}%)`;
+        }
+        if (discountVal) discountVal.textContent = `-${fmt(discountAmount)}`;
+      }
+
+      if (totalEl) totalEl.textContent = fmt(finalTotal);
+
+      latestSummary = [
+        `FORMA FOUNDRY — PERPETUAL LICENSE QUOTE`,
+        `Typeface: ${fam.code} ${fam.name} (${fam.stylesCount} styles)`,
+        `Organization: ${tier.label} (${tier.seats} / ${tier.pageviews})`,
+        `Scopes:`,
+        ...lineItems.map((i) => `  - ${i.label}: ${fmt(i.price)}`),
+        discountRate > 0
+          ? `Bundle Discount (-${Math.round(discountRate * 100)}%): -${fmt(discountAmount)}`
+          : '',
+        `Total Perpetual Fee: ${fmt(finalTotal)} (One-time payment, zero tracking)`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+    };
+
+    const paramSlug = new URLSearchParams(window.location.search).get('family');
+    if (paramSlug && familySel && cfg.families.some((f) => f.slug === paramSlug)) {
+      familySel.value = paramSlug;
+    }
+
+    familySel?.addEventListener('change', compute);
+    scopeInputs.forEach((inp) => inp.addEventListener('change', compute));
+    tierRange?.addEventListener('input', compute);
+    tierBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (tierRange) tierRange.value = btn.dataset.calcTierBtn ?? '0';
+        compute();
+      });
+    });
+
+    copyBtn?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(latestSummary);
+      } catch {
+        return;
+      }
+      copyBtn.textContent = 'Quote Summary Copied';
+      if (statusEl) statusEl.textContent = 'License quote summary copied to clipboard.';
+      setTimeout(() => {
+        copyBtn.textContent = 'Copy License Summary';
+        if (statusEl) statusEl.textContent = '';
+      }, 1800);
+    });
+
+    compute();
+  });
+</script>
+
+<style>
+  .type-calc {
+    --tc-py: clamp(2.5rem, 5vw, 4.5rem);
+    padding: var(--tc-py) var(--type-gutter);
+    border-bottom: 1px solid var(--type-border-strong);
+    background: var(--type-bg);
+    color: var(--type-ink);
+  }
+
+  .type-calc--sm {
+    --tc-py: 1.75rem;
+  }
+
+  .type-calc--lg {
+    --tc-py: clamp(3.5rem, 6vw, 5.5rem);
+  }
+
+  .type-calc [hidden] {
+    display: none !important;
+  }
+
+  .type-calc__inner {
+    max-width: var(--type-max-w);
+    margin: 0 auto;
+  }
+
+  .type-calc__head {
+    margin-bottom: 1.75rem;
+  }
+
+  .type-calc__eyebrow {
+    margin: 0 0 0.4rem;
+    font: 600 0.75rem/1.2 var(--type-font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--type-accent);
+  }
+
+  .type-calc__title {
+    margin: 0;
+    font: 800 clamp(1.75rem, 3.4vw, 2.75rem)/1 var(--type-font-display);
+    letter-spacing: -0.03em;
+    color: var(--type-ink);
+  }
+
+  .type-calc__grid {
+    display: grid;
+    grid-template-columns: 1.35fr minmax(320px, 440px);
+    align-items: start;
+    border: 1px solid var(--type-border-strong);
+    background: var(--type-surface);
+  }
+
+  .type-calc__ledger {
+    border-right: 1px solid var(--type-border-strong);
+  }
+
+  .type-calc__section {
+    margin: 0;
+    padding: clamp(1.25rem, 2.5vw, 1.75rem);
+    border: 0;
+    border-bottom: 1px solid var(--type-border);
+  }
+
+  .type-calc__section--last {
+    border-bottom: 0;
+  }
+
+  .type-calc__legend {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    width: 100%;
+    padding: 0;
+    margin-bottom: 1rem;
+    font: 700 0.75rem/1.2 var(--type-font-mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--type-ink);
+  }
+
+  .type-calc__step {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    background: var(--type-invert-bg);
+    color: var(--type-invert-ink);
+    font: 700 0.6875rem/1 var(--type-font-mono);
+  }
+
+  .type-calc__select-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .type-calc__select-wrap select {
+    width: 100%;
+    min-height: 48px;
+    padding: 0 2.5rem 0 0.875rem;
+    border: 1px solid var(--type-border-strong);
+    background: var(--type-bg);
+    color: var(--type-ink);
+    font: 600 0.9375rem/1.2 var(--type-font-sans);
+    appearance: none;
+    cursor: pointer;
+  }
+
+  .type-calc__select-wrap svg {
+    position: absolute;
+    right: 0.875rem;
+    pointer-events: none;
+    color: var(--type-ink);
+  }
+
+  .type-calc__scopes {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.75rem;
+  }
+
+  .type-calc__scope-card {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.9rem;
+    border: 1px solid var(--type-border);
+    background: var(--type-bg);
+    cursor: pointer;
+    transition: border-color 0.16s ease, background-color 0.16s ease;
+  }
+
+  .type-calc__scope-card:hover {
+    border-color: var(--type-border-strong);
+  }
+
+  .type-calc__scope-card:has(input:checked) {
+    border-color: var(--type-accent);
+    background: var(--type-accent-soft);
+  }
+
+  .type-calc__scope-card input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+  }
+
+  .type-calc__scope-card input:focus-visible + .type-calc__scope-box {
+    outline: 2px solid var(--type-accent);
+    outline-offset: 2px;
+  }
+
+  .type-calc__scope-box {
+    position: relative;
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    margin-top: 2px;
+    border: 1.5px solid var(--type-border-strong);
+    background: var(--type-surface);
+  }
+
+  .type-calc__scope-card input:checked + .type-calc__scope-box {
+    border-color: var(--type-accent);
+    background: var(--type-accent);
+  }
+
+  .type-calc__scope-card input:checked + .type-calc__scope-box::after {
+    content: '';
+    position: absolute;
+    left: 5px;
+    top: 2px;
+    width: 6px;
+    height: 10px;
+    border: solid var(--type-on-accent);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+
+  .type-calc__scope-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .type-calc__scope-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 0.5rem;
+  }
+
+  .type-calc__scope-top strong {
+    font-size: 0.9375rem;
+    color: var(--type-ink);
+  }
+
+  .type-calc__scope-fmt {
+    font: 600 0.6875rem/1 var(--type-font-mono);
+    color: var(--type-accent);
+  }
+
+  .type-calc__scope-desc {
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--type-ink-2);
+  }
+
+  .type-calc__tier-readout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.875rem;
+  }
+
+  .type-calc__tier-readout strong {
+    font-size: 1.0625rem;
+    color: var(--type-ink);
+  }
+
+  .type-calc__tier-readout span {
+    font: 600 0.75rem/1.3 var(--type-font-mono);
+    color: var(--type-ink-2);
+  }
+
+  .type-calc__range {
+    width: 100%;
+    height: 28px;
+    margin: 0 0 0.75rem;
+    accent-color: var(--type-accent);
+    cursor: pointer;
+  }
+
+  .type-calc__tier-steps {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 0.375rem;
+  }
+
+  .type-calc__tier-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    min-height: 46px;
+    padding: 0.35rem 0.25rem;
+    border: 1px solid var(--type-border);
+    background: var(--type-bg);
+    color: var(--type-ink-2);
+    font: 700 0.75rem/1 var(--type-font-mono);
+    cursor: pointer;
+  }
+
+  .type-calc__tier-btn small {
+    font-size: 0.6875rem;
+    opacity: 0.75;
+  }
+
+  .type-calc__tier-btn[aria-pressed='true'] {
+    border-color: var(--type-border-strong);
+    background: var(--type-invert-bg);
+    color: var(--type-invert-ink);
+  }
+
+  /* Quote Sheet */
+  .type-calc__quote {
+    display: flex;
+    flex-direction: column;
+    background: var(--type-band);
+    padding: clamp(1.25rem, 2.5vw, 1.75rem);
+  }
+
+  .type-calc__quote-head {
+    display: flex;
+    justify-content: space-between;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--type-border-strong);
+    font: 700 0.6875rem/1 var(--type-font-mono);
+    letter-spacing: 0.08em;
+    color: var(--type-ink-2);
+  }
+
+  .type-calc__quote-family {
+    padding: 1.125rem 0;
+    border-bottom: 1px solid var(--type-border);
+  }
+
+  .type-calc__quote-family h3 {
+    margin: 0 0 0.35rem;
+    font: 800 1.5rem/1.08 var(--type-font-display);
+    letter-spacing: -0.02em;
+    color: var(--type-ink);
+  }
+
+  .type-calc__quote-family p {
+    margin: 0;
+    font: 500 0.8125rem/1.4 var(--type-font-mono);
+    color: var(--type-ink-2);
+  }
+
+  .type-calc__lines {
+    list-style: none;
+    margin: 0;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--type-border);
+    display: grid;
+    gap: 0.625rem;
+  }
+
+  .type-calc__lines :global(li) {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    font-size: 0.875rem;
+    color: var(--type-ink);
+  }
+
+  .type-calc__lines :global(strong) {
+    font: 700 0.875rem/1 var(--type-font-mono);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .type-calc__lines :global(.type-calc__empty) {
+    color: var(--type-ink-2);
+    font-style: italic;
+  }
+
+  .type-calc__discount {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--type-border);
+    font: 700 0.8125rem/1.2 var(--type-font-mono);
+    color: var(--type-accent);
+  }
+
+  .type-calc__total {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 0.75rem;
+    padding: 1.25rem 0;
+    border-bottom: 1px solid var(--type-border-strong);
+  }
+
+  .type-calc__total-label {
+    display: block;
+    font: 700 0.6875rem/1.2 var(--type-font-mono);
+    letter-spacing: 0.08em;
+    color: var(--type-ink-2);
+  }
+
+  .type-calc__total-note {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.75rem;
+    color: var(--type-ink-3);
+  }
+
+  .type-calc__total-price {
+    font: 800 clamp(1.85rem, 3vw, 2.5rem)/1 var(--type-font-display);
+    letter-spacing: -0.03em;
+    color: var(--type-ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .type-calc__quote-actions {
+    display: grid;
+    gap: 0.625rem;
+    padding-top: 1.25rem;
+  }
+
+  .type-calc__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 0 1.25rem;
+    border: 1px solid var(--type-border-strong);
+    background: var(--type-surface);
+    color: var(--type-ink);
+    font: 700 0.75rem/1 var(--type-font-mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.16s ease, color 0.16s ease;
+  }
+
+  .type-calc__btn:hover {
+    background: var(--type-bg);
+  }
+
+  .type-calc__btn--primary {
+    border-color: var(--type-accent);
+    background: var(--type-accent);
+    color: var(--type-on-accent);
+  }
+
+  .type-calc__btn--primary:hover {
+    background: var(--type-accent-hover);
+    border-color: var(--type-accent-hover);
+  }
+
+  .type-calc__legal {
+    margin: 1rem 0 0;
+    font-size: 0.75rem;
+    line-height: 1.5;
+    color: var(--type-ink-2);
+  }
+
+  .type-calc button:focus-visible,
+  .type-calc select:focus-visible,
+  .type-calc input:focus-visible,
+  .type-calc a:focus-visible {
+    outline: 2px solid var(--type-accent);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 980px) {
+    .type-calc__grid {
+      grid-template-columns: 1fr;
+    }
+    .type-calc__ledger {
+      border-right: 0;
+      border-bottom: 1px solid var(--type-border-strong);
+    }
+  }
+
+  @media (max-width: 600px) {
+    .type-calc__scopes {
+      grid-template-columns: 1fr;
+    }
+    .type-calc__tier-steps {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+</style>

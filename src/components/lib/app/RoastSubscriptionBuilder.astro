@@ -1,0 +1,734 @@
+---
+/**
+ * RoastSubscriptionBuilder — Interactive roastery subscription configurator.
+ * Visitors select taste profile (Bright Filter, Balanced Omni, Sweet Espresso,
+ * Roaster's Choice), bag weight (250g, 500g, 1kg), grind preparation (Whole
+ * Bean, V60, Espresso, French Press), and cadence (Weekly, Bi-weekly, Monthly)
+ * with live subscriber discount pricing and next roast dispatch summary.
+ *
+ * @param {SubscriptionProfile[]} profiles - Configurable taste profiles.
+ * @param {string} nextDispatchDate - Next scheduled roaster dispatch date.
+ * @param {string} title - Section heading.
+ * @param {string} variant - Surface variant (paper|parchment|bordered).
+ * @param {string} size - Vertical spacing (sm|md|lg).
+ * @param {string} class - Additional CSS class.
+ *
+ * Accessibility: Grouped radio-style option buttons with aria-pressed and
+ * descriptive legends, polite live summary price and dispatch updates,
+ * accessible confirmation feedback with zero alert dialogs.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import '../templates/coffee-roastery/roast-theme.css';
+import {
+  subscriptionProfiles,
+  roastBrand,
+  formatEur,
+  type SubscriptionProfile,
+} from '../templates/coffee-roastery/data';
+
+interface Props extends HTMLAttributes<'section'> {
+  profiles?: SubscriptionProfile[];
+  nextDispatchDate?: string;
+  title?: string;
+  variant?: 'paper' | 'parchment' | 'bordered';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  profiles = subscriptionProfiles,
+  nextDispatchDate = roastBrand.nextRoastDate,
+  title = 'Build Your Tuesday Roast Dispatch',
+  variant = 'paper',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+
+const weights = [
+  { id: '250g', label: '250g', mult: 1.0, cups: '~15 cups' },
+  { id: '500g', label: '500g', mult: 1.88, cups: '~30 cups' },
+  { id: '1kg', label: '1kg', mult: 3.5, cups: '~60 cups' },
+] as const;
+
+const grinds = [
+  { id: 'whole', label: 'Whole Bean', note: 'Peak freshness · Grind at home' },
+  { id: 'v60', label: 'V60 / Filter', note: '580 µm · Conical pour-over' },
+  { id: 'espresso', label: 'Espresso', note: '250 µm · 9-bar portafilter' },
+  { id: 'french-press', label: 'French Press', note: '850 µm · Coarse immersion' },
+] as const;
+
+const cadences = [
+  { id: 'weekly', label: 'Weekly', discount: 0.15, cadenceNote: 'Every Tuesday roast' },
+  { id: 'biweekly', label: 'Bi-weekly', discount: 0.12, cadenceNote: 'Every 2nd Tuesday' },
+  { id: 'monthly', label: 'Monthly', discount: 0.1, cadenceNote: '1st Tuesday of month' },
+] as const;
+
+const defaultProfile = profiles[0];
+const initialRetail = defaultProfile.basePrice250g * 1.88; // 500g default
+const initialDiscounted = initialRetail * (1 - 0.12); // Bi-weekly default
+const initialSavings = initialRetail - initialDiscounted;
+---
+
+<section
+  class:list={[
+    'roast-surface',
+    'roast-sub',
+    `roast-sub--${variant}`,
+    `roast-sub--${size}`,
+    className,
+  ]}
+  aria-labelledby="roast-sub-heading"
+  data-roast-sub
+  {...rest}
+>
+  <div class="roast-sub__inner">
+    <header class="roast-sub__header">
+      <div>
+        <div class="roast-eyebrow">Roaster Dispatch · Pause or Skip Anytime</div>
+        <h2 id="roast-sub-heading" class="roast-sub__title">{title}</h2>
+      </div>
+      <span class="roast-sub__dispatch-pill">Next Roast: {nextDispatchDate}</span>
+    </header>
+
+    <div class="roast-sub__layout">
+      <div class="roast-sub__steps">
+        <fieldset class="roast-sub__group">
+          <legend class="roast-sub__legend">01 · Select Taste Profile</legend>
+          <div class="roast-sub__profiles">
+            {profiles.map((profile, idx) => (
+              <button
+                type="button"
+                class="roast-sub__profile-card"
+                aria-pressed={idx === 0 ? 'true' : 'false'}
+                data-sub-profile={profile.id}
+                data-profile-name={profile.name}
+                data-profile-base={profile.basePrice250g}
+                data-profile-origins={profile.sampleOrigins}
+              >
+                <span class="roast-sub__profile-top">
+                  <span class="roast-sub__profile-name">{profile.name}</span>
+                  <span class="roast-sub__profile-badge">{profile.badge}</span>
+                </span>
+                <span class="roast-sub__profile-desc">{profile.description}</span>
+                <span class="roast-sub__profile-origins">{profile.sampleOrigins}</span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <div class="roast-sub__row-two">
+          <fieldset class="roast-sub__group">
+            <legend class="roast-sub__legend">02 · Bag Weight</legend>
+            <div class="roast-sub__options roast-sub__options--three">
+              {weights.map((w) => (
+                <button
+                  type="button"
+                  class="roast-sub__opt"
+                  aria-pressed={w.id === '500g' ? 'true' : 'false'}
+                  data-sub-weight={w.id}
+                  data-weight-mult={w.mult}
+                  data-weight-cups={w.cups}
+                >
+                  <span class="roast-sub__opt-main">{w.label}</span>
+                  <span class="roast-sub__opt-sub">{w.cups}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
+          <fieldset class="roast-sub__group">
+            <legend class="roast-sub__legend">03 · Delivery Cadence</legend>
+            <div class="roast-sub__options roast-sub__options--three">
+              {cadences.map((c) => (
+                <button
+                  type="button"
+                  class="roast-sub__opt"
+                  aria-pressed={c.id === 'biweekly' ? 'true' : 'false'}
+                  data-sub-cadence={c.id}
+                  data-cadence-label={c.label}
+                  data-cadence-discount={c.discount}
+                  data-cadence-note={c.cadenceNote}
+                >
+                  <span class="roast-sub__opt-main">{c.label}</span>
+                  <span class="roast-sub__opt-sub">Save {Math.round(c.discount * 100)}%</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        </div>
+
+        <fieldset class="roast-sub__group">
+          <legend class="roast-sub__legend">04 · Grind Preparation</legend>
+          <div class="roast-sub__options roast-sub__options--four">
+            {grinds.map((g, idx) => (
+              <button
+                type="button"
+                class="roast-sub__opt"
+                aria-pressed={idx === 0 ? 'true' : 'false'}
+                data-sub-grind={g.id}
+                data-grind-label={g.label}
+                data-grind-note={g.note}
+              >
+                <span class="roast-sub__opt-main">{g.label}</span>
+                <span class="roast-sub__opt-sub">{g.note}</span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      </div>
+
+      <aside class="roast-sub__summary" aria-label="Subscription dispatch summary">
+        <div class="roast-sub__ticket">
+          <div class="roast-sub__ticket-top">
+            <span class="roast-sub__ticket-stamp">ROAST DISPATCH TICKET</span>
+            <span class="roast-sub__ticket-discount" data-sub-out-discount>12% SUBSCRIBER OFF</span>
+          </div>
+
+          <h3 class="roast-sub__ticket-title" data-sub-out-profile>{defaultProfile.name}</h3>
+          <p class="roast-sub__ticket-origins" data-sub-out-origins>{defaultProfile.sampleOrigins}</p>
+
+          <dl class="roast-sub__spec-list">
+            <div>
+              <dt>Bag Weight</dt>
+              <dd data-sub-out-weight>500g (~30 cups)</dd>
+            </div>
+            <div>
+              <dt>Grind Setting</dt>
+              <dd data-sub-out-grind>Whole Bean</dd>
+            </div>
+            <div>
+              <dt>Cadence</dt>
+              <dd data-sub-out-cadence>Bi-weekly · Every 2nd Tuesday</dd>
+            </div>
+            <div>
+              <dt>First Roast & Dispatch</dt>
+              <dd>{nextDispatchDate}</dd>
+            </div>
+          </dl>
+
+          <div class="roast-sub__pricing" aria-live="polite">
+            <div class="roast-sub__price-row">
+              <span class="roast-sub__price-strike" data-sub-out-retail>
+                {formatEur(initialRetail)}
+              </span>
+              <span class="roast-sub__price-save" data-sub-out-savings>
+                You save {formatEur(initialSavings)} / dispatch
+              </span>
+            </div>
+            <div class="roast-sub__price-final">
+              <span data-sub-out-price>{formatEur(initialDiscounted)}</span>
+              <span class="roast-sub__price-per">/ shipment · Free EU Post</span>
+            </div>
+          </div>
+
+          <button type="button" class="roast-sub__cta" data-sub-confirm>
+            Start Roast Subscription
+          </button>
+
+          <p class="roast-sub__status" data-sub-status aria-live="polite" hidden></p>
+
+          <ul class="roast-sub__perks">
+            <li>Printed lot traceability card & recipe inside every box</li>
+            <li>One-click skip, swap profile, or pause before Monday 18:00</li>
+            <li>Direct farm-gate contract transparency on every harvest</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-roast-sub]').forEach((root) => {
+    if (root.dataset.roastInit === 'true') return;
+    root.dataset.roastInit = 'true';
+
+    const profileBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-sub-profile]'));
+    const weightBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-sub-weight]'));
+    const cadenceBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-sub-cadence]'));
+    const grindBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-sub-grind]'));
+    const confirmBtn = root.querySelector<HTMLButtonElement>('[data-sub-confirm]');
+    const statusEl = root.querySelector<HTMLElement>('[data-sub-status]');
+
+    const outProfile = root.querySelector<HTMLElement>('[data-sub-out-profile]');
+    const outOrigins = root.querySelector<HTMLElement>('[data-sub-out-origins]');
+    const outWeight = root.querySelector<HTMLElement>('[data-sub-out-weight]');
+    const outGrind = root.querySelector<HTMLElement>('[data-sub-out-grind]');
+    const outCadence = root.querySelector<HTMLElement>('[data-sub-out-cadence]');
+    const outDiscount = root.querySelector<HTMLElement>('[data-sub-out-discount]');
+    const outRetail = root.querySelector<HTMLElement>('[data-sub-out-retail]');
+    const outSavings = root.querySelector<HTMLElement>('[data-sub-out-savings]');
+    const outPrice = root.querySelector<HTMLElement>('[data-sub-out-price]');
+
+    let state = {
+      profileName: profileBtns[0]?.dataset.profileName ?? 'Bright Filter',
+      basePrice: Number(profileBtns[0]?.dataset.profileBase ?? '19'),
+      origins: profileBtns[0]?.dataset.profileOrigins ?? '',
+      weightLabel: '500g',
+      weightMult: 1.88,
+      weightCups: '~30 cups',
+      cadenceLabel: 'Bi-weekly',
+      cadenceDiscount: 0.12,
+      cadenceNote: 'Every 2nd Tuesday',
+      grindLabel: 'Whole Bean',
+    };
+
+    const render = () => {
+      const retail = state.basePrice * state.weightMult;
+      const finalPrice = retail * (1 - state.cadenceDiscount);
+      const savings = retail - finalPrice;
+
+      if (outProfile) outProfile.textContent = state.profileName;
+      if (outOrigins) outOrigins.textContent = state.origins;
+      if (outWeight) outWeight.textContent = `${state.weightLabel} (${state.weightCups})`;
+      if (outGrind) outGrind.textContent = state.grindLabel;
+      if (outCadence) outCadence.textContent = `${state.cadenceLabel} · ${state.cadenceNote}`;
+      if (outDiscount) outDiscount.textContent = `${Math.round(state.cadenceDiscount * 100)}% SUBSCRIBER OFF`;
+      if (outRetail) outRetail.textContent = `€${retail.toFixed(2)}`;
+      if (outSavings) outSavings.textContent = `You save €${savings.toFixed(2)} / dispatch`;
+      if (outPrice) outPrice.textContent = `€${finalPrice.toFixed(2)}`;
+      if (statusEl) statusEl.hidden = true;
+    };
+
+    profileBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        profileBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        state.profileName = btn.dataset.profileName ?? state.profileName;
+        state.basePrice = Number(btn.dataset.profileBase ?? state.basePrice);
+        state.origins = btn.dataset.profileOrigins ?? state.origins;
+        render();
+      });
+    });
+
+    weightBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        weightBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        state.weightLabel = btn.dataset.subWeight ?? state.weightLabel;
+        state.weightMult = Number(btn.dataset.weightMult ?? state.weightMult);
+        state.weightCups = btn.dataset.weightCups ?? state.weightCups;
+        render();
+      });
+    });
+
+    cadenceBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        cadenceBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        state.cadenceLabel = btn.dataset.cadenceLabel ?? state.cadenceLabel;
+        state.cadenceDiscount = Number(btn.dataset.cadenceDiscount ?? state.cadenceDiscount);
+        state.cadenceNote = btn.dataset.cadenceNote ?? state.cadenceNote;
+        render();
+      });
+    });
+
+    grindBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        grindBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        state.grindLabel = btn.dataset.grindLabel ?? state.grindLabel;
+        render();
+      });
+    });
+
+    confirmBtn?.addEventListener('click', () => {
+      window.dispatchEvent(
+        new CustomEvent('roast:bag-add', {
+          detail: {
+            lot: `${state.profileName} Subscription`,
+            weight: state.weightLabel,
+            quantity: 1,
+          },
+        }),
+      );
+      if (statusEl) {
+        statusEl.hidden = false;
+        statusEl.textContent = `Dispatch ticket added: ${state.profileName} · ${state.weightLabel} (${state.grindLabel}), ${state.cadenceLabel.toLowerCase()}.`;
+      }
+    });
+
+    render();
+  });
+</script>
+
+<style>
+  .roast-sub {
+    background-color: var(--roast-bg);
+    color: var(--roast-ink);
+    padding: 3.5rem 1.25rem;
+    border-bottom: 1px solid var(--roast-line);
+  }
+
+  .roast-sub--parchment {
+    background-color: var(--roast-parchment);
+  }
+
+  .roast-sub--bordered {
+    border: 1px solid var(--roast-line);
+  }
+
+  .roast-sub--sm {
+    padding: 2.25rem 1.25rem;
+  }
+
+  .roast-sub--lg {
+    padding: 4.5rem 1.25rem;
+  }
+
+  .roast-sub__inner {
+    max-width: var(--roast-container);
+    margin: 0 auto;
+  }
+
+  .roast-sub__header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1.75rem;
+  }
+
+  .roast-sub__title {
+    margin: 0.45rem 0 0;
+    font-family: var(--roast-font-display);
+    font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+    font-weight: 600;
+    line-height: 1.1;
+  }
+
+  .roast-sub__dispatch-pill {
+    padding: 0.45rem 0.85rem;
+    border: 1px solid var(--roast-line-strong);
+    border-radius: var(--roast-r-sm);
+    background-color: var(--roast-parchment);
+    font-family: var(--roast-font-mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--roast-sage);
+  }
+
+  .roast-sub__layout {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.75rem;
+  }
+
+  @media (min-width: 960px) {
+    .roast-sub__layout {
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
+      align-items: start;
+      gap: 2.25rem;
+    }
+  }
+
+  .roast-sub__steps {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .roast-sub__group {
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  .roast-sub__legend {
+    font-family: var(--roast-font-mono);
+    font-size: 0.76rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--roast-muted);
+    margin-bottom: 0.65rem;
+    padding: 0;
+  }
+
+  .roast-sub__profiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 0.75rem;
+  }
+
+  .roast-sub__profile-card {
+    text-align: left;
+    padding: 1rem;
+    border: 1px solid var(--roast-line-strong);
+    border-radius: var(--roast-r-sm);
+    background-color: var(--roast-card);
+    color: var(--roast-ink);
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    cursor: pointer;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+  }
+
+  .roast-sub__profile-card:hover {
+    border-color: var(--roast-ink);
+  }
+
+  .roast-sub__profile-card[aria-pressed='true'] {
+    border-color: var(--roast-terracotta);
+    box-shadow: inset 4px 0 0 var(--roast-terracotta);
+    background-color: var(--roast-parchment);
+  }
+
+  .roast-sub__profile-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .roast-sub__profile-name {
+    font-family: var(--roast-font-display);
+    font-size: 1.15rem;
+    font-weight: 600;
+  }
+
+  .roast-sub__profile-badge {
+    font-family: var(--roast-font-mono);
+    font-size: 0.68rem;
+    color: var(--roast-terracotta);
+    font-weight: 600;
+  }
+
+  .roast-sub__profile-desc {
+    font-size: 0.85rem;
+    color: var(--roast-muted);
+    line-height: 1.45;
+  }
+
+  .roast-sub__profile-origins {
+    font-family: var(--roast-font-mono);
+    font-size: 0.72rem;
+    color: var(--roast-cobalt);
+    font-weight: 600;
+    margin-top: 0.15rem;
+  }
+
+  .roast-sub__row-two {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+  }
+
+  @media (min-width: 680px) {
+    .roast-sub__row-two {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .roast-sub__options {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .roast-sub__options--three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .roast-sub__options--four {
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  }
+
+  .roast-sub__opt {
+    text-align: left;
+    min-height: 58px;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid var(--roast-line-strong);
+    border-radius: var(--roast-r-sm);
+    background-color: var(--roast-card);
+    color: var(--roast-ink);
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    cursor: pointer;
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  }
+
+  .roast-sub__opt:hover {
+    border-color: var(--roast-ink);
+  }
+
+  .roast-sub__opt[aria-pressed='true'] {
+    background-color: var(--roast-ink);
+    border-color: var(--roast-ink);
+    color: var(--roast-bg);
+  }
+
+  .roast-sub__opt-main {
+    font-family: var(--roast-font-mono);
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  .roast-sub__opt-sub {
+    font-size: 0.72rem;
+    opacity: 0.78;
+  }
+
+  /* Summary ticket */
+  .roast-sub__ticket {
+    background-color: var(--roast-card);
+    border: 1px solid var(--roast-line-strong);
+    border-top: 5px solid var(--roast-terracotta);
+    border-radius: var(--roast-r-sm);
+    padding: 1.5rem;
+  }
+
+  .roast-sub__ticket-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding-bottom: 0.9rem;
+    border-bottom: 1px dashed var(--roast-line-strong);
+    margin-bottom: 1rem;
+  }
+
+  .roast-sub__ticket-stamp {
+    font-family: var(--roast-font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    font-weight: 600;
+    color: var(--roast-muted);
+  }
+
+  .roast-sub__ticket-discount {
+    padding: 0.18rem 0.5rem;
+    background-color: var(--roast-sage);
+    color: var(--roast-on-accent);
+    border-radius: 2px;
+    font-family: var(--roast-font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+  }
+
+  .roast-sub__ticket-title {
+    margin: 0;
+    font-family: var(--roast-font-display);
+    font-size: 1.65rem;
+    font-weight: 600;
+  }
+
+  .roast-sub__ticket-origins {
+    margin: 0.25rem 0 1.15rem;
+    font-family: var(--roast-font-mono);
+    font-size: 0.78rem;
+    color: var(--roast-cobalt);
+    font-weight: 600;
+  }
+
+  .roast-sub__spec-list {
+    margin: 0 0 1.25rem;
+    padding: 0.9rem 0;
+    border-top: 1px solid var(--roast-line);
+    border-bottom: 1px solid var(--roast-line);
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .roast-sub__spec-list > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    font-size: 0.875rem;
+  }
+
+  .roast-sub__spec-list dt {
+    color: var(--roast-muted);
+  }
+
+  .roast-sub__spec-list dd {
+    margin: 0;
+    font-family: var(--roast-font-mono);
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-align: right;
+  }
+
+  .roast-sub__pricing {
+    margin-bottom: 1.15rem;
+  }
+
+  .roast-sub__price-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-family: var(--roast-font-mono);
+    font-size: 0.78rem;
+  }
+
+  .roast-sub__price-strike {
+    text-decoration: line-through;
+    color: var(--roast-muted);
+  }
+
+  .roast-sub__price-save {
+    color: var(--roast-sage);
+    font-weight: 600;
+  }
+
+  .roast-sub__price-final {
+    margin-top: 0.3rem;
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    font-family: var(--roast-font-display);
+    font-size: 2rem;
+    font-weight: 700;
+  }
+
+  .roast-sub__price-per {
+    font-family: var(--roast-font-mono);
+    font-size: 0.76rem;
+    font-weight: 500;
+    color: var(--roast-muted);
+  }
+
+  .roast-sub__cta {
+    width: 100%;
+    min-height: 48px;
+    padding: 0.75rem 1.25rem;
+    border: 1px solid var(--roast-terracotta);
+    border-radius: var(--roast-r-sm);
+    background-color: var(--roast-terracotta);
+    color: var(--roast-on-accent);
+    font-family: var(--roast-font-mono);
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  }
+
+  .roast-sub__cta:hover {
+    background-color: var(--roast-ink);
+    border-color: var(--roast-ink);
+    color: var(--roast-bg);
+  }
+
+  .roast-sub__status {
+    margin: 0.75rem 0 0;
+    padding: 0.65rem 0.8rem;
+    border-radius: var(--roast-r-xs);
+    background-color: var(--roast-sage-soft);
+    border: 1px solid var(--roast-sage);
+    font-family: var(--roast-font-mono);
+    font-size: 0.76rem;
+    color: var(--roast-ink);
+  }
+
+  .roast-sub__perks {
+    margin: 1.15rem 0 0;
+    padding: 1rem 0 0 1.1rem;
+    border-top: 1px solid var(--roast-line);
+    font-size: 0.82rem;
+    color: var(--roast-muted);
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+</style>

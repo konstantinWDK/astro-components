@@ -1,0 +1,797 @@
+---
+/**
+ * RoastFlavorMatrix — Interactive sensory profile matrix & live hexagonal SVG
+ * flavor radar. Visitors filter by sensory family (Floral, Citrus, Stone Fruit,
+ * Cocoa & Nut, Fermented) and roast profile (All, Filter, Espresso) or click
+ * individual micro-lots to inspect their 6-axis cupping geometry.
+ *
+ * @param {CoffeeLot[]} lots - Micro-lots to plot and match.
+ * @param {RoastRouteMap} routes - Links to lot detail / catalog pages.
+ * @param {string} title - Section heading.
+ * @param {string} variant - Surface variant (paper|parchment|bordered).
+ * @param {string} size - Section padding (sm|md|lg).
+ * @param {string} class - Additional CSS class.
+ *
+ * Accessibility: Pressed-state filter buttons (aria-pressed), keyboard-operable
+ * lot selector list, aria-live summary of matching lots and active radar scores,
+ * SVG radar exposes dynamic <title> and numeric score table.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import '../templates/coffee-roastery/roast-theme.css';
+import {
+  coffeeLots,
+  roastRoutes,
+  SENSORY_FAMILIES,
+  type CoffeeLot,
+  type RoastRouteMap,
+} from '../templates/coffee-roastery/data';
+
+interface Props extends HTMLAttributes<'section'> {
+  lots?: CoffeeLot[];
+  routes?: RoastRouteMap;
+  title?: string;
+  variant?: 'paper' | 'parchment' | 'bordered';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  lots = coffeeLots,
+  routes = roastRoutes,
+  title = 'Sensory Profile & Cupping Radar',
+  variant = 'parchment',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+
+const axesMeta = [
+  { key: 'floral', label: 'Floral', angleDeg: -90 },
+  { key: 'citrus', label: 'Citrus', angleDeg: -30 },
+  { key: 'stoneFruit', label: 'Stone Fruit', angleDeg: 30 },
+  { key: 'cocoa', label: 'Cocoa', angleDeg: 90 },
+  { key: 'body', label: 'Body', angleDeg: 150 },
+  { key: 'acidity', label: 'Acidity', angleDeg: 210 },
+] as const;
+
+const cx = 160;
+const cy = 150;
+const maxR = 104;
+
+function polar(angleDeg: number, radius: number) {
+  const rad = (angleDeg * Math.PI) / 180;
+  return {
+    x: Number((cx + radius * Math.cos(rad)).toFixed(1)),
+    y: Number((cy + radius * Math.sin(rad)).toFixed(1)),
+  };
+}
+
+const gridRings = [1, 2, 3, 4, 5].map((level) => {
+  const r = (maxR * level) / 5;
+  return axesMeta.map((a) => {
+    const p = polar(a.angleDeg, r);
+    return `${p.x},${p.y}`;
+  }).join(' ');
+});
+
+const initialAxes = lots[0].axes;
+const initialPoly = axesMeta
+  .map((a) => {
+    const val = initialAxes[a.key];
+    const p = polar(a.angleDeg, (maxR * val) / 5);
+    return `${p.x},${p.y}`;
+  })
+  .join(' ');
+
+const initialDots = axesMeta.map((a) => {
+  const val = initialAxes[a.key];
+  return { ...polar(a.angleDeg, (maxR * val) / 5), val, label: a.label, key: a.key };
+});
+
+const serializedLots = JSON.stringify(
+  lots.map((l) => ({
+    slug: l.slug,
+    lotCode: l.lotCode,
+    name: l.name,
+    country: l.country,
+    roastProfile: l.roastProfile,
+    process: l.process,
+    scaScore: l.scaScore,
+    tastingNotes: l.tastingNotes,
+    sensoryFamilies: l.sensoryFamilies,
+    axes: l.axes,
+  })),
+);
+---
+
+<section
+  class:list={[
+    'roast-surface',
+    'roast-matrix',
+    `roast-matrix--${variant}`,
+    `roast-matrix--${size}`,
+    className,
+  ]}
+  aria-labelledby="roast-matrix-heading"
+  data-roast-matrix
+  data-lots={serializedLots}
+  {...rest}
+>
+  <div class="roast-matrix__inner">
+    <header class="roast-matrix__header">
+      <div>
+        <div class="roast-eyebrow">Cupping Lab · 6-Axis Geometry</div>
+        <h2 id="roast-matrix-heading" class="roast-matrix__title">{title}</h2>
+      </div>
+      <div class="roast-matrix__roast-toggle" role="group" aria-label="Filter by roast style">
+        <button type="button" class="roast-matrix__seg" aria-pressed="true" data-roast-style="all">
+          All Roasts
+        </button>
+        <button type="button" class="roast-matrix__seg" aria-pressed="false" data-roast-style="filter">
+          Filter Light
+        </button>
+        <button type="button" class="roast-matrix__seg" aria-pressed="false" data-roast-style="espresso">
+          Omni & Espresso
+        </button>
+      </div>
+    </header>
+
+    <div class="roast-matrix__chips" role="group" aria-label="Filter by sensory family">
+      <button type="button" class="roast-matrix__chip" aria-pressed="true" data-roast-family="all">
+        All Notes
+      </button>
+      {SENSORY_FAMILIES.map((family) => (
+        <button type="button" class="roast-matrix__chip" aria-pressed="false" data-roast-family={family}>
+          {family}
+        </button>
+      ))}
+    </div>
+
+    <div class="roast-matrix__grid">
+      <div class="roast-matrix__radar-card">
+        <div class="roast-matrix__radar-head">
+          <div>
+            <span class="roast-matrix__radar-tag" data-roast-radar-code>{lots[0].lotCode}</span>
+            <h3 class="roast-matrix__radar-name" data-roast-radar-name>{lots[0].name}</h3>
+          </div>
+          <span class="roast-matrix__radar-meta" data-roast-radar-meta>
+            {lots[0].roastProfile} · SCA {lots[0].scaScore.toFixed(2)}
+          </span>
+        </div>
+
+        <div class="roast-matrix__svg-wrap">
+          <svg
+            viewBox="0 0 320 300"
+            class="roast-matrix__svg"
+            role="img"
+            aria-label="Hexagonal sensory flavor radar chart"
+          >
+            <title data-roast-svg-title>Flavor radar for {lots[0].name}</title>
+            {gridRings.map((pts, idx) => (
+              <polygon
+                points={pts}
+                class:list={['roast-matrix__ring', idx === 4 && 'roast-matrix__ring--outer']}
+              />
+            ))}
+            {axesMeta.map((axis) => {
+              const end = polar(axis.angleDeg, maxR);
+              const lbl = polar(axis.angleDeg, maxR + 22);
+              return (
+                <g>
+                  <line x1={cx} y1={cy} x2={end.x} y2={end.y} class="roast-matrix__axis" />
+                  <text
+                    x={lbl.x}
+                    y={lbl.y}
+                    text-anchor="middle"
+                    dominant-baseline="middle"
+                    class="roast-matrix__axis-label"
+                  >
+                    {axis.label}
+                  </text>
+                </g>
+              );
+            })}
+            <polygon points={initialPoly} class="roast-matrix__poly" data-roast-poly />
+            {initialDots.map((dot) => (
+              <circle
+                cx={dot.x}
+                cy={dot.y}
+                r="4.5"
+                class="roast-matrix__dot"
+                data-roast-dot={dot.key}
+              />
+            ))}
+          </svg>
+        </div>
+
+        <dl class="roast-matrix__scores" aria-live="polite">
+          {initialDots.map((dot) => (
+            <div class="roast-matrix__score-item">
+              <dt>{dot.label}</dt>
+              <dd data-roast-score={dot.key}>{dot.val.toFixed(1)} / 5</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      <div class="roast-matrix__lots-panel">
+        <div class="roast-matrix__lots-head">
+          <span class="roast-matrix__match-count" data-roast-match-count aria-live="polite">
+            Showing {lots.length} of {lots.length} active micro-lots
+          </span>
+          <a class="roast-matrix__all-link" href={routes.lots}>View full lot table →</a>
+        </div>
+
+        <ul class="roast-matrix__lot-list" role="list">
+          {lots.map((lot, idx) => (
+            <li class="roast-matrix__lot-row" data-roast-lot-item={lot.slug}>
+              <button
+                type="button"
+                class="roast-matrix__lot-btn"
+                aria-pressed={idx === 0 ? 'true' : 'false'}
+                data-roast-lot-select={lot.slug}
+              >
+                <span class="roast-matrix__lot-top">
+                  <span class="roast-matrix__lot-code">{lot.lotCode}</span>
+                  <span class="roast-matrix__lot-roast">{lot.roastProfile}</span>
+                </span>
+                <span class="roast-matrix__lot-name">
+                  {lot.name} <span class="roast-matrix__lot-country">· {lot.country}</span>
+                </span>
+                <span class="roast-matrix__lot-notes">
+                  {lot.tastingNotes.join(' / ')}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  interface MatrixLot {
+    slug: string;
+    lotCode: string;
+    name: string;
+    country: string;
+    roastProfile: string;
+    process: string;
+    scaScore: number;
+    tastingNotes: string[];
+    sensoryFamilies: string[];
+    axes: Record<string, number>;
+  }
+
+  const AXES: Array<{ key: string; angleDeg: number }> = [
+    { key: 'floral', angleDeg: -90 },
+    { key: 'citrus', angleDeg: -30 },
+    { key: 'stoneFruit', angleDeg: 30 },
+    { key: 'cocoa', angleDeg: 90 },
+    { key: 'body', angleDeg: 150 },
+    { key: 'acidity', angleDeg: 210 },
+  ];
+
+  const CX = 160;
+  const CY = 150;
+  const MAX_R = 104;
+
+  function toPolar(angleDeg: number, radius: number) {
+    const rad = (angleDeg * Math.PI) / 180;
+    return {
+      x: Number((CX + radius * Math.cos(rad)).toFixed(1)),
+      y: Number((CY + radius * Math.sin(rad)).toFixed(1)),
+    };
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-roast-matrix]').forEach((root) => {
+    if (root.dataset.roastInit === 'true') return;
+    root.dataset.roastInit = 'true';
+
+    let lots: MatrixLot[] = [];
+    try {
+      lots = JSON.parse(root.dataset.lots || '[]');
+    } catch {
+      return;
+    }
+    if (!lots.length) return;
+
+    let activeFamily = 'all';
+    let activeStyle = 'all';
+    let selectedSlug: string | null = lots[0].slug;
+
+    const styleBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-roast-style]'));
+    const familyBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-roast-family]'));
+    const lotBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-roast-lot-select]'));
+    const lotItems = Array.from(root.querySelectorAll<HTMLElement>('[data-roast-lot-item]'));
+    const poly = root.querySelector<SVGPolygonElement>('[data-roast-poly]');
+    const codeEl = root.querySelector<HTMLElement>('[data-roast-radar-code]');
+    const nameEl = root.querySelector<HTMLElement>('[data-roast-radar-name]');
+    const metaEl = root.querySelector<HTMLElement>('[data-roast-radar-meta]');
+    const matchCountEl = root.querySelector<HTMLElement>('[data-roast-match-count]');
+    const svgTitle = root.querySelector<HTMLElement>('[data-roast-svg-title]');
+
+    const matchesFilter = (lot: MatrixLot) => {
+      const styleOk =
+        activeStyle === 'all' ||
+        (activeStyle === 'filter' && lot.roastProfile === 'Filter Light') ||
+        (activeStyle === 'espresso' && (lot.roastProfile === 'Espresso' || lot.roastProfile === 'Omni'));
+      const familyOk = activeFamily === 'all' || lot.sensoryFamilies.includes(activeFamily);
+      return styleOk && familyOk;
+    };
+
+    const plotAxes = (axes: Record<string, number>, code: string, name: string, meta: string) => {
+      const points = AXES.map((a) => {
+        const val = axes[a.key] ?? 0;
+        const p = toPolar(a.angleDeg, (MAX_R * val) / 5);
+        const dot = root.querySelector<SVGCircleElement>(`[data-roast-dot="${a.key}"]`);
+        if (dot) {
+          dot.setAttribute('cx', String(p.x));
+          dot.setAttribute('cy', String(p.y));
+        }
+        const score = root.querySelector<HTMLElement>(`[data-roast-score="${a.key}"]`);
+        if (score) score.textContent = `${val.toFixed(1)} / 5`;
+        return `${p.x},${p.y}`;
+      }).join(' ');
+
+      if (poly) poly.setAttribute('points', points);
+      if (codeEl) codeEl.textContent = code;
+      if (nameEl) nameEl.textContent = name;
+      if (metaEl) metaEl.textContent = meta;
+      if (svgTitle) svgTitle.textContent = `Flavor radar for ${name}`;
+    };
+
+    const render = () => {
+      const matching = lots.filter(matchesFilter);
+      const matchSet = new Set(matching.map((l) => l.slug));
+
+      lotItems.forEach((item) => {
+        const slug = item.dataset.roastLotItem || '';
+        const isMatch = matchSet.has(slug);
+        item.classList.toggle('is-dimmed', !isMatch);
+      });
+
+      if (matchCountEl) {
+        matchCountEl.textContent =
+          matching.length === 0
+            ? 'No lots match both filters — try broadening roast style'
+            : `Matching ${matching.length} of ${lots.length} active micro-lots`;
+      }
+
+      if (selectedSlug && matchSet.has(selectedSlug)) {
+        const lot = lots.find((l) => l.slug === selectedSlug)!;
+        lotBtns.forEach((b) =>
+          b.setAttribute('aria-pressed', String(b.dataset.roastLotSelect === selectedSlug)),
+        );
+        plotAxes(
+          lot.axes,
+          lot.lotCode,
+          lot.name,
+          `${lot.roastProfile} · SCA ${lot.scaScore.toFixed(2)}`,
+        );
+      } else if (matching.length > 0) {
+        // Plot averaged profile of matching group
+        selectedSlug = null;
+        lotBtns.forEach((b) => b.setAttribute('aria-pressed', 'false'));
+        const avg: Record<string, number> = {};
+        AXES.forEach((a) => {
+          const sum = matching.reduce((acc, l) => acc + (l.axes[a.key] ?? 0), 0);
+          avg[a.key] = sum / matching.length;
+        });
+        const label = activeFamily === 'all' ? 'Filtered Selection' : `${activeFamily} Family`;
+        plotAxes(
+          avg,
+          `${matching.length} LOTS AVG`,
+          label,
+          activeStyle === 'all'
+            ? 'All Roast Profiles'
+            : activeStyle === 'filter'
+              ? 'Filter Light'
+              : 'Omni & Espresso',
+        );
+      }
+    };
+
+    styleBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeStyle = btn.dataset.roastStyle || 'all';
+        selectedSlug = null;
+        styleBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        render();
+      });
+    });
+
+    familyBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeFamily = btn.dataset.roastFamily || 'all';
+        selectedSlug = null;
+        familyBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        render();
+      });
+    });
+
+    lotBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const slug = btn.dataset.roastLotSelect || '';
+        const lot = lots.find((l) => l.slug === slug);
+        if (!lot) return;
+        selectedSlug = slug;
+        // If clicked lot is outside current filter, reset filters gently so selection stays clear
+        if (!matchesFilter(lot)) {
+          activeFamily = 'all';
+          activeStyle = 'all';
+          styleBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.roastStyle === 'all')));
+          familyBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.roastFamily === 'all')));
+        }
+        render();
+      });
+    });
+
+    render();
+  });
+</script>
+
+<style>
+  .roast-matrix {
+    background-color: var(--roast-bg);
+    color: var(--roast-ink);
+    padding: 3.5rem 1.25rem;
+    border-bottom: 1px solid var(--roast-line);
+  }
+
+  .roast-matrix--parchment {
+    background-color: var(--roast-parchment);
+  }
+
+  .roast-matrix--bordered {
+    border: 1px solid var(--roast-line);
+  }
+
+  .roast-matrix--sm {
+    padding: 2.25rem 1.25rem;
+  }
+
+  .roast-matrix--lg {
+    padding: 4.5rem 1.25rem;
+  }
+
+  .roast-matrix__inner {
+    max-width: var(--roast-container);
+    margin: 0 auto;
+  }
+
+  .roast-matrix__header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1.25rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .roast-matrix__title {
+    margin: 0.5rem 0 0;
+    font-family: var(--roast-font-display);
+    font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+    font-weight: 600;
+    line-height: 1.1;
+    color: var(--roast-ink);
+  }
+
+  .roast-matrix__roast-toggle {
+    display: inline-flex;
+    border: 1px solid var(--roast-line-strong);
+    border-radius: var(--roast-r-sm);
+    background-color: var(--roast-card);
+    padding: 3px;
+    gap: 3px;
+  }
+
+  .roast-matrix__seg {
+    min-height: 40px;
+    padding: 0.4rem 0.85rem;
+    border: 0;
+    border-radius: var(--roast-r-xs);
+    background: transparent;
+    color: var(--roast-muted);
+    font-family: var(--roast-font-mono);
+    font-size: 0.76rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.18s ease, color 0.18s ease;
+  }
+
+  .roast-matrix__seg:hover {
+    color: var(--roast-ink);
+  }
+
+  .roast-matrix__seg[aria-pressed='true'] {
+    background-color: var(--roast-ink);
+    color: var(--roast-bg);
+    font-weight: 600;
+  }
+
+  .roast-matrix__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1.75rem;
+  }
+
+  .roast-matrix__chip {
+    min-height: 44px;
+    padding: 0.45rem 0.95rem;
+    border: 1px solid var(--roast-line-strong);
+    border-radius: 999px;
+    background-color: var(--roast-card);
+    color: var(--roast-ink);
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  }
+
+  .roast-matrix__chip:hover {
+    border-color: var(--roast-terracotta);
+  }
+
+  .roast-matrix__chip[aria-pressed='true'] {
+    background-color: var(--roast-terracotta);
+    border-color: var(--roast-terracotta);
+    color: var(--roast-on-accent);
+    font-weight: 600;
+  }
+
+  .roast-matrix__grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+
+  @media (min-width: 900px) {
+    .roast-matrix__grid {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+      gap: 2rem;
+      align-items: stretch;
+    }
+  }
+
+  .roast-matrix__radar-card {
+    background-color: var(--roast-card);
+    border: 1px solid var(--roast-line-strong);
+    border-radius: var(--roast-r-sm);
+    padding: 1.4rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .roast-matrix__radar-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 0.85rem;
+    border-bottom: 1px solid var(--roast-line);
+  }
+
+  .roast-matrix__radar-tag {
+    display: inline-block;
+    font-family: var(--roast-font-mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--roast-terracotta);
+  }
+
+  .roast-matrix__radar-name {
+    margin: 0.15rem 0 0;
+    font-family: var(--roast-font-display);
+    font-size: 1.4rem;
+    font-weight: 600;
+    color: var(--roast-ink);
+  }
+
+  .roast-matrix__radar-meta {
+    font-family: var(--roast-font-mono);
+    font-size: 0.74rem;
+    color: var(--roast-muted);
+    white-space: nowrap;
+  }
+
+  .roast-matrix__svg-wrap {
+    padding: 0.75rem 0;
+    display: flex;
+    justify-content: center;
+  }
+
+  .roast-matrix__svg {
+    width: 100%;
+    max-width: 340px;
+    height: auto;
+    overflow: visible;
+  }
+
+  .roast-matrix__ring {
+    fill: none;
+    stroke: var(--roast-line);
+    stroke-width: 1;
+  }
+
+  .roast-matrix__ring--outer {
+    stroke: var(--roast-line-strong);
+    stroke-width: 1.25;
+  }
+
+  .roast-matrix__axis {
+    stroke: var(--roast-line);
+    stroke-width: 1;
+    stroke-dasharray: 2 3;
+  }
+
+  .roast-matrix__axis-label {
+    fill: var(--roast-muted);
+    font-family: var(--roast-font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+
+  .roast-matrix__poly {
+    fill: var(--roast-terracotta-soft);
+    stroke: var(--roast-terracotta);
+    stroke-width: 2.25;
+    stroke-linejoin: round;
+    transition: all 0.28s ease;
+  }
+
+  .roast-matrix__dot {
+    fill: var(--roast-terracotta);
+    stroke: var(--roast-card);
+    stroke-width: 1.75;
+    transition: cx 0.28s ease, cy 0.28s ease;
+  }
+
+  .roast-matrix__scores {
+    margin: 0;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--roast-line);
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+
+  .roast-matrix__score-item dt {
+    font-family: var(--roast-font-mono);
+    font-size: 0.67rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--roast-muted);
+  }
+
+  .roast-matrix__score-item dd {
+    margin: 0.12rem 0 0;
+    font-family: var(--roast-font-mono);
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--roast-ink);
+  }
+
+  .roast-matrix__lots-panel {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .roast-matrix__lots-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .roast-matrix__match-count {
+    font-family: var(--roast-font-mono);
+    font-size: 0.78rem;
+    color: var(--roast-muted);
+  }
+
+  .roast-matrix__all-link {
+    font-family: var(--roast-font-mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--roast-terracotta);
+    text-decoration: none;
+  }
+
+  .roast-matrix__all-link:hover {
+    text-decoration: underline;
+  }
+
+  .roast-matrix__lot-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.65rem;
+  }
+
+  @media (min-width: 580px) {
+    .roast-matrix__lot-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .roast-matrix__lot-row {
+    transition: opacity 0.2s ease;
+  }
+
+  .roast-matrix__lot-row.is-dimmed {
+    opacity: 0.4;
+  }
+
+  .roast-matrix__lot-btn {
+    width: 100%;
+    height: 100%;
+    text-align: left;
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--roast-line-strong);
+    border-radius: var(--roast-r-sm);
+    background-color: var(--roast-card);
+    color: var(--roast-ink);
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    cursor: pointer;
+    transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+  }
+
+  .roast-matrix__lot-btn:hover {
+    border-color: var(--roast-ink);
+  }
+
+  .roast-matrix__lot-btn[aria-pressed='true'] {
+    border-color: var(--roast-terracotta);
+    box-shadow: inset 3px 0 0 var(--roast-terracotta);
+    background-color: var(--roast-bg);
+  }
+
+  .roast-matrix__lot-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-family: var(--roast-font-mono);
+    font-size: 0.7rem;
+  }
+
+  .roast-matrix__lot-code {
+    color: var(--roast-cobalt);
+    font-weight: 600;
+  }
+
+  .roast-matrix__lot-roast {
+    color: var(--roast-muted);
+  }
+
+  .roast-matrix__lot-name {
+    font-family: var(--roast-font-display);
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--roast-ink);
+  }
+
+  .roast-matrix__lot-country {
+    font-family: var(--roast-font-sans);
+    font-size: 0.82rem;
+    font-weight: 400;
+    color: var(--roast-muted);
+  }
+
+  .roast-matrix__lot-notes {
+    font-size: 0.8rem;
+    color: var(--roast-muted);
+  }
+</style>

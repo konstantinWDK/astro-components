@@ -1,0 +1,607 @@
+---
+/**
+ * RoastLotCards — Nordic specialty coffee-bag catalog cards with bold
+ * risograph color-coded origin stamps, lot codes, producer & altitude specs,
+ * process badges, SCA scores, tasting note tags, live 250g / 1kg toggle,
+ * optional process filter bar, and interactive add-to-bag state.
+ *
+ * @param {CoffeeLot[]} lots - Single-origin micro-lots to display.
+ * @param {RoastRouteMap} routes - Target routes for lot inspection links.
+ * @param {string} title - Section heading.
+ * @param {boolean} filters - Show process & roast filter controls.
+ * @param {number} limit - Optional max number of cards to render.
+ * @param {string} variant - Surface style (paper|parchment|bordered).
+ * @param {string} size - Section spacing (sm|md|lg).
+ * @param {string} class - Additional CSS class.
+ *
+ * Accessibility: Semantic <article> cards, pressed-state filter and bag-weight
+ * toggles (aria-pressed), live status announcement on add-to-bag, 44px touch
+ * targets and visible focus rings.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import '../templates/coffee-roastery/roast-theme.css';
+import {
+  coffeeLots,
+  roastRoutes,
+  formatEur,
+  type CoffeeLot,
+  type RoastRouteMap,
+} from '../templates/coffee-roastery/data';
+
+interface Props extends HTMLAttributes<'section'> {
+  lots?: CoffeeLot[];
+  routes?: RoastRouteMap;
+  title?: string;
+  filters?: boolean;
+  limit?: number;
+  variant?: 'paper' | 'parchment' | 'bordered';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  lots = coffeeLots,
+  routes = roastRoutes,
+  title = 'Current Micro-Lot Releases',
+  filters = true,
+  limit,
+  variant = 'paper',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+
+const visibleLots = typeof limit === 'number' ? lots.slice(0, limit) : lots;
+const processes = ['All', 'Washed', 'Natural', 'Honey', 'Anaerobic'] as const;
+---
+
+<section
+  class:list={[
+    'roast-surface',
+    'roast-lots',
+    `roast-lots--${variant}`,
+    `roast-lots--${size}`,
+    className,
+  ]}
+  aria-labelledby="roast-lots-heading"
+  data-roast-lots
+  {...rest}
+>
+  <div class="roast-lots__inner">
+    <header class="roast-lots__header">
+      <div>
+        <div class="roast-eyebrow">Roastery Shelf · Roasted to Order</div>
+        <h2 id="roast-lots-heading" class="roast-lots__title">{title}</h2>
+      </div>
+
+      <div class="roast-lots__controls">
+        <div class="roast-lots__weight-toggle" role="group" aria-label="Bag size">
+          <button type="button" class="roast-lots__seg" aria-pressed="true" data-roast-weight="250g">
+            250g Bag
+          </button>
+          <button type="button" class="roast-lots__seg" aria-pressed="false" data-roast-weight="1kg">
+            1kg Roaster Tin
+          </button>
+        </div>
+
+        {typeof limit === 'number' && (
+          <a class="roast-lots__view-all" href={routes.lots}>
+            All {lots.length} Lots →
+          </a>
+        )}
+      </div>
+    </header>
+
+    {filters && (
+      <div class="roast-lots__filters" role="group" aria-label="Filter lots by processing method">
+        {processes.map((proc, idx) => (
+          <button
+            type="button"
+            class="roast-lots__filter"
+            aria-pressed={idx === 0 ? 'true' : 'false'}
+            data-roast-process-filter={proc}
+          >
+            {proc}
+          </button>
+        ))}
+        <span class="roast-lots__count" data-roast-visible-count aria-live="polite">
+          {visibleLots.length} lots available
+        </span>
+      </div>
+    )}
+
+    <div class="roast-lots__grid">
+      {visibleLots.map((lot) => (
+        <article
+          class:list={['roast-card', `roast-card--${lot.stampTone}`]}
+          data-roast-card
+          data-process={lot.process}
+          data-price-250g={lot.price250g}
+          data-price-1kg={lot.price1kg}
+          data-lot-name={lot.name}
+        >
+          <div class="roast-card__stamp-bar">
+            <span class="roast-card__origin-code">{lot.countryCode} · {lot.country}</span>
+            <span class="roast-card__lot-code">{lot.lotCode}</span>
+          </div>
+
+          <div class="roast-card__body">
+            <div class="roast-card__badges">
+              <span class="roast-card__badge">{lot.process}</span>
+              <span class="roast-card__badge roast-card__badge--muted">{lot.roastProfile}</span>
+              <span class="roast-card__sca" aria-label={`SCA score ${lot.scaScore}`}>
+                SCA {lot.scaScore.toFixed(2)}
+              </span>
+            </div>
+
+            <h3 class="roast-card__name">
+              <a class="roast-card__link" href={routes.lotDetail}>
+                {lot.name}
+              </a>
+            </h3>
+            <p class="roast-card__producer">{lot.producer} · {lot.region}</p>
+
+            <div class="roast-card__notes" aria-label="Flavor notes">
+              {lot.tastingNotes.map((note) => (
+                <span class="roast-card__note">{note}</span>
+              ))}
+            </div>
+
+            <dl class="roast-card__specs">
+              <div>
+                <dt>Altitude</dt>
+                <dd>{lot.altitudeMasl}</dd>
+              </div>
+              <div>
+                <dt>Varietal</dt>
+                <dd>{lot.varietal}</dd>
+              </div>
+              <div>
+                <dt>Harvest</dt>
+                <dd>{lot.harvestWindow}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <footer class="roast-card__footer">
+            <div class="roast-card__price-wrap">
+              <span class="roast-card__price" data-roast-card-price>
+                {formatEur(lot.price250g)}
+              </span>
+              <span class="roast-card__unit" data-roast-card-unit>/ 250g</span>
+            </div>
+
+            <div class="roast-card__actions">
+              <a class="roast-card__spec-link" href={routes.lotDetail}>Spec</a>
+              <button type="button" class="roast-card__add" data-roast-card-add>
+                Add to Bag
+              </button>
+            </div>
+          </footer>
+        </article>
+      ))}
+    </div>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-roast-lots]').forEach((root) => {
+    if (root.dataset.roastInit === 'true') return;
+    root.dataset.roastInit = 'true';
+
+    const weightBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-roast-weight]'));
+    const processBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-roast-process-filter]'));
+    const cards = Array.from(root.querySelectorAll<HTMLElement>('[data-roast-card]'));
+    const countEl = root.querySelector<HTMLElement>('[data-roast-visible-count]');
+
+    let weight: '250g' | '1kg' = '250g';
+    let processFilter = 'All';
+
+    const updatePrices = () => {
+      cards.forEach((card) => {
+        const raw = weight === '1kg' ? card.dataset.price1kg : card.dataset.price250g;
+        const priceEl = card.querySelector<HTMLElement>('[data-roast-card-price]');
+        const unitEl = card.querySelector<HTMLElement>('[data-roast-card-unit]');
+        if (priceEl && raw) priceEl.textContent = `€${Number(raw).toFixed(2)}`;
+        if (unitEl) unitEl.textContent = `/ ${weight}`;
+      });
+    };
+
+    const updateFilter = () => {
+      let visible = 0;
+      cards.forEach((card) => {
+        const show = processFilter === 'All' || card.dataset.process === processFilter;
+        card.hidden = !show;
+        if (show) visible += 1;
+      });
+      if (countEl) {
+        countEl.textContent = `${visible} ${visible === 1 ? 'lot' : 'lots'} available`;
+      }
+    };
+
+    weightBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        weight = btn.dataset.roastWeight === '1kg' ? '1kg' : '250g';
+        weightBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        updatePrices();
+      });
+    });
+
+    processBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        processFilter = btn.dataset.roastProcessFilter || 'All';
+        processBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        updateFilter();
+      });
+    });
+
+    cards.forEach((card) => {
+      const addBtn = card.querySelector<HTMLButtonElement>('[data-roast-card-add]');
+      let count = 0;
+      addBtn?.addEventListener('click', () => {
+        count += 1;
+        window.dispatchEvent(
+          new CustomEvent('roast:bag-add', {
+            detail: { lot: card.dataset.lotName, weight, quantity: 1 },
+          }),
+        );
+        addBtn.textContent = `In Bag (${count})`;
+        addBtn.classList.add('is-added');
+      });
+    });
+  });
+</script>
+
+<style>
+  .roast-lots {
+    background-color: var(--roast-bg);
+    color: var(--roast-ink);
+    padding: 3.5rem 1.25rem;
+    border-bottom: 1px solid var(--roast-line);
+  }
+
+  .roast-lots--parchment {
+    background-color: var(--roast-parchment);
+  }
+
+  .roast-lots--bordered {
+    border: 1px solid var(--roast-line);
+  }
+
+  .roast-lots--sm {
+    padding: 2.25rem 1.25rem;
+  }
+
+  .roast-lots--lg {
+    padding: 4.5rem 1.25rem;
+  }
+
+  .roast-lots__inner {
+    max-width: var(--roast-container);
+    margin: 0 auto;
+  }
+
+  .roast-lots__header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1.25rem;
+    margin-bottom: 1.4rem;
+  }
+
+  .roast-lots__title {
+    margin: 0.45rem 0 0;
+    font-family: var(--roast-font-display);
+    font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+    font-weight: 600;
+    line-height: 1.1;
+  }
+
+  .roast-lots__controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.85rem;
+  }
+
+  .roast-lots__weight-toggle {
+    display: inline-flex;
+    padding: 3px;
+    border: 1px solid var(--roast-line-strong);
+    border-radius: var(--roast-r-sm);
+    background-color: var(--roast-card);
+    gap: 3px;
+  }
+
+  .roast-lots__seg {
+    min-height: 40px;
+    padding: 0.4rem 0.85rem;
+    border: 0;
+    border-radius: var(--roast-r-xs);
+    background: transparent;
+    color: var(--roast-muted);
+    font-family: var(--roast-font-mono);
+    font-size: 0.78rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .roast-lots__seg[aria-pressed='true'] {
+    background-color: var(--roast-ink);
+    color: var(--roast-bg);
+    font-weight: 600;
+  }
+
+  .roast-lots__view-all {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 0.75rem;
+    font-family: var(--roast-font-mono);
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--roast-terracotta);
+    text-decoration: none;
+  }
+
+  .roast-lots__view-all:hover {
+    text-decoration: underline;
+  }
+
+  .roast-lots__filters {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1.65rem;
+  }
+
+  .roast-lots__filter {
+    min-height: 44px;
+    padding: 0.45rem 0.9rem;
+    border: 1px solid var(--roast-line-strong);
+    border-radius: var(--roast-r-sm);
+    background-color: var(--roast-card);
+    color: var(--roast-ink);
+    font-family: var(--roast-font-mono);
+    font-size: 0.78rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+  }
+
+  .roast-lots__filter:hover {
+    border-color: var(--roast-ink);
+  }
+
+  .roast-lots__filter[aria-pressed='true'] {
+    background-color: var(--roast-terracotta);
+    border-color: var(--roast-terracotta);
+    color: var(--roast-on-accent);
+    font-weight: 600;
+  }
+
+  .roast-lots__count {
+    margin-left: auto;
+    font-family: var(--roast-font-mono);
+    font-size: 0.78rem;
+    color: var(--roast-muted);
+  }
+
+  .roast-lots__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 1.35rem;
+  }
+
+  .roast-card {
+    --card-stamp: var(--roast-terracotta);
+    display: flex;
+    flex-direction: column;
+    background-color: var(--roast-card);
+    border: 1px solid var(--roast-line-strong);
+    border-radius: var(--roast-r-sm);
+    overflow: hidden;
+    transition: transform 0.2s ease, border-color 0.2s ease;
+  }
+
+  .roast-card:hover {
+    border-color: var(--roast-ink);
+    transform: translateY(-2px);
+  }
+
+  .roast-card--cobalt { --card-stamp: var(--roast-cobalt); }
+  .roast-card--sage { --card-stamp: var(--roast-sage); }
+  .roast-card--ochre { --card-stamp: var(--roast-ochre); }
+  .roast-card--plum { --card-stamp: var(--roast-plum); }
+  .roast-card--terracotta { --card-stamp: var(--roast-terracotta); }
+
+  .roast-card__stamp-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.55rem 1.1rem;
+    background-color: var(--card-stamp);
+    color: var(--roast-on-accent);
+    font-family: var(--roast-font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .roast-card__body {
+    padding: 1.2rem 1.15rem 1rem;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .roast-card__badges {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .roast-card__badge {
+    padding: 0.18rem 0.5rem;
+    border: 1px solid var(--roast-line-strong);
+    border-radius: 2px;
+    font-family: var(--roast-font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--roast-ink);
+    background-color: var(--roast-parchment);
+  }
+
+  .roast-card__badge--muted {
+    background-color: transparent;
+    color: var(--roast-muted);
+  }
+
+  .roast-card__sca {
+    margin-left: auto;
+    font-family: var(--roast-font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--card-stamp);
+  }
+
+  .roast-card__name {
+    margin: 0;
+    font-family: var(--roast-font-display);
+    font-size: 1.45rem;
+    font-weight: 600;
+    line-height: 1.15;
+  }
+
+  .roast-card__link {
+    color: var(--roast-ink);
+    text-decoration: none;
+  }
+
+  .roast-card__link:hover {
+    color: var(--card-stamp);
+    text-decoration: underline;
+  }
+
+  .roast-card__producer {
+    margin: 0.25rem 0 0.9rem;
+    font-size: 0.875rem;
+    color: var(--roast-muted);
+  }
+
+  .roast-card__notes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-bottom: 1rem;
+  }
+
+  .roast-card__note {
+    padding: 0.2rem 0.55rem;
+    border: 1px solid var(--roast-line);
+    border-radius: 2px;
+    background-color: var(--roast-bg);
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--roast-ink);
+  }
+
+  .roast-card__specs {
+    margin: auto 0 0;
+    padding-top: 0.85rem;
+    border-top: 1px dashed var(--roast-line-strong);
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .roast-card__specs dt {
+    font-family: var(--roast-font-mono);
+    font-size: 0.62rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--roast-muted);
+  }
+
+  .roast-card__specs dd {
+    margin: 0.12rem 0 0;
+    font-family: var(--roast-font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--roast-ink);
+  }
+
+  .roast-card__footer {
+    padding: 0.9rem 1.15rem;
+    border-top: 1px solid var(--roast-line);
+    background-color: var(--roast-bg);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .roast-card__price {
+    font-family: var(--roast-font-display);
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: var(--roast-ink);
+  }
+
+  .roast-card__unit {
+    font-family: var(--roast-font-mono);
+    font-size: 0.72rem;
+    color: var(--roast-muted);
+    margin-left: 0.2rem;
+  }
+
+  .roast-card__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .roast-card__spec-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 0.65rem;
+    border: 1px solid var(--roast-line-strong);
+    border-radius: var(--roast-r-sm);
+    font-family: var(--roast-font-mono);
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--roast-ink);
+    text-decoration: none;
+  }
+
+  .roast-card__spec-link:hover {
+    background-color: var(--roast-parchment);
+  }
+
+  .roast-card__add {
+    min-height: 44px;
+    padding: 0.5rem 0.9rem;
+    border: 1px solid var(--roast-ink);
+    border-radius: var(--roast-r-sm);
+    background-color: var(--roast-ink);
+    color: var(--roast-bg);
+    font-family: var(--roast-font-mono);
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  }
+
+  .roast-card__add:hover,
+  .roast-card__add.is-added {
+    background-color: var(--roast-terracotta);
+    border-color: var(--roast-terracotta);
+    color: var(--roast-on-accent);
+  }
+</style>

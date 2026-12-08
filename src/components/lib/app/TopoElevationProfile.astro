@@ -1,0 +1,757 @@
+---
+/**
+ * TopoElevationProfile — Interactive SVG alpine ridge elevation profile & waypoint scrubber.
+ * Switch between up to 3 high-mountain routes, scrub along the ridge with a range slider,
+ * step buttons, or clickable SVG waypoints to inspect live altitude, distance, slope grade,
+ * water/refuge availability, and terrain notes.
+ *
+ * @param {TopoRoute[]} routes - Routes available in the elevation profile switcher.
+ * @param {string} initialSlug - Slug of the route displayed on initial render.
+ * @param {boolean} showSwitcher - Whether to show the route selector tabs (default true).
+ * @param {string} heading - Section heading text.
+ * @param {string} class - Additional CSS class applied to the root section.
+ */
+import '../templates/alpine-atlas/topo-theme.css';
+import { topoRoutesData, type TopoRoute } from '../templates/alpine-atlas/data';
+
+interface Props {
+  routes?: TopoRoute[];
+  initialSlug?: string;
+  showSwitcher?: boolean;
+  heading?: string;
+  class?: string;
+}
+
+const {
+  routes = topoRoutesData.slice(0, 3),
+  initialSlug,
+  showSwitcher = true,
+  heading = 'Interactive Ridge Elevation Profile',
+  class: className = '',
+} = Astro.props;
+
+const activeRoute = routes.find((r) => r.slug === initialSlug) ?? routes[0];
+const initialWp = activeRoute.waypoints[Math.min(7, activeRoute.waypoints.length - 1)];
+
+// Helper to compute SVG geometry for SSR initial render (matches client script math)
+const W = 800;
+const H = 260;
+const PAD_L = 56;
+const PAD_R = 24;
+const PAD_T = 26;
+const PAD_B = 34;
+
+function buildProfileGeometry(route: TopoRoute) {
+  const alts = route.waypoints.map((w) => w.altitudeM);
+  const rawMin = Math.min(...alts);
+  const rawMax = Math.max(...alts);
+  const minAlt = Math.floor((rawMin - 120) / 200) * 200;
+  const maxAlt = Math.ceil((rawMax + 120) / 200) * 200;
+  const spanAlt = Math.max(200, maxAlt - minAlt);
+  const maxKm = Math.max(1, route.waypoints[route.waypoints.length - 1]?.km ?? route.distanceKm);
+
+  const points = route.waypoints.map((w) => {
+    const x = PAD_L + (w.km / maxKm) * (W - PAD_L - PAD_R);
+    const y = PAD_T + (1 - (w.altitudeM - minAlt) / spanAlt) * (H - PAD_T - PAD_B);
+    return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), wp: w };
+  });
+
+  const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+  const baseY = H - PAD_B;
+  const areaPath = `${linePath} L ${points[points.length - 1].x} ${baseY} L ${points[0].x} ${baseY} Z`;
+
+  const gridLines = [0, 0.25, 0.5, 0.75, 1].map((t) => {
+    const alt = Math.round(minAlt + spanAlt * t);
+    const y = Number((PAD_T + (1 - t) * (H - PAD_T - PAD_B)).toFixed(1));
+    return { alt, y };
+  });
+
+  return { points, linePath, areaPath, gridLines, baseY };
+}
+
+const initGeo = buildProfileGeometry(activeRoute);
+const initPt = initGeo.points[initialWp.index] ?? initGeo.points[0];
+const routesJson = JSON.stringify(routes);
+---
+
+<section
+  class:list={['topo-surface topo-profile', className]}
+  aria-labelledby="topo-profile-heading"
+  data-topo-profile
+  data-routes={routesJson}
+  data-initial-slug={activeRoute.slug}
+  data-initial-index={String(initialWp.index)}
+>
+  <div class="topo-container">
+    <div class="topo-profile__header">
+      <div>
+        <p class="topo-eyebrow">ALTIMETRY & WAYPOINT TELEMETRY</p>
+        <h2 id="topo-profile-heading" class="topo-heading topo-profile__title">{heading}</h2>
+      </div>
+
+      {showSwitcher && routes.length > 1 && (
+        <div class="topo-profile__switcher" role="tablist" aria-label="Choose alpine route profile">
+          {routes.map((r) => {
+            const isSelected = r.slug === activeRoute.slug;
+            return (
+              <button
+                type="button"
+                role="tab"
+                class:list={['topo-profile__route-btn', { 'is-active': isSelected }]}
+                aria-selected={isSelected ? 'true' : 'false'}
+                data-topo-route-tab={r.slug}
+              >
+                <span class="topo-mono topo-profile__route-code">{r.code}</span>
+                <span class="topo-profile__route-name">{r.name.split(' via ')[0].split(' & ')[0]}</span>
+                <span class={`topo-grade topo-grade--${r.sacGrade}`}>{r.sacGrade}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+
+    <div class="topo-profile__panel">
+      <div class="topo-profile__meta-bar topo-mono">
+        <span data-topo-p="routeTitle">{activeRoute.code} · {activeRoute.name}</span>
+        <span data-topo-p="routeStats">
+          {activeRoute.distanceKm.toFixed(1)} km · +{activeRoute.elevationGainM} m · Max {activeRoute.maxSummitM} m
+        </span>
+      </div>
+
+      <div class="topo-profile__chart-wrap">
+        <svg
+          class="topo-profile__svg"
+          viewBox={`0 0 ${W} ${H}`}
+          role="img"
+          aria-label={`Elevation profile graph for ${activeRoute.name}`}
+          data-topo-p-svg
+        >
+          <defs>
+            <linearGradient id="topo-ridge-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="var(--topo-pine)" stop-opacity="0.28" />
+              <stop offset="100%" stop-color="var(--topo-pine)" stop-opacity="0.03" />
+            </linearGradient>
+          </defs>
+
+          <!-- Horizontal altitude gridlines -->
+          <g data-topo-p-grid>
+            {initGeo.gridLines.map((g) => (
+              <g>
+                <line x1={PAD_L} y1={g.y} x2={W - PAD_R} y2={g.y} stroke="var(--topo-line)" stroke-width="1" stroke-dasharray="3 3" />
+                <text x={PAD_L - 8} y={g.y + 3} text-anchor="end" font-family="var(--topo-font-mono)" font-size="10" fill="var(--topo-muted)">
+                  {g.alt}m
+                </text>
+              </g>
+            ))}
+          </g>
+
+          <!-- Shaded ridge area & contour line -->
+          <path d={initGeo.areaPath} fill="url(#topo-ridge-fill)" data-topo-p-area />
+          <path d={initGeo.linePath} fill="none" stroke="var(--topo-pine)" stroke-width="2.5" stroke-linejoin="round" data-topo-p-line />
+
+          <!-- Moving vertical crosshair -->
+          <line
+            x1={initPt.x}
+            y1={PAD_T}
+            x2={initPt.x}
+            y2={initGeo.baseY}
+            stroke="var(--topo-ochre)"
+            stroke-width="1.5"
+            stroke-dasharray="4 3"
+            data-topo-p-crosshair
+          />
+
+          <!-- Clickable waypoint dots -->
+          <g data-topo-p-dots>
+            {initGeo.points.map((pt) => {
+              const isCurrent = pt.wp.index === initialWp.index;
+              const hasWater = pt.wp.water !== 'none';
+              return (
+                <circle
+                  cx={pt.x}
+                  cy={pt.y}
+                  r={isCurrent ? 6 : 4}
+                  fill={hasWater ? 'var(--topo-water)' : 'var(--topo-card)'}
+                  stroke="var(--topo-pine)"
+                  stroke-width="2"
+                  class:list={['topo-profile__dot', { 'is-active': isCurrent }]}
+                  data-wp-index={pt.wp.index}
+                  tabindex="0"
+                  role="button"
+                  aria-label={`${pt.wp.name}, ${pt.wp.altitudeM} meters at ${pt.wp.km} kilometers`}
+                />
+              );
+            })}
+          </g>
+
+          <!-- Active beacon halo -->
+          <circle
+            cx={initPt.x}
+            cy={initPt.y}
+            r="9"
+            fill="none"
+            stroke="var(--topo-beacon)"
+            stroke-width="2.5"
+            data-topo-p-beacon
+          />
+
+          <!-- Distance axis labels -->
+          <g data-topo-p-xaxis font-family="var(--topo-font-mono)" font-size="10" fill="var(--topo-muted)">
+            <text x={PAD_L} y={H - 10} text-anchor="start">0.0 km</text>
+            <text x={PAD_L + (W - PAD_L - PAD_R) / 2} y={H - 10} text-anchor="middle">
+              {(activeRoute.distanceKm / 2).toFixed(1)} km
+            </text>
+            <text x={W - PAD_R} y={H - 10} text-anchor="end">{activeRoute.distanceKm.toFixed(1)} km</text>
+          </g>
+        </svg>
+      </div>
+
+      <!-- Scrubber bar -->
+      <div class="topo-profile__scrubber">
+        <button type="button" class="topo-profile__step-btn" aria-label="Previous waypoint" data-topo-p-prev>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+        </button>
+
+        <div class="topo-profile__slider-group">
+          <label class="topo-profile__slider-label topo-mono" for="topo-scrubber-range">
+            <span>SCRUB RIDGE WAYPOINT</span>
+            <span data-topo-p="wpCounter">
+              WP {String(initialWp.index + 1).padStart(2, '0')} / {String(activeRoute.waypoints.length).padStart(2, '0')}
+            </span>
+          </label>
+          <input
+            id="topo-scrubber-range"
+            type="range"
+            class="topo-profile__range"
+            min="0"
+            max={String(activeRoute.waypoints.length - 1)}
+            value={String(initialWp.index)}
+            step="1"
+            aria-label="Scrub along route elevation waypoints"
+            data-topo-p-range
+          />
+        </div>
+
+        <button type="button" class="topo-profile__step-btn" aria-label="Next waypoint" data-topo-p-next>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <polyline points="9 18 15 12 9 6" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Live Telemetry Readout -->
+      <div class="topo-profile__telemetry" aria-live="polite">
+        <div class="topo-profile__wp-head">
+          <div>
+            <span class="topo-mono topo-profile__wp-label">ACTIVE WAYPOINT</span>
+            <h3 class="topo-heading topo-profile__wp-name" data-topo-p="wpName">{initialWp.name}</h3>
+          </div>
+          <span class="topo-profile__water-badge topo-mono" data-topo-p="wpWater">
+            {initialWp.refuge
+              ? `Refuge · ${initialWp.refuge}`
+              : initialWp.water === 'none'
+                ? 'Dry Sector · Carry Water'
+                : `Water · ${initialWp.water.toUpperCase()}`}
+          </span>
+        </div>
+
+        <dl class="topo-profile__metrics">
+          <div>
+            <dt>Altitude</dt>
+            <dd class="topo-mono topo-profile__metric-big" data-topo-p="wpAlt">{initialWp.altitudeM.toLocaleString('en-US')} m</dd>
+          </div>
+          <div>
+            <dt>Distance</dt>
+            <dd class="topo-mono topo-profile__metric-big" data-topo-p="wpKm">{initialWp.km.toFixed(1)} km</dd>
+          </div>
+          <div>
+            <dt>Leg Slope</dt>
+            <dd class="topo-mono topo-profile__metric-big" data-topo-p="wpSlope">
+              {initialWp.slopePct > 0 ? `+${initialWp.slopePct}%` : `${initialWp.slopePct}%`}
+            </dd>
+          </div>
+          <div>
+            <dt>Terrain Surface</dt>
+            <dd class="topo-profile__metric-text" data-topo-p="wpTerrain">{initialWp.terrain}</dd>
+          </div>
+        </dl>
+
+        <p class="topo-profile__note">
+          <strong class="topo-mono">FIELD NOTE:</strong>{' '}
+          <span data-topo-p="wpNote">{initialWp.note}</span>
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import type { TopoRoute } from '../templates/alpine-atlas/data';
+
+  const W = 800;
+  const H = 260;
+  const PAD_L = 56;
+  const PAD_R = 24;
+  const PAD_T = 26;
+  const PAD_B = 34;
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  document.querySelectorAll<HTMLElement>('[data-topo-profile]').forEach((root) => {
+    if (root.dataset.topoBound === 'true') return;
+    root.dataset.topoBound = 'true';
+
+    let routes: TopoRoute[] = [];
+    try {
+      routes = JSON.parse(root.dataset.routes || '[]') as TopoRoute[];
+    } catch {
+      return;
+    }
+    if (!routes.length) return;
+
+    let currentRoute = routes.find((r) => r.slug === root.dataset.initialSlug) || routes[0];
+    let currentIndex = Number(root.dataset.initialIndex || '0');
+    let currentPoints: Array<{ x: number; y: number }> = [];
+
+    const tabs = root.querySelectorAll<HTMLButtonElement>('[data-topo-route-tab]');
+    const range = root.querySelector<HTMLInputElement>('[data-topo-p-range]');
+    const prevBtn = root.querySelector<HTMLButtonElement>('[data-topo-p-prev]');
+    const nextBtn = root.querySelector<HTMLButtonElement>('[data-topo-p-next]');
+    const gridEl = root.querySelector<SVGGElement>('[data-topo-p-grid]');
+    const areaEl = root.querySelector<SVGPathElement>('[data-topo-p-area]');
+    const lineEl = root.querySelector<SVGPathElement>('[data-topo-p-line]');
+    const dotsEl = root.querySelector<SVGGElement>('[data-topo-p-dots]');
+    const crosshairEl = root.querySelector<SVGLineElement>('[data-topo-p-crosshair]');
+    const beaconEl = root.querySelector<SVGCircleElement>('[data-topo-p-beacon]');
+    const xaxisEl = root.querySelector<SVGGElement>('[data-topo-p-xaxis]');
+
+    const setField = (key: string, value: string) => {
+      const el = root.querySelector<HTMLElement>(`[data-topo-p="${key}"]`);
+      if (el) el.textContent = value;
+    };
+
+    const updateWaypoint = (idx: number) => {
+      const clamped = Math.max(0, Math.min(currentRoute.waypoints.length - 1, idx));
+      currentIndex = clamped;
+      const wp = currentRoute.waypoints[clamped];
+      const pt = currentPoints[clamped];
+
+      if (range) range.value = String(clamped);
+
+      if (pt && crosshairEl && beaconEl) {
+        crosshairEl.setAttribute('x1', String(pt.x));
+        crosshairEl.setAttribute('x2', String(pt.x));
+        beaconEl.setAttribute('cx', String(pt.x));
+        beaconEl.setAttribute('cy', String(pt.y));
+      }
+
+      dotsEl?.querySelectorAll<SVGCircleElement>('circle').forEach((dot, i) => {
+        const active = i === clamped;
+        dot.classList.toggle('is-active', active);
+        dot.setAttribute('r', active ? '6' : '4');
+      });
+
+      setField('wpCounter', `WP ${String(clamped + 1).padStart(2, '0')} / ${String(currentRoute.waypoints.length).padStart(2, '0')}`);
+      setField('wpName', wp.name);
+      setField('wpAlt', `${wp.altitudeM.toLocaleString('en-US')} m`);
+      setField('wpKm', `${wp.km.toFixed(1)} km`);
+      setField('wpSlope', wp.slopePct > 0 ? `+${wp.slopePct}%` : `${wp.slopePct}%`);
+      setField('wpTerrain', wp.terrain);
+      setField('wpNote', wp.note);
+
+      const waterEl = root.querySelector<HTMLElement>('[data-topo-p="wpWater"]');
+      if (waterEl) {
+        if (wp.refuge) {
+          waterEl.textContent = `Refuge · ${wp.refuge}`;
+          waterEl.dataset.state = 'refuge';
+        } else if (wp.water === 'none') {
+          waterEl.textContent = 'Dry Sector · Carry Water';
+          waterEl.dataset.state = 'dry';
+        } else {
+          waterEl.textContent = `Water · ${wp.water.toUpperCase()}`;
+          waterEl.dataset.state = 'water';
+        }
+      }
+    };
+
+    const renderRoute = (route: TopoRoute, targetIndex?: number) => {
+      currentRoute = route;
+      const alts = route.waypoints.map((w) => w.altitudeM);
+      const minAlt = Math.floor((Math.min(...alts) - 120) / 200) * 200;
+      const maxAlt = Math.ceil((Math.max(...alts) + 120) / 200) * 200;
+      const spanAlt = Math.max(200, maxAlt - minAlt);
+      const maxKm = Math.max(1, route.waypoints[route.waypoints.length - 1]?.km ?? route.distanceKm);
+      const baseY = H - PAD_B;
+
+      currentPoints = route.waypoints.map((w) => ({
+        x: Number((PAD_L + (w.km / maxKm) * (W - PAD_L - PAD_R)).toFixed(1)),
+        y: Number((PAD_T + (1 - (w.altitudeM - minAlt) / spanAlt) * (H - PAD_T - PAD_B)).toFixed(1)),
+      }));
+
+      const linePath = currentPoints.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+      const areaPath = `${linePath} L ${currentPoints[currentPoints.length - 1].x} ${baseY} L ${currentPoints[0].x} ${baseY} Z`;
+
+      areaEl?.setAttribute('d', areaPath);
+      lineEl?.setAttribute('d', linePath);
+
+      if (gridEl) {
+        gridEl.innerHTML = '';
+        [0, 0.25, 0.5, 0.75, 1].forEach((t) => {
+          const alt = Math.round(minAlt + spanAlt * t);
+          const y = Number((PAD_T + (1 - t) * (H - PAD_T - PAD_B)).toFixed(1));
+          const line = document.createElementNS(SVG_NS, 'line');
+          line.setAttribute('x1', String(PAD_L));
+          line.setAttribute('y1', String(y));
+          line.setAttribute('x2', String(W - PAD_R));
+          line.setAttribute('y2', String(y));
+          line.setAttribute('stroke', 'var(--topo-line)');
+          line.setAttribute('stroke-width', '1');
+          line.setAttribute('stroke-dasharray', '3 3');
+
+          const text = document.createElementNS(SVG_NS, 'text');
+          text.setAttribute('x', String(PAD_L - 8));
+          text.setAttribute('y', String(y + 3));
+          text.setAttribute('text-anchor', 'end');
+          text.setAttribute('font-family', 'var(--topo-font-mono)');
+          text.setAttribute('font-size', '10');
+          text.setAttribute('fill', 'var(--topo-muted)');
+          text.textContent = `${alt}m`;
+
+          gridEl.append(line, text);
+        });
+      }
+
+      if (xaxisEl) {
+        const labels = xaxisEl.querySelectorAll('text');
+        if (labels[1]) labels[1].textContent = `${(route.distanceKm / 2).toFixed(1)} km`;
+        if (labels[2]) labels[2].textContent = `${route.distanceKm.toFixed(1)} km`;
+      }
+
+      if (dotsEl) {
+        dotsEl.innerHTML = '';
+        route.waypoints.forEach((wp, i) => {
+          const pt = currentPoints[i];
+          const c = document.createElementNS(SVG_NS, 'circle');
+          c.setAttribute('cx', String(pt.x));
+          c.setAttribute('cy', String(pt.y));
+          c.setAttribute('r', '4');
+          c.setAttribute('fill', wp.water !== 'none' ? 'var(--topo-water)' : 'var(--topo-card)');
+          c.setAttribute('stroke', 'var(--topo-pine)');
+          c.setAttribute('stroke-width', '2');
+          c.setAttribute('class', 'topo-profile__dot');
+          c.setAttribute('tabindex', '0');
+          c.setAttribute('role', 'button');
+          c.setAttribute('aria-label', `${wp.name}, ${wp.altitudeM} meters at ${wp.km} kilometers`);
+          c.addEventListener('click', () => updateWaypoint(i));
+          c.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              updateWaypoint(i);
+            }
+          });
+          dotsEl.appendChild(c);
+        });
+      }
+
+      if (range) {
+        range.max = String(route.waypoints.length - 1);
+      }
+
+      setField('routeTitle', `${route.code} · ${route.name}`);
+      setField('routeStats', `${route.distanceKm.toFixed(1)} km · +${route.elevationGainM} m · Max ${route.maxSummitM} m`);
+
+      tabs.forEach((tab) => {
+        const active = tab.dataset.topoRouteTab === route.slug;
+        tab.classList.toggle('is-active', active);
+        tab.setAttribute('aria-selected', String(active));
+      });
+
+      // Default to summit index if switching routes
+      const summitIdx = route.waypoints.reduce(
+        (best, w, i, arr) => (w.altitudeM > arr[best].altitudeM ? i : best),
+        0
+      );
+      updateWaypoint(targetIndex !== undefined ? targetIndex : summitIdx);
+    };
+
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const match = routes.find((r) => r.slug === tab.dataset.topoRouteTab);
+        if (match) renderRoute(match);
+      });
+    });
+
+    range?.addEventListener('input', () => {
+      updateWaypoint(Number(range.value));
+    });
+
+    prevBtn?.addEventListener('click', () => updateWaypoint(currentIndex - 1));
+    nextBtn?.addEventListener('click', () => updateWaypoint(currentIndex + 1));
+
+    renderRoute(currentRoute, currentIndex);
+  });
+</script>
+
+<style>
+  .topo-profile {
+    padding: clamp(2.5rem, 5vw, 4rem) 0;
+    background-color: var(--topo-bg);
+    color: var(--topo-ink);
+    border-bottom: 1px solid var(--topo-line);
+  }
+
+  .topo-profile__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.25rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .topo-profile__title {
+    font-size: clamp(1.85rem, 3.6vw, 2.7rem);
+  }
+
+  .topo-profile__switcher {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .topo-profile__route-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.4rem 0.75rem;
+    border: 1px solid var(--topo-line-strong);
+    border-radius: 2px;
+    background: var(--topo-card);
+    color: var(--topo-ink);
+    cursor: pointer;
+    font-size: 0.82rem;
+    transition: background-color 0.18s ease, border-color 0.18s ease;
+  }
+
+  .topo-profile__route-btn:hover {
+    background: var(--topo-sheet);
+  }
+
+  .topo-profile__route-btn.is-active {
+    background: var(--topo-pine);
+    border-color: var(--topo-pine);
+    color: var(--topo-on-pine);
+  }
+
+  .topo-profile__route-btn.is-active .topo-grade {
+    background: rgba(255, 255, 255, 0.18);
+    color: var(--topo-on-pine);
+    border-color: rgba(255, 255, 255, 0.35);
+  }
+
+  .topo-profile__route-code {
+    font-size: 0.72rem;
+    font-weight: 700;
+    opacity: 0.85;
+  }
+
+  .topo-profile__route-name {
+    font-weight: 600;
+  }
+
+  .topo-profile__panel {
+    background: var(--topo-card);
+    border: 1px solid var(--topo-line-strong);
+  }
+
+  .topo-profile__meta-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.65rem 1rem;
+    background: var(--topo-sheet);
+    border-bottom: 1px solid var(--topo-line);
+    font-size: 0.74rem;
+    color: var(--topo-muted);
+    letter-spacing: 0.05em;
+  }
+
+  .topo-profile__chart-wrap {
+    padding: 1rem 1rem 0.5rem;
+    overflow-x: auto;
+  }
+
+  .topo-profile__svg {
+    display: block;
+    width: 100%;
+    min-width: 520px;
+    height: auto;
+  }
+
+  .topo-profile__svg :global(.topo-profile__dot) {
+    cursor: pointer;
+    transition: r 0.15s ease;
+  }
+
+  .topo-profile__scrubber {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.85rem 1rem;
+    background: var(--topo-sheet);
+    border-top: 1px solid var(--topo-line);
+    border-bottom: 1px solid var(--topo-line);
+  }
+
+  .topo-profile__step-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border: 1px solid var(--topo-line-strong);
+    border-radius: 2px;
+    background: var(--topo-card);
+    color: var(--topo-ink);
+    cursor: pointer;
+  }
+
+  .topo-profile__step-btn:hover {
+    background: var(--topo-pine);
+    border-color: var(--topo-pine);
+    color: var(--topo-on-pine);
+  }
+
+  .topo-profile__slider-group {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .topo-profile__slider-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    color: var(--topo-muted);
+    margin-bottom: 0.35rem;
+  }
+
+  .topo-profile__range {
+    width: 100%;
+    accent-color: var(--topo-pine);
+    cursor: pointer;
+    height: 22px;
+  }
+
+  .topo-profile__telemetry {
+    padding: 1.15rem 1.25rem;
+  }
+
+  .topo-profile__wp-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+
+  .topo-profile__wp-label {
+    display: block;
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    color: var(--topo-muted);
+    margin-bottom: 0.15rem;
+  }
+
+  .topo-profile__wp-name {
+    font-size: clamp(1.35rem, 2.6vw, 1.8rem);
+  }
+
+  .topo-profile__water-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.35rem 0.65rem;
+    border-radius: 2px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    background: var(--topo-water-soft);
+    color: var(--topo-water);
+    border: 1px solid var(--topo-water);
+  }
+
+  .topo-profile__water-badge[data-state='dry'] {
+    background: var(--topo-ochre-soft);
+    color: var(--topo-ochre-text);
+    border-color: var(--topo-ochre);
+  }
+
+  .topo-profile__water-badge[data-state='refuge'] {
+    background: var(--topo-pine-soft);
+    color: var(--topo-pine);
+    border-color: var(--topo-pine);
+  }
+
+  .topo-profile__metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+    margin: 0 0 1rem;
+    padding: 0.9rem 0;
+    border-top: 1px solid var(--topo-line);
+    border-bottom: 1px solid var(--topo-line);
+  }
+
+  .topo-profile__metrics dt {
+    font-family: var(--topo-font-mono);
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--topo-muted);
+    margin-bottom: 0.2rem;
+  }
+
+  .topo-profile__metrics dd {
+    margin: 0;
+  }
+
+  .topo-profile__metric-big {
+    font-family: var(--topo-font-display);
+    font-size: 1.65rem;
+    font-weight: 700;
+    color: var(--topo-ink);
+    line-height: 1.05;
+  }
+
+  .topo-profile__metric-text {
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--topo-ink);
+  }
+
+  .topo-profile__note {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--topo-muted);
+  }
+
+  .topo-profile__note strong {
+    color: var(--topo-pine);
+    font-size: 0.76rem;
+    letter-spacing: 0.06em;
+  }
+
+  @media (max-width: 720px) {
+    .topo-profile__metrics {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>

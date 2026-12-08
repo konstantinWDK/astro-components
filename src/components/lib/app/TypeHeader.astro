@@ -1,0 +1,494 @@
+---
+/**
+ * TypeHeader — Radical Swiss editorial header for FORMA FOUNDRY.
+ * Features geometric foundry mark, catalog index readout, sharp nav links
+ * with active indicator, light/dark specimen invert toggle, trial fonts CTA,
+ * and an accessible mobile menu disclosure.
+ *
+ * @param {TypeRouteMap} routes - Page route map.
+ * @param {string} currentPath - Active route path for aria-current.
+ * @param {TypeBrand} brand - Foundry brand metadata.
+ * @param {string} variant - Surface style (sticky|solid|minimal).
+ * @param {string} size - Header height (sm|md|lg).
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: <header> + <nav aria-label>, aria-current="page" marked
+ * with both an ultramarine geometric indicator and bottom rule (not color alone),
+ * invert toggle announces state via aria-pressed, mobile drawer closes on Escape.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import '../templates/type-foundry/type-theme.css';
+import {
+  typeRoutes,
+  typeBrand,
+  type TypeRouteMap,
+  type TypeBrand,
+} from '../templates/type-foundry/data';
+
+interface Props extends HTMLAttributes<'header'> {
+  routes?: TypeRouteMap;
+  currentPath?: string;
+  brand?: TypeBrand;
+  variant?: 'sticky' | 'solid' | 'minimal';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  routes = typeRoutes,
+  currentPath = typeRoutes.home,
+  brand = typeBrand,
+  variant = 'sticky',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+
+const trim = (p: string) => p.replace(/\/+$/, '');
+const navLinks = [
+  { index: '01', label: 'Typefaces', href: routes.typefaces },
+  { index: '02', label: 'Specimen', href: routes.specimen },
+  { index: '03', label: 'Licensing', href: routes.licensing },
+  { index: '04', label: 'In Use', href: routes.inUse },
+];
+
+const isActive = (href: string) => {
+  const cur = trim(currentPath);
+  const target = trim(href);
+  if (!target) return false;
+  return cur === target || (target !== trim(routes.home) && cur.startsWith(target));
+};
+---
+
+<header
+  class:list={['type-surface', 'type-header', `type-header--${variant}`, `type-header--${size}`, className]}
+  data-type-header
+  {...rest}
+>
+  <div class="type-header__inner">
+    <a class="type-header__brand" href={routes.home} aria-label={`${brand.name} — Home`}>
+      <svg
+        class="type-header__mark"
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+      >
+        <rect x="1" y="1" width="22" height="22" stroke="currentColor" stroke-width="1.5" />
+        <path d="M6 6H18V9.2H9.6V11.8H16V14.8H9.6V18.5H6V6Z" fill="currentColor" />
+        <rect x="14.5" y="15.5" width="3.5" height="3.5" fill="var(--type-accent)" />
+      </svg>
+      <span class="type-header__wordmark">{brand.name}</span>
+      <span class="type-header__index">
+        {brand.edition}
+        <span class="type-header__index-sep" aria-hidden="true">/</span>
+        {String(brand.catalogCount).padStart(2, '0')} FAMILIES
+      </span>
+    </a>
+
+    <nav class="type-header__nav" aria-label="Primary foundry navigation">
+      <ul>
+        {navLinks.map((item) => (
+          <li>
+            <a href={item.href} aria-current={isActive(item.href) ? 'page' : undefined}>
+              <span class="type-header__num" aria-hidden="true">{item.index}</span>
+              <span>{item.label}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+
+    <div class="type-header__tools">
+      <button
+        type="button"
+        class="type-header__invert"
+        aria-pressed="false"
+        aria-label="Invert light and dark specimen mode"
+        data-type-theme-toggle
+      >
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <circle cx="8" cy="8" r="6.25" stroke="currentColor" stroke-width="1.5" />
+          <path d="M8 1.75A6.25 6.25 0 0 1 8 14.25V1.75Z" fill="currentColor" />
+        </svg>
+        <span data-type-theme-label>Invert</span>
+      </button>
+
+      <a class="type-header__trial" href={`${routes.inUse}#trial-pack`}>
+        <span>Trial Fonts</span>
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M4 12L12 4M12 4H6M12 4V10" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" />
+        </svg>
+      </a>
+
+      <button
+        type="button"
+        class="type-header__burger"
+        aria-expanded="false"
+        aria-controls="type-mobile-drawer"
+        aria-label="Open navigation menu"
+        data-type-burger
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+          <path d="M3 7H21M3 12H21M3 17H21" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <nav
+    id="type-mobile-drawer"
+    class="type-header__mobile"
+    aria-label="Mobile foundry navigation"
+    hidden
+    data-type-mobile
+  >
+    <ul>
+      {navLinks.map((item) => (
+        <li>
+          <a href={item.href} aria-current={isActive(item.href) ? 'page' : undefined}>
+            <span class="type-header__num" aria-hidden="true">{item.index}</span>
+            <span>{item.label}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+    <div class="type-header__mobile-actions">
+      <a class="type-header__trial type-header__trial--block" href={`${routes.inUse}#trial-pack`}>
+        Download Trial Font Pack
+      </a>
+    </div>
+  </nav>
+</header>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-type-header]').forEach((root) => {
+    if (root.dataset.bound === '1') return;
+    root.dataset.bound = '1';
+
+    const toggleBtn = root.querySelector<HTMLButtonElement>('[data-type-theme-toggle]');
+    const labelEl = root.querySelector<HTMLElement>('[data-type-theme-label]');
+    const burger = root.querySelector<HTMLButtonElement>('[data-type-burger]');
+    const mobile = root.querySelector<HTMLElement>('[data-type-mobile]');
+
+    const syncThemeUi = () => {
+      const isDark = document.documentElement.dataset.theme === 'dark';
+      toggleBtn?.setAttribute('aria-pressed', String(isDark));
+      if (labelEl) labelEl.textContent = isDark ? 'Chalk' : 'Invert';
+    };
+
+    syncThemeUi();
+
+    toggleBtn?.addEventListener('click', () => {
+      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next;
+      try {
+        localStorage.setItem('forma-foundry-theme', next);
+      } catch {
+        // Storage unavailable
+      }
+      document.querySelectorAll<HTMLElement>('[data-type-header]').forEach((hdr) => {
+        const b = hdr.querySelector<HTMLButtonElement>('[data-type-theme-toggle]');
+        const l = hdr.querySelector<HTMLElement>('[data-type-theme-label]');
+        const dark = next === 'dark';
+        b?.setAttribute('aria-pressed', String(dark));
+        if (l) l.textContent = dark ? 'Chalk' : 'Invert';
+      });
+    });
+
+    const setMenu = (open: boolean) => {
+      if (!burger || !mobile) return;
+      mobile.hidden = !open;
+      burger.setAttribute('aria-expanded', String(open));
+      burger.setAttribute('aria-label', open ? 'Close navigation menu' : 'Open navigation menu');
+    };
+
+    burger?.addEventListener('click', () => setMenu(mobile?.hidden ?? false));
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && mobile && !mobile.hidden) {
+        setMenu(false);
+        burger?.focus();
+      }
+    });
+  });
+</script>
+
+<style>
+  .type-header {
+    --th-height: 64px;
+    border-bottom: 1px solid var(--type-border-strong);
+    background: var(--type-bg);
+    color: var(--type-ink);
+    z-index: 60;
+  }
+
+  .type-header--sticky {
+    position: sticky;
+    top: 0;
+  }
+
+  .type-header--solid {
+    position: relative;
+  }
+
+  .type-header--minimal {
+    position: relative;
+    border-bottom-color: var(--type-border);
+  }
+
+  .type-header--sm {
+    --th-height: 54px;
+  }
+
+  .type-header--lg {
+    --th-height: 76px;
+  }
+
+  .type-header [hidden] {
+    display: none !important;
+  }
+
+  .type-header__inner {
+    display: flex;
+    align-items: stretch;
+    max-width: var(--type-max-w);
+    min-height: var(--th-height);
+    margin: 0 auto;
+    padding: 0 var(--type-gutter);
+  }
+
+  .type-header__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding-right: 1.5rem;
+    border-right: 1px solid var(--type-border);
+    color: var(--type-ink);
+    text-decoration: none;
+    min-height: 44px;
+  }
+
+  .type-header__mark {
+    flex-shrink: 0;
+  }
+
+  .type-header__wordmark {
+    font: 800 0.9375rem/1 var(--type-font-display);
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  .type-header__index {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--type-border);
+    background: var(--type-band);
+    color: var(--type-ink-2);
+    font: 600 0.6875rem/1 var(--type-font-mono);
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+  }
+
+  .type-header__index-sep {
+    color: var(--type-ink-3);
+  }
+
+  .type-header__nav {
+    display: flex;
+    align-items: stretch;
+    margin-left: 0.5rem;
+  }
+
+  .type-header__nav ul {
+    display: flex;
+    align-items: stretch;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .type-header__nav li {
+    display: flex;
+  }
+
+  .type-header__nav a {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 44px;
+    padding: 0 1rem;
+    color: var(--type-ink-2);
+    font: 600 0.8125rem/1 var(--type-font-sans);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-decoration: none;
+    transition: color 0.18s ease, background-color 0.18s ease;
+  }
+
+  .type-header__nav a:hover {
+    color: var(--type-ink);
+    background: var(--type-band);
+  }
+
+  .type-header__nav a[aria-current='page'] {
+    color: var(--type-ink);
+    font-weight: 700;
+  }
+
+  .type-header__nav a[aria-current='page']::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    background: var(--type-accent);
+  }
+
+  .type-header__nav a[aria-current='page']::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 3px;
+    background: var(--type-accent);
+  }
+
+  .type-header__num {
+    font: 600 0.6875rem/1 var(--type-font-mono);
+    color: var(--type-ink-3);
+  }
+
+  .type-header__tools {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+    padding-left: 1rem;
+  }
+
+  .type-header__invert {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 44px;
+    padding: 0 0.875rem;
+    border: 1px solid var(--type-border-strong);
+    background: var(--type-surface);
+    color: var(--type-ink);
+    font: 600 0.75rem/1 var(--type-font-mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background-color 0.18s ease, color 0.18s ease;
+  }
+
+  .type-header__invert:hover,
+  .type-header__invert[aria-pressed='true'] {
+    background: var(--type-invert-bg);
+    color: var(--type-invert-ink);
+  }
+
+  .type-header__trial {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 44px;
+    padding: 0 1.125rem;
+    border: 1px solid var(--type-accent);
+    background: var(--type-accent);
+    color: var(--type-on-accent);
+    font: 700 0.75rem/1 var(--type-font-mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 0.18s ease, border-color 0.18s ease;
+  }
+
+  .type-header__trial:hover {
+    background: var(--type-accent-hover);
+    border-color: var(--type-accent-hover);
+  }
+
+  .type-header__burger {
+    display: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--type-border-strong);
+    background: var(--type-surface);
+    color: var(--type-ink);
+    cursor: pointer;
+  }
+
+  .type-header__mobile {
+    border-top: 1px solid var(--type-border-strong);
+    background: var(--type-surface);
+    padding: 0.75rem var(--type-gutter) 1.25rem;
+  }
+
+  .type-header__mobile ul {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .type-header__mobile li {
+    border-bottom: 1px solid var(--type-border);
+  }
+
+  .type-header__mobile a {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 48px;
+    color: var(--type-ink);
+    font: 700 0.9375rem/1 var(--type-font-sans);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-decoration: none;
+  }
+
+  .type-header__mobile a[aria-current='page'] {
+    color: var(--type-accent);
+  }
+
+  .type-header__mobile-actions {
+    padding-top: 1rem;
+  }
+
+  .type-header__trial--block {
+    width: 100%;
+  }
+
+  .type-header a:focus-visible,
+  .type-header button:focus-visible {
+    outline: 2px solid var(--type-accent);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 1120px) {
+    .type-header__index {
+      display: none;
+    }
+  }
+
+  @media (max-width: 880px) {
+    .type-header__brand {
+      border-right: 0;
+      padding-right: 0;
+    }
+    .type-header__nav,
+    .type-header__tools .type-header__trial {
+      display: none;
+    }
+    .type-header__burger {
+      display: grid;
+    }
+  }
+</style>

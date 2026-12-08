@@ -1,0 +1,663 @@
+---
+/**
+ * TypeFamilyCatalog — Swiss brutalist typeface index table with category
+ * filters (All, Sans, Serif, Display, Mono) and expandable specimen rows.
+ * Each expanded row reveals a live mini editable preview line, interactive
+ * weight strip, OpenType features, and a direct link to the full specimen.
+ *
+ * @param {TypeFamily[]} families - Typeface catalog entries.
+ * @param {TypeRouteMap} routes - Foundry page routes.
+ * @param {boolean} filters - Whether to display category filter buttons.
+ * @param {number} limit - Optional max rows (for landing page teaser).
+ * @param {string} title - Section heading.
+ * @param {string} variant - Table density (full|teaser).
+ * @param {string} size - Padding scale (sm|md|lg).
+ * @param {string} class - Extra CSS class.
+ *
+ * Accessibility: Expand triggers are native buttons with aria-expanded and
+ * aria-controls; editable specimen previews use role="textbox" + aria-label;
+ * weight pills expose aria-pressed.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import '../templates/type-foundry/type-theme.css';
+import {
+  typeFamilies,
+  typeRoutes,
+  type TypeFamily,
+  type TypeRouteMap,
+} from '../templates/type-foundry/data';
+
+interface Props extends HTMLAttributes<'section'> {
+  families?: TypeFamily[];
+  routes?: TypeRouteMap;
+  filters?: boolean;
+  limit?: number;
+  title?: string;
+  eyebrow?: string;
+  variant?: 'full' | 'teaser';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  families = typeFamilies,
+  routes = typeRoutes,
+  filters = true,
+  limit,
+  title = 'Typeface Index',
+  eyebrow = 'CATALOG 01–06 · VARIABLE & STATIC RELEASES',
+  variant = 'full',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+
+const visibleFamilies = typeof limit === 'number' ? families.slice(0, limit) : families;
+const filterTabs = [
+  { id: 'all', label: 'All', count: visibleFamilies.length },
+  { id: 'sans', label: 'Sans', count: visibleFamilies.filter((f) => f.category === 'sans').length },
+  { id: 'serif', label: 'Serif', count: visibleFamilies.filter((f) => f.category === 'serif').length },
+  { id: 'display', label: 'Display', count: visibleFamilies.filter((f) => f.category === 'display').length },
+  { id: 'mono', label: 'Mono', count: visibleFamilies.filter((f) => f.category === 'mono').length },
+];
+---
+
+<section
+  class:list={[
+    'type-surface',
+    'type-catalog',
+    `type-catalog--${variant}`,
+    `type-catalog--${size}`,
+    className,
+  ]}
+  data-type-catalog
+  {...rest}
+>
+  <div class="type-catalog__inner">
+    <div class="type-catalog__head">
+      <div>
+        <p class="type-catalog__eyebrow">{eyebrow}</p>
+        <h2 class="type-catalog__title">{title}</h2>
+      </div>
+
+      {filters ? (
+        <div class="type-catalog__filters" role="toolbar" aria-label="Filter typefaces by classification">
+          {filterTabs.map((tab, idx) => (
+            <button
+              type="button"
+              class="type-catalog__filter"
+              aria-pressed={idx === 0 ? 'true' : 'false'}
+              data-cat-filter={tab.id}
+            >
+              <span>{tab.label}</span>
+              <span class="type-catalog__filter-num">{String(tab.count).padStart(2, '0')}</span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <a class="type-catalog__all-link" href={routes.typefaces}>
+          <span>View Full Catalog (0{families.length})</span>
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M3 8H13M13 8L9 4M13 8L9 12" stroke="currentColor" stroke-width="1.6" />
+          </svg>
+        </a>
+      )}
+    </div>
+
+    <!-- Column Header Row -->
+    <div class="type-catalog__table" role="region" aria-label="Typeface family index">
+      <div class="type-catalog__cols" aria-hidden="true">
+        <span>NO.</span>
+        <span>FAMILY</span>
+        <span>CLASSIFICATION</span>
+        <span>STYLES</span>
+        <span>VARIABLE AXES</span>
+        <span>FROM</span>
+        <span class="type-catalog__col-right">SPECIMEN</span>
+      </div>
+
+      <div class="type-catalog__rows">
+        {visibleFamilies.map((fam, index) => {
+          const drawerId = `type-drawer-${fam.slug}`;
+          const expanded = index === 0;
+          return (
+            <article
+              class="type-catalog__item"
+              data-cat-row
+              data-category={fam.category}
+            >
+              <div class="type-catalog__row">
+                <span class="type-catalog__code">{fam.code}</span>
+
+                <div class="type-catalog__name-cell">
+                  <a
+                    class="type-catalog__name"
+                    href={`${routes.specimen}?family=${fam.slug}`}
+                    style={`font-family: ${fam.cssFamily}; font-weight: ${fam.defaultWeight};`}
+                  >
+                    {fam.name}
+                  </a>
+                  <span class="type-catalog__designer">
+                    {fam.designer} · {fam.year}
+                  </span>
+                </div>
+
+                <span class="type-catalog__class">{fam.categoryLabel}</span>
+                <span class="type-catalog__styles">{fam.stylesCount} styles</span>
+                <span class="type-catalog__axes">{fam.axes}</span>
+                <span class="type-catalog__price">CHF {fam.priceSingle}</span>
+
+                <div class="type-catalog__row-actions">
+                  <button
+                    type="button"
+                    class="type-catalog__expand"
+                    aria-expanded={expanded ? 'true' : 'false'}
+                    aria-controls={drawerId}
+                    data-cat-expand
+                  >
+                    <span data-expand-label>{expanded ? 'Close' : 'Try Live'}</span>
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <path d="M4 6L8 10L12 6" stroke="currentColor" stroke-width="1.6" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Expandable Specimen Drawer -->
+              <div id={drawerId} class="type-catalog__drawer" hidden={!expanded} data-cat-drawer>
+                <div class="type-catalog__drawer-top">
+                  <span class="type-catalog__hint">LIVE MINI SPECIMEN — CLICK TO EDIT</span>
+                  <div class="type-catalog__weights" role="group" aria-label={`Preview weights for ${fam.name}`}>
+                    {fam.weights.map((w) => (
+                      <button
+                        type="button"
+                        class="type-catalog__w-btn"
+                        aria-pressed={w === fam.defaultWeight ? 'true' : 'false'}
+                        data-w-set={String(w)}
+                      >
+                        {w}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div
+                  class="type-catalog__preview"
+                  contenteditable="true"
+                  spellcheck="false"
+                  role="textbox"
+                  aria-label={`Live editable preview line for ${fam.name}`}
+                  data-cat-preview
+                  style={`font-family: ${fam.cssFamily}; font-weight: ${fam.defaultWeight}; letter-spacing: ${fam.defaultTracking}em;`}
+                >
+                  {fam.previewText}
+                </div>
+
+                <div class="type-catalog__drawer-foot">
+                  <div class="type-catalog__meta-strip">
+                    <span>{fam.glyphCount} Glyphs</span>
+                    <span aria-hidden="true">·</span>
+                    <span>Full Family CHF {fam.priceFamily}</span>
+                    <span aria-hidden="true">·</span>
+                    <span class="type-catalog__ot">
+                      {fam.features.map((ft) => (
+                        <code>{ft}</code>
+                      ))}
+                    </span>
+                  </div>
+
+                  <div class="type-catalog__drawer-links">
+                    <a
+                      class="type-catalog__spec-link"
+                      href={`${routes.specimen}?family=${fam.slug}`}
+                    >
+                      <span>Open Full Specimen</span>
+                      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M3 8H13M13 8L9 4M13 8L9 12" stroke="currentColor" stroke-width="1.6" />
+                      </svg>
+                    </a>
+                    <a
+                      class="type-catalog__lic-link"
+                      href={`${routes.licensing}?family=${fam.slug}`}
+                    >
+                      Calculate License
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-type-catalog]').forEach((root) => {
+    if (root.dataset.bound === '1') return;
+    root.dataset.bound = '1';
+
+    const filterBtns = root.querySelectorAll<HTMLButtonElement>('[data-cat-filter]');
+    const rows = root.querySelectorAll<HTMLElement>('[data-cat-row]');
+
+    filterBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cat = btn.dataset.catFilter ?? 'all';
+        filterBtns.forEach((b) => b.setAttribute('aria-pressed', 'false'));
+        btn.setAttribute('aria-pressed', 'true');
+
+        rows.forEach((row) => {
+          row.hidden = cat !== 'all' && row.dataset.category !== cat;
+        });
+      });
+    });
+
+    rows.forEach((row) => {
+      const expandBtn = row.querySelector<HTMLButtonElement>('[data-cat-expand]');
+      const labelEl = row.querySelector<HTMLElement>('[data-expand-label]');
+      const drawer = row.querySelector<HTMLElement>('[data-cat-drawer]');
+      const preview = row.querySelector<HTMLElement>('[data-cat-preview]');
+      const weightBtns = row.querySelectorAll<HTMLButtonElement>('[data-w-set]');
+
+      expandBtn?.addEventListener('click', () => {
+        if (!drawer) return;
+        const willOpen = drawer.hidden;
+        drawer.hidden = !willOpen;
+        expandBtn.setAttribute('aria-expanded', String(willOpen));
+        if (labelEl) labelEl.textContent = willOpen ? 'Close' : 'Try Live';
+      });
+
+      weightBtns.forEach((wb) => {
+        wb.addEventListener('click', () => {
+          weightBtns.forEach((b) => b.setAttribute('aria-pressed', 'false'));
+          wb.setAttribute('aria-pressed', 'true');
+          if (preview && wb.dataset.wSet) {
+            preview.style.fontWeight = wb.dataset.wSet;
+          }
+        });
+      });
+    });
+  });
+</script>
+
+<style>
+  .type-catalog {
+    --tcat-py: clamp(2.5rem, 5vw, 4.5rem);
+    padding: var(--tcat-py) var(--type-gutter);
+    border-bottom: 1px solid var(--type-border-strong);
+    background: var(--type-bg);
+    color: var(--type-ink);
+  }
+
+  .type-catalog--sm {
+    --tcat-py: 1.75rem;
+  }
+
+  .type-catalog--lg {
+    --tcat-py: clamp(3.5rem, 6vw, 5.5rem);
+  }
+
+  .type-catalog [hidden] {
+    display: none !important;
+  }
+
+  .type-catalog__inner {
+    max-width: var(--type-max-w);
+    margin: 0 auto;
+  }
+
+  .type-catalog__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.25rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .type-catalog__eyebrow {
+    margin: 0 0 0.4rem;
+    font: 600 0.75rem/1.2 var(--type-font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--type-accent);
+  }
+
+  .type-catalog__title {
+    margin: 0;
+    font: 800 clamp(1.75rem, 3.4vw, 2.75rem)/1 var(--type-font-display);
+    letter-spacing: -0.03em;
+    color: var(--type-ink);
+  }
+
+  .type-catalog__filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+  }
+
+  .type-catalog__filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 44px;
+    padding: 0 0.9rem;
+    border: 1px solid var(--type-border-strong);
+    background: var(--type-surface);
+    color: var(--type-ink);
+    font: 600 0.75rem/1 var(--type-font-mono);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background-color 0.16s ease, color 0.16s ease;
+  }
+
+  .type-catalog__filter:hover {
+    background: var(--type-band);
+  }
+
+  .type-catalog__filter[aria-pressed='true'] {
+    background: var(--type-accent);
+    border-color: var(--type-accent);
+    color: var(--type-on-accent);
+  }
+
+  .type-catalog__filter-num {
+    opacity: 0.65;
+  }
+
+  .type-catalog__all-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0 1.125rem;
+    border: 1px solid var(--type-border-strong);
+    background: var(--type-surface);
+    color: var(--type-ink);
+    font: 700 0.75rem/1 var(--type-font-mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-decoration: none;
+  }
+
+  .type-catalog__all-link:hover {
+    background: var(--type-invert-bg);
+    color: var(--type-invert-ink);
+  }
+
+  .type-catalog__table {
+    border: 1px solid var(--type-border-strong);
+    background: var(--type-surface);
+  }
+
+  .type-catalog__cols,
+  .type-catalog__row {
+    display: grid;
+    grid-template-columns: 74px minmax(200px, 1.55fr) 140px 96px minmax(160px, 1.2fr) 92px 128px;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.875rem 1.125rem;
+  }
+
+  .type-catalog__cols {
+    border-bottom: 1px solid var(--type-border-strong);
+    background: var(--type-band);
+    font: 700 0.6875rem/1 var(--type-font-mono);
+    letter-spacing: 0.08em;
+    color: var(--type-ink-2);
+  }
+
+  .type-catalog__col-right {
+    text-align: right;
+  }
+
+  .type-catalog__item {
+    border-bottom: 1px solid var(--type-border);
+  }
+
+  .type-catalog__item:last-child {
+    border-bottom: 0;
+  }
+
+  .type-catalog__row {
+    min-height: 82px;
+    transition: background-color 0.15s ease;
+  }
+
+  .type-catalog__row:hover {
+    background: var(--type-bg);
+  }
+
+  .type-catalog__code {
+    font: 700 0.75rem/1 var(--type-font-mono);
+    color: var(--type-accent);
+  }
+
+  .type-catalog__name-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .type-catalog__name {
+    font-size: clamp(1.375rem, 2.2vw, 1.85rem);
+    line-height: 1.05;
+    color: var(--type-ink);
+    text-decoration: none;
+  }
+
+  .type-catalog__name:hover {
+    color: var(--type-accent);
+  }
+
+  .type-catalog__designer {
+    font: 500 0.75rem/1.2 var(--type-font-mono);
+    color: var(--type-ink-3);
+  }
+
+  .type-catalog__class,
+  .type-catalog__styles,
+  .type-catalog__axes {
+    font: 500 0.8125rem/1.3 var(--type-font-mono);
+    color: var(--type-ink-2);
+  }
+
+  .type-catalog__price {
+    font: 700 0.875rem/1 var(--type-font-mono);
+    color: var(--type-ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .type-catalog__row-actions {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .type-catalog__expand {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 40px;
+    padding: 0 0.85rem;
+    border: 1px solid var(--type-border-strong);
+    background: var(--type-surface);
+    color: var(--type-ink);
+    font: 700 0.6875rem/1 var(--type-font-mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .type-catalog__expand svg {
+    transition: transform 0.18s ease;
+  }
+
+  .type-catalog__expand[aria-expanded='true'] {
+    background: var(--type-invert-bg);
+    color: var(--type-invert-ink);
+  }
+
+  .type-catalog__expand[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
+
+  .type-catalog__drawer {
+    padding: 1.25rem 1.125rem 1.375rem;
+    border-top: 1px solid var(--type-border);
+    background: var(--type-band);
+  }
+
+  .type-catalog__drawer-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.875rem;
+  }
+
+  .type-catalog__hint {
+    font: 600 0.6875rem/1 var(--type-font-mono);
+    letter-spacing: 0.08em;
+    color: var(--type-accent);
+  }
+
+  .type-catalog__weights {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  .type-catalog__w-btn {
+    min-width: 44px;
+    min-height: 36px;
+    padding: 0 0.5rem;
+    border: 1px solid var(--type-border);
+    background: var(--type-surface);
+    color: var(--type-ink-2);
+    font: 600 0.75rem/1 var(--type-font-mono);
+    cursor: pointer;
+  }
+
+  .type-catalog__w-btn[aria-pressed='true'] {
+    border-color: var(--type-accent);
+    background: var(--type-accent);
+    color: var(--type-on-accent);
+  }
+
+  .type-catalog__preview {
+    padding: 1rem 1.125rem;
+    border: 1px solid var(--type-border-strong);
+    background: var(--type-surface);
+    color: var(--type-ink);
+    font-size: clamp(1.5rem, 3.2vw, 2.75rem);
+    line-height: 1.12;
+    cursor: text;
+    caret-color: var(--type-accent);
+  }
+
+  .type-catalog__preview:focus {
+    outline: 2px solid var(--type-accent);
+    outline-offset: 2px;
+  }
+
+  .type-catalog__drawer-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 1rem;
+  }
+
+  .type-catalog__meta-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    font: 600 0.75rem/1.3 var(--type-font-mono);
+    color: var(--type-ink-2);
+  }
+
+  .type-catalog__ot {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  .type-catalog__ot code {
+    padding: 0.15rem 0.4rem;
+    border: 1px solid var(--type-border);
+    background: var(--type-surface);
+    color: var(--type-ink);
+    font: 600 0.6875rem/1 var(--type-font-mono);
+  }
+
+  .type-catalog__drawer-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .type-catalog__spec-link,
+  .type-catalog__lic-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 44px;
+    padding: 0 1rem;
+    font: 700 0.75rem/1 var(--type-font-mono);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    text-decoration: none;
+  }
+
+  .type-catalog__spec-link {
+    border: 1px solid var(--type-accent);
+    background: var(--type-accent);
+    color: var(--type-on-accent);
+  }
+
+  .type-catalog__spec-link:hover {
+    background: var(--type-accent-hover);
+  }
+
+  .type-catalog__lic-link {
+    border: 1px solid var(--type-border-strong);
+    background: var(--type-surface);
+    color: var(--type-ink);
+  }
+
+  .type-catalog__lic-link:hover {
+    background: var(--type-bg);
+  }
+
+  .type-catalog button:focus-visible,
+  .type-catalog a:focus-visible {
+    outline: 2px solid var(--type-accent);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 1080px) {
+    .type-catalog__cols {
+      display: none;
+    }
+    .type-catalog__row {
+      grid-template-columns: 1fr auto;
+      gap: 0.5rem 1rem;
+    }
+    .type-catalog__code {
+      grid-column: 1 / -1;
+    }
+    .type-catalog__axes {
+      grid-column: 1 / -1;
+    }
+    .type-catalog__class,
+    .type-catalog__styles {
+      display: none;
+    }
+  }
+</style>

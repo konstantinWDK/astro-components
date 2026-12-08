@@ -1,0 +1,370 @@
+---
+/**
+ * RoastLotDetailPage — Micro-lot specification dossier for a single harvest
+ * (defaults to flagship `TL-ETH-2604 · Worka Sakaro`). Pairs a structured
+ * Nordic bag-label spec sheet with the pre-selected RoastTransparencyLedger
+ * and a pre-dialed RoastBrewTimer.
+ *
+ * @param {CoffeeLot} lot - Micro-lot to display.
+ * @param {RoastRouteMap} routes - Template route map.
+ */
+import RoastSiteLayout from './RoastSiteLayout.astro';
+import RoastTransparencyLedger from '../../app/RoastTransparencyLedger.astro';
+import RoastBrewTimer from '../../app/RoastBrewTimer.astro';
+import {
+  flagshipLot,
+  roastRoutes,
+  roastBrand,
+  formatEur,
+  type CoffeeLot,
+  type RoastRouteMap,
+} from './data';
+
+interface Props {
+  lot?: CoffeeLot;
+  routes?: RoastRouteMap;
+}
+
+const { lot = flagshipLot, routes = roastRoutes } = Astro.props;
+---
+
+<RoastSiteLayout
+  title={`${lot.lotCode} ${lot.name} · ${roastBrand.name}`}
+  description={`${lot.country} ${lot.region} ${lot.process} micro-lot (${lot.varietal}, SCA ${lot.scaScore}).`}
+  currentPath={routes.lotDetail}
+  routes={routes}
+>
+  <article class="roast-surface roast-dossier" data-roast-dossier>
+    <div class="roast-dossier__inner">
+      <nav class="roast-dossier__crumb" aria-label="Breadcrumb">
+        <a href={routes.home}>Roastery</a>
+        <span aria-hidden="true">/</span>
+        <a href={routes.lots}>Micro-Lots</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">{lot.lotCode}</span>
+      </nav>
+
+      <div class="roast-dossier__grid">
+        <div class="roast-dossier__main">
+          <div class="roast-dossier__stamp-row">
+            <span class="roast-dossier__stamp">{lot.countryCode} · {lot.country}</span>
+            <span class="roast-dossier__code">{lot.lotCode}</span>
+            <span class="roast-dossier__sca">SCA {lot.scaScore.toFixed(2)}</span>
+          </div>
+
+          <h1 class="roast-dossier__title">{lot.name}</h1>
+          <p class="roast-dossier__subtitle">{lot.farm} · {lot.region}</p>
+
+          <div class="roast-dossier__notes" aria-label="Cupping notes">
+            {lot.tastingNotes.map((note) => (
+              <span class="roast-dossier__note">{note}</span>
+            ))}
+          </div>
+
+          <p class="roast-dossier__story">{lot.story}</p>
+
+          <div class="roast-dossier__buy-bar">
+            <div>
+              <span class="roast-dossier__price">{formatEur(lot.price250g)}</span>
+              <span class="roast-dossier__weight"> / 250g · {formatEur(lot.price1kg)} / 1kg</span>
+            </div>
+            <button
+              type="button"
+              class="roast-dossier__add"
+              data-roast-dossier-add
+              data-lot-name={lot.name}
+            >
+              Add 250g Bag to Order
+            </button>
+          </div>
+        </div>
+
+        <aside class="roast-dossier__spec-card" aria-label="Technical lot specifications">
+          <div class="roast-dossier__spec-head">
+            <span>LOT SPECIFICATION SHEET</span>
+            <span>{lot.bagsRemaining} BAGS LEFT</span>
+          </div>
+          <dl class="roast-dossier__dl">
+            <div>
+              <dt>Producer</dt>
+              <dd>{lot.producer}</dd>
+            </div>
+            <div>
+              <dt>Elevation</dt>
+              <dd>{lot.altitudeMasl}</dd>
+            </div>
+            <div>
+              <dt>Cultivar / Varietal</dt>
+              <dd>{lot.varietal}</dd>
+            </div>
+            <div>
+              <dt>Fermentation & Process</dt>
+              <dd>{lot.process}</dd>
+            </div>
+            <div>
+              <dt>Harvest Window</dt>
+              <dd>{lot.harvestWindow}</dd>
+            </div>
+            <div>
+              <dt>Roast Development</dt>
+              <dd>{lot.agtron}</dd>
+            </div>
+            <div>
+              <dt>Green Moisture</dt>
+              <dd>{lot.moisturePct}</dd>
+            </div>
+            <div>
+              <dt>Recommended Brewer</dt>
+              <dd>{lot.recommendedBrewer.toUpperCase()}</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </div>
+  </article>
+
+  <RoastTransparencyLedger
+    initialLotSlug={lot.slug}
+    title={`Open-Book Farm-Gate Ledger · ${lot.name}`}
+    variant="parchment"
+  />
+
+  <RoastBrewTimer
+    initialBrewer={lot.recommendedBrewer}
+    lotContext={`${lot.lotCode} · ${lot.name}`}
+    title={`Pre-Dialed Brew Recipe for ${lot.name}`}
+    variant="paper"
+  />
+</RoastSiteLayout>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-roast-dossier]').forEach((root) => {
+    if (root.dataset.roastInit === 'true') return;
+    root.dataset.roastInit = 'true';
+
+    const btn = root.querySelector<HTMLButtonElement>('[data-roast-dossier-add]');
+    btn?.addEventListener('click', () => {
+      window.dispatchEvent(
+        new CustomEvent('roast:bag-add', {
+          detail: { lot: btn.dataset.lotName, weight: '250g', quantity: 1 },
+        }),
+      );
+      const prev = btn.textContent;
+      btn.textContent = 'Added to Roast Bag ✓';
+      window.setTimeout(() => {
+        if (prev) btn.textContent = prev;
+      }, 1500);
+    });
+  });
+</script>
+
+<style>
+  .roast-dossier {
+    padding: 2.5rem 1.25rem 3.5rem;
+    background-color: var(--roast-bg);
+    border-bottom: 1px solid var(--roast-line);
+  }
+
+  .roast-dossier__inner {
+    max-width: var(--roast-container);
+    margin: 0 auto;
+  }
+
+  .roast-dossier__crumb {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--roast-font-mono);
+    font-size: 0.76rem;
+    color: var(--roast-muted);
+    margin-bottom: 1.75rem;
+  }
+
+  .roast-dossier__crumb a {
+    color: var(--roast-ink);
+    text-decoration: none;
+  }
+
+  .roast-dossier__crumb a:hover {
+    text-decoration: underline;
+    color: var(--roast-terracotta);
+  }
+
+  .roast-dossier__grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 2rem;
+  }
+
+  @media (min-width: 900px) {
+    .roast-dossier__grid {
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.9fr);
+      gap: 3rem;
+      align-items: start;
+    }
+  }
+
+  .roast-dossier__stamp-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    margin-bottom: 0.9rem;
+    font-family: var(--roast-font-mono);
+    font-size: 0.74rem;
+    font-weight: 600;
+  }
+
+  .roast-dossier__stamp {
+    padding: 0.25rem 0.65rem;
+    background-color: var(--roast-cobalt);
+    color: var(--roast-on-accent);
+    border-radius: 2px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .roast-dossier__code {
+    color: var(--roast-ink);
+  }
+
+  .roast-dossier__sca {
+    padding: 0.2rem 0.55rem;
+    border: 1px solid var(--roast-line-strong);
+    background-color: var(--roast-parchment);
+    border-radius: 2px;
+  }
+
+  .roast-dossier__title {
+    margin: 0;
+    font-family: var(--roast-font-display);
+    font-size: clamp(2.2rem, 4.5vw, 3.4rem);
+    font-weight: 600;
+    line-height: 1.05;
+  }
+
+  .roast-dossier__subtitle {
+    margin: 0.4rem 0 1.15rem;
+    font-size: 1.05rem;
+    color: var(--roast-muted);
+  }
+
+  .roast-dossier__notes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .roast-dossier__note {
+    padding: 0.3rem 0.75rem;
+    border: 1px solid var(--roast-line-strong);
+    border-radius: 2px;
+    background-color: var(--roast-parchment);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .roast-dossier__story {
+    margin: 0 0 1.75rem;
+    font-size: 1.02rem;
+    line-height: 1.7;
+    color: var(--roast-muted);
+    max-width: 60ch;
+  }
+
+  .roast-dossier__buy-bar {
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--roast-line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+
+  .roast-dossier__price {
+    font-family: var(--roast-font-display);
+    font-size: 1.75rem;
+    font-weight: 700;
+  }
+
+  .roast-dossier__weight {
+    font-family: var(--roast-font-mono);
+    font-size: 0.8rem;
+    color: var(--roast-muted);
+  }
+
+  .roast-dossier__add {
+    min-height: 46px;
+    padding: 0.7rem 1.4rem;
+    border: 1px solid var(--roast-terracotta);
+    border-radius: var(--roast-r-sm);
+    background-color: var(--roast-terracotta);
+    color: var(--roast-on-accent);
+    font-family: var(--roast-font-mono);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .roast-dossier__add:hover {
+    background-color: var(--roast-ink);
+    border-color: var(--roast-ink);
+    color: var(--roast-bg);
+  }
+
+  .roast-dossier__spec-card {
+    background-color: var(--roast-card);
+    border: 1px solid var(--roast-line-strong);
+    border-top: 5px solid var(--roast-cobalt);
+    border-radius: var(--roast-r-sm);
+    padding: 1.35rem;
+  }
+
+  .roast-dossier__spec-head {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--roast-font-mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--roast-muted);
+    padding-bottom: 0.85rem;
+    margin-bottom: 0.9rem;
+    border-bottom: 1px dashed var(--roast-line-strong);
+  }
+
+  .roast-dossier__dl {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+  }
+
+  .roast-dossier__dl > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 0.65rem;
+    border-bottom: 1px solid var(--roast-line);
+    font-size: 0.88rem;
+  }
+
+  .roast-dossier__dl > div:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .roast-dossier__dl dt {
+    color: var(--roast-muted);
+  }
+
+  .roast-dossier__dl dd {
+    margin: 0;
+    font-family: var(--roast-font-mono);
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-align: right;
+  }
+</style>

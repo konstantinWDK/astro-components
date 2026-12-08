@@ -1,0 +1,713 @@
+---
+/**
+ * SynthModuleGrid — Filterable Eurorack module catalog with an interactive
+ * 84 HP Skiff Rack Calculator (tracks total HP fill, +12V / -12V mA rail draw,
+ * and EUR estimate) and custom inline SVG Eurorack mini faceplates per module.
+ *
+ * @param {SynthModule[]} modules - Array of Eurorack module records.
+ * @param {string} title - Section title.
+ * @param {string} subtitle - Section description.
+ * @param {string} detailHref - Link destination for module detail view.
+ * @param {boolean} showCalculator - Whether to show the 84 HP skiff rack calculator bar.
+ * @param {boolean} showFilters - Whether to render category filter pills.
+ * @param {number} maxItems - Optional limit for home teaser display.
+ * @param {string} class - Additional CSS class for the root element.
+ *
+ * Accessibility: Category filters use aria-pressed buttons, live status region
+ * announces rack HP & power updates, cards use semantic headings & links,
+ * decorative faceplate SVGs carry aria-hidden="true".
+ */
+import type { HTMLAttributes } from 'astro/types';
+import '../templates/synth-lab/synth-theme.css';
+import { synthModules, synthRoutes, type SynthModule, type SynthModuleCategory } from '../templates/synth-lab/data';
+
+interface OwnProps {
+  modules?: SynthModule[];
+  title?: string;
+  subtitle?: string;
+  detailHref?: string;
+  showCalculator?: boolean;
+  showFilters?: boolean;
+  maxItems?: number;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'section'>, keyof OwnProps | 'class'> & { class?: string };
+
+const {
+  modules = synthModules,
+  title = 'Series IV Eurorack Catalog',
+  subtitle = 'Machined 3U modules with verified power budgets. Add modules to the virtual 84 HP skiff to plan rack width and ±12V current draw.',
+  detailHref = synthRoutes.moduleDetail,
+  showCalculator = true,
+  showFilters = true,
+  maxItems,
+  class: classAttr,
+  ...rest
+} = Astro.props;
+
+const visibleModules = typeof maxItems === 'number' ? modules.slice(0, maxItems) : modules;
+const categories: Array<'All' | SynthModuleCategory> = ['All', 'VCO', 'VCF', 'Envelope', 'Sequencer', 'Utility'];
+---
+
+<section class:list={['synth-surface', 'synth-grid', classAttr]} data-synth-module-grid {...rest}>
+  <div class="synth-container">
+    <div class="synth-grid__top">
+      <div>
+        <span class="synth-micro synth-grid__eyebrow">HARDWARE CATALOG // 3U EURORACK</span>
+        <h2 class="synth-grid__title">{title}</h2>
+        <p class="synth-grid__sub">{subtitle}</p>
+      </div>
+      <span class="synth-micro synth-grid__count" data-grid-count aria-live="polite">
+        SHOWING {visibleModules.length} OF {visibleModules.length} UNITS
+      </span>
+    </div>
+
+    {showCalculator && (
+      <div class="synth-grid__skiff" role="region" aria-label="84 HP Skiff Rack Calculator">
+        <div class="synth-grid__skiff-head">
+          <div class="synth-grid__skiff-title">
+            <span class="synth-micro">VIRTUAL 84 HP SKIFF CALCULATOR</span>
+            <strong class="synth-mono" data-skiff-hp-readout aria-live="polite">0 / 84 HP</strong>
+          </div>
+
+          <div class="synth-grid__skiff-metrics">
+            <div class="synth-grid__metric">
+              <span class="synth-micro">+12V RAIL</span>
+              <span class="synth-mono" data-skiff-p12>0 mA</span>
+            </div>
+            <div class="synth-grid__metric">
+              <span class="synth-micro">-12V RAIL</span>
+              <span class="synth-mono" data-skiff-m12>0 mA</span>
+            </div>
+            <div class="synth-grid__metric">
+              <span class="synth-micro">ESTIMATE</span>
+              <span class="synth-mono" data-skiff-price>€0</span>
+            </div>
+            <button type="button" class="synth-btn synth-btn--outline synth-grid__clear-btn" data-skiff-clear>
+              Reset Skiff
+            </button>
+          </div>
+        </div>
+
+        <div class="synth-grid__meter-track" aria-hidden="true">
+          <div class="synth-grid__meter-fill" data-skiff-bar style="width: 0%;"></div>
+        </div>
+        <p class="synth-micro synth-grid__skiff-note" data-skiff-warning aria-live="polite">
+          SELECT MODULES BELOW TO POPULATE YOUR 84 HP CASE · MAX RECOMMENDED RAIL LOAD 1200 mA
+        </p>
+      </div>
+    )}
+
+    {showFilters && (
+      <div class="synth-grid__filters" role="group" aria-label="Filter modules by category">
+        {categories.map((cat, idx) => (
+          <button
+            type="button"
+            class:list={['synth-grid__pill', idx === 0 && 'synth-grid__pill--active']}
+            data-filter-cat={cat}
+            aria-pressed={idx === 0 ? 'true' : 'false'}
+          >
+            {cat}
+          </button>
+        ))}
+      </div>
+    )}
+
+    <div class="synth-grid__cards">
+      {visibleModules.map((mod) => (
+        <article
+          class="synth-grid__card"
+          data-module-card
+          data-cat={mod.category}
+          data-id={mod.id}
+          data-hp={mod.hp}
+          data-p12={mod.powerPlus12}
+          data-m12={mod.powerMinus12}
+          data-price={mod.priceEur}
+        >
+          <div class="synth-grid__card-head">
+            <span class="synth-micro synth-grid__cat">{mod.category}</span>
+            <span class="synth-micro synth-grid__hp-badge">{mod.hp} HP · {mod.depthMm} mm</span>
+          </div>
+
+          <div class="synth-grid__card-body">
+            <!-- Custom inline SVG Eurorack faceplate -->
+            <div class="synth-grid__faceplate" aria-hidden="true">
+              <svg viewBox="0 0 88 180" width="88" height="180" fill="none">
+                <rect x="2" y="2" width="84" height="176" rx="3" fill="var(--synth-panel)" stroke="var(--synth-line-strong)" stroke-width="1.5" />
+                <!-- Top & bottom rack mounting holes -->
+                <circle cx="13" cy="12" r="3" fill="var(--synth-bg)" stroke="var(--synth-line-strong)" stroke-width="1.2" />
+                <circle cx="75" cy="12" r="3" fill="var(--synth-bg)" stroke="var(--synth-line-strong)" stroke-width="1.2" />
+                <circle cx="13" cy="168" r="3" fill="var(--synth-bg)" stroke="var(--synth-line-strong)" stroke-width="1.2" />
+                <circle cx="75" cy="168" r="3" fill="var(--synth-bg)" stroke="var(--synth-line-strong)" stroke-width="1.2" />
+
+                <!-- Code stamp -->
+                <text x="44" y="27" text-anchor="middle" fill="var(--synth-ink)" font-family="var(--synth-font-mono)" font-size="7.5" font-weight="600">{mod.code}</text>
+
+                {mod.faceplateVariant === 'vco' && (
+                  <g>
+                    <circle cx="44" cy="56" r="16" fill="var(--synth-face)" stroke="var(--synth-ink)" stroke-width="1.5" />
+                    <line x1="44" y1="56" x2="54" y2="45" stroke="#FF4D00" stroke-width="2" stroke-linecap="round" />
+                    <circle cx="26" cy="92" r="9" fill="var(--synth-face)" stroke="var(--synth-ink)" stroke-width="1.3" />
+                    <line x1="26" y1="92" x2="26" y2="84" stroke="#FF4D00" stroke-width="1.6" />
+                    <circle cx="62" cy="92" r="9" fill="var(--synth-face)" stroke="var(--synth-ink)" stroke-width="1.3" />
+                    <line x1="62" y1="92" x2="68" y2="87" stroke="#FF4D00" stroke-width="1.6" />
+                    <path d="M18 114 Q31 104 44 114 T70 114" stroke="var(--synth-accent-ink)" stroke-width="1.3" />
+                  </g>
+                )}
+
+                {mod.faceplateVariant === 'vcf' && (
+                  <g>
+                    <circle cx="44" cy="58" r="17" fill="var(--synth-face)" stroke="var(--synth-ink)" stroke-width="1.5" />
+                    <line x1="44" y1="58" x2="34" y2="46" stroke="#FF4D00" stroke-width="2.2" stroke-linecap="round" />
+                    <circle cx="44" cy="95" r="11" fill="var(--synth-face)" stroke="var(--synth-ink)" stroke-width="1.4" />
+                    <line x1="44" y1="95" x2="52" y2="90" stroke="#FF4D00" stroke-width="1.8" stroke-linecap="round" />
+                    <path d="M16 116 L46 116 Q56 105 60 116 L72 122" stroke="var(--synth-ink)" stroke-width="1.3" />
+                  </g>
+                )}
+
+                {mod.faceplateVariant === 'env' && (
+                  <g>
+                    <rect x="19" y="42" width="12" height="58" rx="1.5" fill="var(--synth-bg)" stroke="var(--synth-line-strong)" />
+                    <rect x="17" y="56" width="16" height="7" rx="1" fill="#FF4D00" />
+                    <rect x="57" y="42" width="12" height="58" rx="1.5" fill="var(--synth-bg)" stroke="var(--synth-line-strong)" />
+                    <rect x="55" y="72" width="16" height="7" rx="1" fill="var(--synth-ink)" />
+                    <path d="M18 116 L34 106 L52 112 L70 118" stroke="var(--synth-accent-ink)" stroke-width="1.4" />
+                  </g>
+                )}
+
+                {mod.faceplateVariant === 'seq' && (
+                  <g>
+                    <rect x="16" y="38" width="11" height="11" rx="1" fill="#FF4D00" />
+                    <rect x="31" y="38" width="11" height="11" rx="1" fill="var(--synth-face)" stroke="var(--synth-ink)" />
+                    <rect x="46" y="38" width="11" height="11" rx="1" fill="var(--synth-face)" stroke="var(--synth-ink)" />
+                    <rect x="61" y="38" width="11" height="11" rx="1" fill="var(--synth-ink)" />
+                    <rect x="16" y="54" width="11" height="11" rx="1" fill="var(--synth-face)" stroke="var(--synth-ink)" />
+                    <rect x="31" y="54" width="11" height="11" rx="1" fill="var(--synth-ink)" />
+                    <rect x="46" y="54" width="11" height="11" rx="1" fill="#FF4D00" />
+                    <rect x="61" y="54" width="11" height="11" rx="1" fill="var(--synth-face)" stroke="var(--synth-ink)" />
+                    <circle cx="44" cy="92" r="13" fill="var(--synth-face)" stroke="var(--synth-ink)" stroke-width="1.5" />
+                    <line x1="44" y1="92" x2="53" y2="84" stroke="#FF4D00" stroke-width="2" stroke-linecap="round" />
+                  </g>
+                )}
+
+                {(mod.faceplateVariant === 'fold' || mod.faceplateVariant === 'res' || mod.faceplateVariant === 'vca' || mod.faceplateVariant === 'mult') && (
+                  <g>
+                    <circle cx="29" cy="54" r="10" fill="var(--synth-face)" stroke="var(--synth-ink)" stroke-width="1.4" />
+                    <line x1="29" y1="54" x2="29" y2="45" stroke="#FF4D00" stroke-width="1.8" />
+                    <circle cx="59" cy="54" r="10" fill="var(--synth-face)" stroke="var(--synth-ink)" stroke-width="1.4" />
+                    <line x1="59" y1="54" x2="66" y2="50" stroke="#FF4D00" stroke-width="1.8" />
+                    <circle cx="29" cy="88" r="10" fill="var(--synth-face)" stroke="var(--synth-ink)" stroke-width="1.4" />
+                    <line x1="29" y1="88" x2="22" y2="83" stroke="var(--synth-ink)" stroke-width="1.8" />
+                    <circle cx="59" cy="88" r="10" fill="var(--synth-face)" stroke="var(--synth-ink)" stroke-width="1.4" />
+                    <line x1="59" y1="88" x2="59" y2="79" stroke="var(--synth-ink)" stroke-width="1.8" />
+                    <circle cx="44" cy="112" r="3.5" fill="var(--synth-led-green)" />
+                  </g>
+                )}
+
+                <!-- Bottom 3.5mm patch jack bay -->
+                {[22, 44, 66].map((cx, idx) => (
+                  <g>
+                    <circle cx={cx} cy="136" r="6" fill="var(--synth-face)" stroke="var(--synth-ink)" stroke-width="1.2" />
+                    <circle cx={cx} cy="136" r="2.4" fill="var(--synth-ink)" />
+                    <circle cx={cx} cy="154" r="6" fill={idx === 2 ? 'var(--synth-ink)' : 'var(--synth-face)'} stroke="var(--synth-ink)" stroke-width="1.2" />
+                    <circle cx={cx} cy="154" r="2.4" fill={idx === 2 ? '#FF4D00' : 'var(--synth-ink)'} />
+                  </g>
+                ))}
+              </svg>
+            </div>
+
+            <div class="synth-grid__info">
+              <div class="synth-grid__name-row">
+                <h3 class="synth-grid__name">
+                  <a href={detailHref}>{mod.code} {mod.name}</a>
+                </h3>
+                <span class="synth-mono synth-grid__price">€{mod.priceEur}</span>
+              </div>
+
+              <p class="synth-micro synth-grid__subtitle">{mod.subtitle}</p>
+              <p class="synth-grid__desc">{mod.description}</p>
+
+              <div class="synth-grid__power synth-micro">
+                <span>+12V: {mod.powerPlus12} mA</span>
+                <span>-12V: {mod.powerMinus12} mA</span>
+                <span class:list={['synth-grid__stock', !mod.inStock && 'synth-grid__stock--wait']}>
+                  {mod.inStock ? 'IN STOCK' : 'BATCH Q3'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="synth-grid__card-foot">
+            <a class="synth-grid__detail-link synth-micro" href={detailHref}>
+              Tech Sheet →
+            </a>
+
+            {showCalculator && (
+              <button
+                type="button"
+                class="synth-grid__rack-btn synth-micro"
+                data-rack-toggle
+                aria-pressed="false"
+              >
+                + Add to Skiff
+              </button>
+            )}
+          </div>
+        </article>
+      ))}
+    </div>
+  </div>
+</section>
+
+<style>
+  .synth-grid {
+    background: var(--synth-bg);
+    color: var(--synth-ink);
+    padding-block: clamp(2.5rem, 5vw, 4rem);
+    border-bottom: 1px solid var(--synth-line);
+  }
+
+  .synth-grid__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .synth-grid__eyebrow {
+    display: block;
+    color: var(--synth-accent-ink);
+    margin-bottom: 0.35rem;
+  }
+
+  .synth-grid__title {
+    margin: 0;
+    font-size: clamp(1.5rem, 2.8vw, 2.1rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .synth-grid__sub {
+    margin: 0.45rem 0 0;
+    max-width: 62ch;
+    color: var(--synth-muted);
+    font-size: 0.96rem;
+  }
+
+  .synth-grid__count {
+    color: var(--synth-muted);
+  }
+
+  .synth-grid__skiff {
+    background: var(--synth-face);
+    border: 1px solid var(--synth-line-strong);
+    border-radius: var(--synth-r-sm);
+    padding: 1rem 1.15rem;
+    margin-bottom: 1.25rem;
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .synth-grid__skiff-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .synth-grid__skiff-title {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  .synth-grid__skiff-title span {
+    color: var(--synth-muted);
+  }
+
+  .synth-grid__skiff-title strong {
+    font-size: 1.15rem;
+    color: var(--synth-ink);
+  }
+
+  .synth-grid__skiff-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.25rem;
+  }
+
+  .synth-grid__metric {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+
+  .synth-grid__metric .synth-micro {
+    color: var(--synth-muted);
+    font-size: 0.66rem;
+  }
+
+  .synth-grid__metric .synth-mono {
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+
+  .synth-grid__clear-btn {
+    min-height: 40px;
+    padding: 0 0.85rem;
+    font-size: 0.72rem;
+  }
+
+  .synth-grid__meter-track {
+    height: 10px;
+    background: var(--synth-panel);
+    border: 1px solid var(--synth-line);
+    border-radius: var(--synth-r-xs);
+    overflow: hidden;
+  }
+
+  .synth-grid__meter-fill {
+    height: 100%;
+    background: var(--synth-accent);
+    transition: width 0.22s var(--synth-ease), background-color 0.22s ease;
+  }
+
+  .synth-grid__meter-fill--over {
+    background: #B91C1C;
+  }
+
+  .synth-grid__skiff-note {
+    margin: 0;
+    color: var(--synth-muted);
+    font-size: 0.68rem;
+  }
+
+  .synth-grid__skiff-note--over {
+    color: var(--synth-accent-ink);
+    font-weight: 600;
+  }
+
+  .synth-grid__filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .synth-grid__pill {
+    min-height: 44px;
+    padding: 0 0.95rem;
+    background: var(--synth-face);
+    color: var(--synth-ink);
+    border: 1px solid var(--synth-line-strong);
+    border-radius: var(--synth-r-xs);
+    font-family: var(--synth-font-mono);
+    font-size: 0.76rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background-color 0.16s var(--synth-ease), color 0.16s var(--synth-ease), border-color 0.16s var(--synth-ease);
+  }
+
+  .synth-grid__pill:hover {
+    border-color: var(--synth-ink);
+  }
+
+  .synth-grid__pill--active {
+    background: var(--synth-ink);
+    color: var(--synth-face);
+    border-color: var(--synth-ink);
+  }
+
+  .synth-grid__cards {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  .synth-grid__card {
+    background: var(--synth-face);
+    border: 1px solid var(--synth-line-strong);
+    border-radius: var(--synth-r-sm);
+    display: flex;
+    flex-direction: column;
+    transition: border-color 0.18s var(--synth-ease);
+  }
+
+  .synth-grid__card:hover {
+    border-color: var(--synth-ink);
+  }
+
+  .synth-grid__card[hidden] {
+    display: none;
+  }
+
+  .synth-grid__card--in-rack {
+    border-color: var(--synth-accent);
+    box-shadow: inset 0 0 0 1px var(--synth-accent);
+  }
+
+  .synth-grid__card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.65rem 1rem;
+    background: var(--synth-panel);
+    border-bottom: 1px solid var(--synth-line);
+  }
+
+  .synth-grid__cat {
+    color: var(--synth-accent-ink);
+    font-weight: 600;
+  }
+
+  .synth-grid__hp-badge {
+    color: var(--synth-muted);
+  }
+
+  .synth-grid__card-body {
+    display: flex;
+    gap: 1rem;
+    padding: 1rem;
+    flex: 1;
+  }
+
+  .synth-grid__faceplate {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+  }
+
+  .synth-grid__info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .synth-grid__name-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .synth-grid__name {
+    margin: 0;
+    font-size: 1.08rem;
+    font-weight: 700;
+  }
+
+  .synth-grid__name a {
+    color: var(--synth-ink);
+    text-decoration: none;
+  }
+
+  .synth-grid__name a:hover {
+    color: var(--synth-accent-ink);
+  }
+
+  .synth-grid__price {
+    font-size: 0.94rem;
+    font-weight: 600;
+    color: var(--synth-ink);
+    flex-shrink: 0;
+  }
+
+  .synth-grid__subtitle {
+    margin: 0;
+    color: var(--synth-muted);
+    font-size: 0.68rem;
+  }
+
+  .synth-grid__desc {
+    margin: 0.25rem 0 auto;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    color: var(--synth-muted);
+  }
+
+  .synth-grid__power {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.75rem;
+    padding-top: 0.6rem;
+    margin-top: 0.4rem;
+    border-top: 1px solid var(--synth-line);
+    color: var(--synth-muted);
+    font-size: 0.66rem;
+  }
+
+  .synth-grid__stock {
+    color: var(--synth-led-green-ink);
+    font-weight: 600;
+  }
+
+  .synth-grid__stock--wait {
+    color: var(--synth-accent-ink);
+  }
+
+  .synth-grid__card-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.65rem 1rem;
+    border-top: 1px solid var(--synth-line);
+    background: var(--synth-face-alt);
+  }
+
+  .synth-grid__detail-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--synth-ink);
+    text-decoration: none;
+    font-weight: 600;
+  }
+
+  .synth-grid__detail-link:hover {
+    color: var(--synth-accent-ink);
+  }
+
+  .synth-grid__rack-btn {
+    min-height: 44px;
+    padding: 0 0.85rem;
+    background: var(--synth-face);
+    color: var(--synth-ink);
+    border: 1px solid var(--synth-line-strong);
+    border-radius: var(--synth-r-xs);
+    cursor: pointer;
+    font-weight: 600;
+    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+  }
+
+  .synth-grid__rack-btn:hover {
+    border-color: var(--synth-ink);
+  }
+
+  .synth-grid__rack-btn[aria-pressed='true'] {
+    background: var(--synth-accent);
+    color: var(--synth-on-accent);
+    border-color: var(--synth-accent);
+  }
+
+  @media (min-width: 820px) {
+    .synth-grid__cards {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+</style>
+
+<script>
+  function initSynthModuleGrid(root: HTMLElement) {
+    if (root.dataset.synthBound) return;
+    root.dataset.synthBound = 'true';
+
+    const filterBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-filter-cat]'));
+    const cards = Array.from(root.querySelectorAll<HTMLElement>('[data-module-card]'));
+    const countEl = root.querySelector<HTMLElement>('[data-grid-count]');
+
+    const hpReadout = root.querySelector<HTMLElement>('[data-skiff-hp-readout]');
+    const p12Readout = root.querySelector<HTMLElement>('[data-skiff-p12]');
+    const m12Readout = root.querySelector<HTMLElement>('[data-skiff-m12]');
+    const priceReadout = root.querySelector<HTMLElement>('[data-skiff-price]');
+    const barEl = root.querySelector<HTMLElement>('[data-skiff-bar]');
+    const warnEl = root.querySelector<HTMLElement>('[data-skiff-warning]');
+    const clearBtn = root.querySelector<HTMLButtonElement>('[data-skiff-clear]');
+
+    const selected = new Set<string>();
+    const MAX_HP = 84;
+
+    const updateSkiff = () => {
+      let hp = 0;
+      let p12 = 0;
+      let m12 = 0;
+      let price = 0;
+
+      cards.forEach((card) => {
+        const id = card.dataset.id || '';
+        const inRack = selected.has(id);
+        card.classList.toggle('synth-grid__card--in-rack', inRack);
+        const btn = card.querySelector<HTMLButtonElement>('[data-rack-toggle]');
+        if (btn) {
+          btn.setAttribute('aria-pressed', String(inRack));
+          btn.textContent = inRack ? '− In Skiff' : '+ Add to Skiff';
+        }
+        if (inRack) {
+          hp += Number(card.dataset.hp || 0);
+          p12 += Number(card.dataset.p12 || 0);
+          m12 += Number(card.dataset.m12 || 0);
+          price += Number(card.dataset.price || 0);
+        }
+      });
+
+      if (hpReadout) hpReadout.textContent = `${hp} / ${MAX_HP} HP`;
+      if (p12Readout) p12Readout.textContent = `${p12} mA`;
+      if (m12Readout) m12Readout.textContent = `${m12} mA`;
+      if (priceReadout) priceReadout.textContent = `€${price.toLocaleString('en-US')}`;
+
+      const pct = Math.min(100, (hp / MAX_HP) * 100);
+      if (barEl) {
+        barEl.style.width = `${pct.toFixed(1)}%`;
+        barEl.classList.toggle('synth-grid__meter-fill--over', hp > MAX_HP);
+      }
+      if (warnEl) {
+        warnEl.classList.toggle('synth-grid__skiff-note--over', hp > MAX_HP);
+        if (hp > MAX_HP) {
+          warnEl.textContent = `OVER CAPACITY BY ${hp - MAX_HP} HP — REMOVE A MODULE OR UPGRADE TO 104 HP CHASSIS`;
+        } else if (hp > 0) {
+          warnEl.textContent = `${MAX_HP - hp} HP REMAINING · ${selected.size} MODULE${selected.size === 1 ? '' : 'S'} MOUNTED · RAIL LOAD NOMINAL`;
+        } else {
+          warnEl.textContent = 'SELECT MODULES BELOW TO POPULATE YOUR 84 HP CASE · MAX RECOMMENDED RAIL LOAD 1200 mA';
+        }
+      }
+    };
+
+    filterBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cat = btn.dataset.filterCat || 'All';
+        filterBtns.forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('synth-grid__pill--active', active);
+          b.setAttribute('aria-pressed', String(active));
+        });
+
+        let shown = 0;
+        cards.forEach((card) => {
+          const match = cat === 'All' || card.dataset.cat === cat;
+          card.hidden = !match;
+          if (match) shown++;
+        });
+
+        if (countEl) {
+          countEl.textContent = `SHOWING ${shown} OF ${cards.length} UNITS`;
+        }
+      });
+    });
+
+    cards.forEach((card) => {
+      const btn = card.querySelector<HTMLButtonElement>('[data-rack-toggle]');
+      const id = card.dataset.id || '';
+      btn?.addEventListener('click', () => {
+        if (selected.has(id)) selected.delete(id);
+        else selected.add(id);
+        updateSkiff();
+      });
+    });
+
+    clearBtn?.addEventListener('click', () => {
+      selected.clear();
+      updateSkiff();
+    });
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-synth-module-grid]').forEach(initSynthModuleGrid);
+</script>

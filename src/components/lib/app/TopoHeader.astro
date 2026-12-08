@@ -1,0 +1,405 @@
+---
+/**
+ * TopoHeader — Cartographic survey navigation bar for COTA 3000.
+ * Displays the COTA 3000 topographic emblem, WGS84 datum stamp, primary route links,
+ * a Daylight / Night-Bivouac theme toggle, and a keyboard-accessible mobile drawer.
+ *
+ * @param {TopoRouteMap} routes - Navigation route URLs.
+ * @param {string} currentPath - Current active route path for aria-current styling.
+ * @param {string} datum - Cartographic datum stamp shown beside the emblem.
+ * @param {string} class - Additional CSS class applied to the root header.
+ */
+import '../templates/alpine-atlas/topo-theme.css';
+import { topoBrand, topoRoutes, type TopoRouteMap } from '../templates/alpine-atlas/data';
+
+interface Props {
+  routes?: TopoRouteMap;
+  currentPath?: string;
+  datum?: string;
+  class?: string;
+}
+
+const {
+  routes = topoRoutes,
+  currentPath = topoRoutes.home,
+  datum = topoBrand.datum,
+  class: className = '',
+} = Astro.props;
+
+const navItems = [
+  { label: 'Atlas', href: routes.home },
+  { label: 'Routes', href: routes.routes },
+  { label: 'Refuges', href: routes.refuges },
+  { label: 'Pack Lab', href: routes.packLab },
+  { label: 'Field Notes', href: routes.fieldNotes },
+];
+
+const normalize = (p: string) => p.replace(/\/+$/, '') || '/';
+const activeNorm = normalize(currentPath);
+---
+
+<header class:list={['topo-surface topo-header', className]} data-topo-header>
+  <div class="topo-container topo-header__inner">
+    <div class="topo-header__brand-group">
+      <a href={routes.home} class="topo-header__brand" aria-label={`${topoBrand.name} — Alpine Topographic Atlas`}>
+        <svg class="topo-header__emblem" width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect x="1" y="1" width="30" height="30" stroke="currentColor" stroke-width="1.5" />
+          <path d="M5 24 L13 10 L18.5 18.5 L22 13.5 L27 24 Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter" />
+          <circle cx="13" cy="10" r="1.75" fill="var(--topo-beacon)" />
+          <line x1="4" y1="27" x2="28" y2="27" stroke="var(--topo-pine)" stroke-width="1.5" />
+        </svg>
+        <span class="topo-header__wordmark">
+          <span class="topo-header__title">{topoBrand.name}</span>
+          <span class="topo-header__sub">1:25,000 ATLAS</span>
+        </span>
+      </a>
+      <span class="topo-header__datum topo-mono" title="Cartographic Reference Datum">
+        <span class="topo-header__dot" aria-hidden="true"></span>
+        {datum}
+      </span>
+    </div>
+
+    <nav class="topo-header__nav" id="topo-primary-nav" aria-label="Primary atlas navigation" data-topo-nav>
+      <ul class="topo-header__list">
+        {navItems.map((item) => {
+          const itemNorm = normalize(item.href);
+          const isCurrent =
+            item.href === routes.home
+              ? activeNorm === itemNorm
+              : activeNorm === itemNorm || activeNorm.startsWith(`${itemNorm}/`);
+          return (
+            <li>
+              <a
+                href={item.href}
+                class:list={['topo-header__link', { 'is-active': isCurrent }]}
+                aria-current={isCurrent ? 'page' : undefined}
+              >
+                {item.label}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+
+    <div class="topo-header__actions">
+      <button
+        type="button"
+        class="topo-header__theme-btn"
+        aria-pressed="false"
+        aria-label="Toggle night-bivouac dark mode"
+        data-topo-theme-toggle
+      >
+        <svg class="topo-header__icon topo-header__icon--sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v3M12 19v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M2 12h3M19 12h3M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12" />
+        </svg>
+        <svg class="topo-header__icon topo-header__icon--moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+        </svg>
+        <span class="topo-header__theme-label topo-mono" data-topo-theme-label>Bivouac</span>
+      </button>
+
+      <button
+        type="button"
+        class="topo-header__menu-btn"
+        aria-expanded="false"
+        aria-controls="topo-primary-nav"
+        aria-label="Toggle navigation menu"
+        data-topo-menu-toggle
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <line x1="3" y1="7" x2="21" y2="7" />
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <line x1="3" y1="17" x2="21" y2="17" />
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-topo-header]').forEach((header) => {
+    if (header.dataset.topoBound === 'true') return;
+    header.dataset.topoBound = 'true';
+
+    const themeBtn = header.querySelector<HTMLButtonElement>('[data-topo-theme-toggle]');
+    const themeLabel = header.querySelector<HTMLElement>('[data-topo-theme-label]');
+    const menuBtn = header.querySelector<HTMLButtonElement>('[data-topo-menu-toggle]');
+    const nav = header.querySelector<HTMLElement>('[data-topo-nav]');
+
+    const syncThemeUI = () => {
+      const isDark = document.documentElement.dataset.theme === 'dark';
+      if (themeBtn) {
+        themeBtn.setAttribute('aria-pressed', String(isDark));
+        themeBtn.setAttribute('aria-label', isDark ? 'Switch to daylight map mode' : 'Switch to night-bivouac dark mode');
+      }
+      if (themeLabel) {
+        themeLabel.textContent = isDark ? 'Daylight' : 'Bivouac';
+      }
+    };
+
+    syncThemeUI();
+
+    themeBtn?.addEventListener('click', () => {
+      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next;
+      try {
+        localStorage.setItem('topo-theme', next);
+      } catch {
+        // Ignore storage restrictions
+      }
+      syncThemeUI();
+    });
+
+    if (menuBtn && nav) {
+      const setOpen = (open: boolean) => {
+        menuBtn.setAttribute('aria-expanded', String(open));
+        nav.classList.toggle('is-open', open);
+      };
+
+      menuBtn.addEventListener('click', () => {
+        setOpen(menuBtn.getAttribute('aria-expanded') !== 'true');
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && menuBtn.getAttribute('aria-expanded') === 'true') {
+          setOpen(false);
+          menuBtn.focus();
+        }
+      });
+    }
+  });
+</script>
+
+<style>
+  .topo-header {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    background-color: var(--topo-bg);
+    color: var(--topo-ink);
+    border-bottom: 1px solid var(--topo-line);
+  }
+
+  .topo-header__inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 68px;
+    position: relative;
+  }
+
+  .topo-header__brand-group {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-width: 0;
+  }
+
+  .topo-header__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    color: var(--topo-ink);
+    text-decoration: none;
+    min-height: 44px;
+  }
+
+  .topo-header__emblem {
+    color: var(--topo-ink);
+    flex-shrink: 0;
+  }
+
+  .topo-header__wordmark {
+    display: flex;
+    flex-direction: column;
+    line-height: 1;
+  }
+
+  .topo-header__title {
+    font-family: var(--topo-font-display);
+    font-size: 1.45rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .topo-header__sub {
+    font-family: var(--topo-font-mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.12em;
+    color: var(--topo-muted);
+    margin-top: 2px;
+  }
+
+  .topo-header__datum {
+    display: none;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.25rem 0.55rem;
+    border: 1px solid var(--topo-line);
+    background: var(--topo-sheet);
+    color: var(--topo-muted);
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+
+  .topo-header__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--topo-pine);
+    flex-shrink: 0;
+  }
+
+  .topo-header__nav {
+    display: flex;
+    align-items: center;
+  }
+
+  .topo-header__list {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .topo-header__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 0.75rem;
+    color: var(--topo-muted);
+    font-family: var(--topo-font-mono);
+    font-size: 0.78rem;
+    font-weight: 500;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    text-decoration: none;
+    border-bottom: 2px solid transparent;
+    transition: color 0.18s ease, border-color 0.18s ease;
+  }
+
+  .topo-header__link:hover {
+    color: var(--topo-ink);
+  }
+
+  .topo-header__link.is-active {
+    color: var(--topo-pine);
+    border-bottom-color: var(--topo-pine);
+    font-weight: 700;
+  }
+
+  .topo-header__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .topo-header__theme-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 44px;
+    padding: 0 0.75rem;
+    border: 1px solid var(--topo-line-strong);
+    border-radius: 2px;
+    background: var(--topo-card);
+    color: var(--topo-ink);
+    cursor: pointer;
+    transition: background-color 0.18s ease, border-color 0.18s ease;
+  }
+
+  .topo-header__theme-btn:hover {
+    background: var(--topo-sheet);
+    border-color: var(--topo-ink);
+  }
+
+  .topo-header__theme-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .topo-header__icon--sun {
+    display: none;
+  }
+
+  :global([data-theme='dark']) .topo-header__icon--sun {
+    display: block;
+  }
+
+  :global([data-theme='dark']) .topo-header__icon--moon {
+    display: none;
+  }
+
+  .topo-header__menu-btn {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--topo-line-strong);
+    border-radius: 2px;
+    background: var(--topo-card);
+    color: var(--topo-ink);
+    cursor: pointer;
+  }
+
+  @media (min-width: 1080px) {
+    .topo-header__datum {
+      display: inline-flex;
+    }
+  }
+
+  @media (max-width: 860px) {
+    .topo-header__menu-btn {
+      display: inline-flex;
+    }
+
+    .topo-header__nav {
+      display: none;
+      position: absolute;
+      top: calc(100% + 1px);
+      left: 0;
+      right: 0;
+      background: var(--topo-card);
+      border-bottom: 1px solid var(--topo-line-strong);
+      padding: 0.75rem 1rem 1rem;
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.12);
+    }
+
+    .topo-header__nav.is-open {
+      display: block;
+    }
+
+    .topo-header__list {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.25rem;
+    }
+
+    .topo-header__link {
+      border-bottom: 0;
+      border-left: 3px solid transparent;
+      padding: 0 0.75rem;
+    }
+
+    .topo-header__link.is-active {
+      border-left-color: var(--topo-pine);
+      background: var(--topo-pine-soft);
+    }
+  }
+
+  @media (max-width: 420px) {
+    .topo-header__theme-label {
+      display: none;
+    }
+  }
+</style>

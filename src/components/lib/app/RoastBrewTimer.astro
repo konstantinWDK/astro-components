@@ -1,0 +1,898 @@
+---
+/**
+ * RoastBrewTimer — Interactive pour-over ratio calculator & live step-by-step
+ * brew timer. Select brewer (Hario V60 02, AeroPress Standard, Chemex 6-Cup,
+ * Modern Espresso), adjust coffee dose (12–45g) and ratio (1:2 to 1:18), view
+ * calculated total water, bloom pour, grind micron target & temperature, and
+ * run a live Start/Pause/Reset timer advancing through each extraction stage.
+ *
+ * @param {string} initialBrewer - Default brewer id (v60|aeropress|chemex|espresso).
+ * @param {string} title - Section heading.
+ * @param {string} lotContext - Optional micro-lot name shown in header badge.
+ * @param {string} variant - Visual framing (paper|parchment|card).
+ * @param {string} size - Section padding (sm|md|lg).
+ * @param {string} class - Additional CSS class.
+ *
+ * Accessibility: Tab-like brewer buttons with aria-pressed, labelled range
+ * sliders and steppers, polite live region announcing phase changes, clear
+ * 44px touch targets and visible focus outlines.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import '../templates/coffee-roastery/roast-theme.css';
+import { brewMethods, type BrewMethod } from '../templates/coffee-roastery/data';
+
+interface Props extends HTMLAttributes<'section'> {
+  initialBrewer?: BrewMethod['id'];
+  title?: string;
+  lotContext?: string;
+  variant?: 'paper' | 'parchment' | 'card';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const {
+  initialBrewer = 'v60',
+  title = 'Interactive Brew Ratio Calculator & Live Timer',
+  lotContext,
+  variant = 'paper',
+  size = 'md',
+  class: className,
+  ...rest
+} = Astro.props;
+
+const activeMethod = brewMethods.find((m) => m.id === initialBrewer) ?? brewMethods[0];
+const initialWater = Math.round(activeMethod.defaultDoseG * activeMethod.defaultRatio);
+const initialBloom = Math.round(initialWater * (activeMethod.stages[0]?.waterFraction ?? 0.2));
+
+function fmtTime(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+const serializedMethods = JSON.stringify(brewMethods);
+---
+
+<section
+  class:list={[
+    'roast-surface',
+    'roast-brew',
+    `roast-brew--${variant}`,
+    `roast-brew--${size}`,
+    className,
+  ]}
+  aria-labelledby="roast-brew-heading"
+  data-roast-brew
+  data-methods={serializedMethods}
+  data-initial-brewer={activeMethod.id}
+  {...rest}
+>
+  <div class="roast-brew__inner">
+    <header class="roast-brew__header">
+      <div>
+        <div class="roast-eyebrow">
+          Brew Lab {lotContext ? `· Dialed for ${lotContext}` : '· Extraction Protocol'}
+        </div>
+        <h2 id="roast-brew-heading" class="roast-brew__title">{title}</h2>
+      </div>
+      <div class="roast-brew__illustration" aria-hidden="true">
+        <svg width="72" height="54" viewBox="0 0 72 54" fill="none">
+          <path d="M12 10h48l-14 22H26L12 10Z" stroke="currentColor" stroke-width="1.6" />
+          <path d="M22 32h28" stroke="currentColor" stroke-width="1.6" />
+          <path d="M26 32v14h20V32" stroke="currentColor" stroke-width="1.6" />
+          <path d="M46 36h6a4 4 0 0 1 0 8h-6" stroke="currentColor" stroke-width="1.6" />
+          <path d="M36 4v4M31 15l10 12" stroke="var(--roast-terracotta)" stroke-width="1.6" stroke-linecap="round" />
+        </svg>
+      </div>
+    </header>
+
+    <div class="roast-brew__methods" role="group" aria-label="Choose brew method">
+      {brewMethods.map((method) => (
+        <button
+          type="button"
+          class="roast-brew__method"
+          aria-pressed={method.id === activeMethod.id ? 'true' : 'false'}
+          data-roast-method={method.id}
+        >
+          <span class="roast-brew__method-name">{method.name}</span>
+          <span class="roast-brew__method-sub">{method.subtitle}</span>
+        </button>
+      ))}
+    </div>
+
+    <div class="roast-brew__layout">
+      <div class="roast-brew__controls-card">
+        <div class="roast-brew__sliders">
+          <div class="roast-brew__field">
+            <div class="roast-brew__field-head">
+              <label for="roast-dose-range" class="roast-brew__label">Coffee Dose</label>
+              <output for="roast-dose-range" class="roast-brew__output" data-roast-dose-val>
+                {activeMethod.defaultDoseG} g
+              </output>
+            </div>
+            <div class="roast-brew__stepper-row">
+              <button type="button" class="roast-brew__step" aria-label="Decrease dose by 1 gram" data-roast-dose-dec>−</button>
+              <input
+                id="roast-dose-range"
+                type="range"
+                min="12"
+                max="45"
+                step="1"
+                value={activeMethod.defaultDoseG}
+                class="roast-brew__range"
+                data-roast-dose-input
+              />
+              <button type="button" class="roast-brew__step" aria-label="Increase dose by 1 gram" data-roast-dose-inc>+</button>
+            </div>
+          </div>
+
+          <div class="roast-brew__field">
+            <div class="roast-brew__field-head">
+              <label for="roast-ratio-range" class="roast-brew__label">Brew Ratio (Coffee : Water)</label>
+              <output for="roast-ratio-range" class="roast-brew__output" data-roast-ratio-val>
+                1 : {activeMethod.defaultRatio}
+              </output>
+            </div>
+            <div class="roast-brew__stepper-row">
+              <button type="button" class="roast-brew__step" aria-label="Decrease brew ratio" data-roast-ratio-dec>−</button>
+              <input
+                id="roast-ratio-range"
+                type="range"
+                min="2"
+                max="18"
+                step="0.5"
+                value={activeMethod.defaultRatio}
+                class="roast-brew__range"
+                data-roast-ratio-input
+              />
+              <button type="button" class="roast-brew__step" aria-label="Increase brew ratio" data-roast-ratio-inc>+</button>
+            </div>
+          </div>
+        </div>
+
+        <dl class="roast-brew__metrics">
+          <div class="roast-brew__metric roast-brew__metric--primary">
+            <dt data-roast-water-label>Total Water</dt>
+            <dd data-roast-water-val>{initialWater} ml</dd>
+          </div>
+          <div class="roast-brew__metric">
+            <dt>Bloom / Stage 1</dt>
+            <dd data-roast-bloom-val>{initialBloom} ml</dd>
+          </div>
+          <div class="roast-brew__metric">
+            <dt>Water Temp</dt>
+            <dd data-roast-temp-val>{activeMethod.waterTempC} °C</dd>
+          </div>
+          <div class="roast-brew__metric">
+            <dt>Grind Size</dt>
+            <dd data-roast-grind-val>{activeMethod.grindLabel}</dd>
+            <span class="roast-brew__metric-sub" data-roast-microns-val>{activeMethod.grindMicrons}</span>
+          </div>
+        </dl>
+
+        <div class="roast-brew__timer-box">
+          <div class="roast-brew__clock-row">
+            <div>
+              <span class="roast-brew__clock-label">ELAPSED / TARGET</span>
+              <div class="roast-brew__clock">
+                <span data-roast-elapsed>00:00</span>
+                <span class="roast-brew__clock-sep">/</span>
+                <span class="roast-brew__clock-target" data-roast-total-time>{fmtTime(activeMethod.totalSec)}</span>
+              </div>
+            </div>
+            <div class="roast-brew__active-cue">
+              <span class="roast-brew__cue-label">ACTIVE STAGE</span>
+              <span class="roast-brew__cue-val" data-roast-live-stage aria-live="polite">
+                Ready · {activeMethod.stages[0].label}
+              </span>
+            </div>
+          </div>
+
+          <div
+            class="roast-brew__progress"
+            role="progressbar"
+            aria-label="Brew timer progress"
+            aria-valuemin="0"
+            aria-valuemax={activeMethod.totalSec}
+            aria-valuenow="0"
+            data-roast-progress-bar
+          >
+            <div class="roast-brew__progress-fill" data-roast-progress-fill style="width: 0%"></div>
+          </div>
+
+          <div class="roast-brew__timer-actions">
+            <button type="button" class="roast-brew__btn roast-brew__btn--start" data-roast-start>
+              Start Brew Timer
+            </button>
+            <button type="button" class="roast-brew__btn roast-brew__btn--reset" data-roast-reset>
+              Reset
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="roast-brew__schedule">
+        <div class="roast-brew__schedule-head">
+          <h3 class="roast-brew__schedule-title">Pour Schedule</h3>
+          <span class="roast-brew__schedule-note" data-roast-schedule-method>{activeMethod.name}</span>
+        </div>
+        <ol class="roast-brew__stages" data-roast-stages>
+          {activeMethod.stages.map((stage, idx) => {
+            const targetMl = Math.round(initialWater * stage.waterFraction);
+            return (
+              <li class:list={['roast-brew__stage', idx === 0 && 'is-active']} data-stage-index={idx}>
+                <div class="roast-brew__stage-top">
+                  <span class="roast-brew__stage-time">
+                    {fmtTime(stage.startSec)} – {fmtTime(stage.endSec)}
+                  </span>
+                  <span class="roast-brew__stage-target">Target: {targetMl} g</span>
+                </div>
+                <div class="roast-brew__stage-name">{stage.label}</div>
+                <p class="roast-brew__stage-desc">{stage.instruction}</p>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  interface BrewStageData {
+    label: string;
+    startSec: number;
+    endSec: number;
+    waterFraction: number;
+    instruction: string;
+  }
+
+  interface BrewMethodData {
+    id: string;
+    name: string;
+    subtitle: string;
+    defaultDoseG: number;
+    minDoseG: number;
+    maxDoseG: number;
+    defaultRatio: number;
+    minRatio: number;
+    maxRatio: number;
+    waterTempC: number;
+    grindLabel: string;
+    grindMicrons: string;
+    totalSec: number;
+    stages: BrewStageData[];
+  }
+
+  function formatClock(sec: number): string {
+    const clamped = Math.max(0, Math.floor(sec));
+    const m = Math.floor(clamped / 60);
+    const s = clamped % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-roast-brew]').forEach((root) => {
+    if (root.dataset.roastInit === 'true') return;
+    root.dataset.roastInit = 'true';
+
+    let methods: BrewMethodData[] = [];
+    try {
+      methods = JSON.parse(root.dataset.methods || '[]');
+    } catch {
+      return;
+    }
+    if (!methods.length) return;
+
+    let currentMethod =
+      methods.find((m) => m.id === root.dataset.initialBrewer) ?? methods[0];
+    let doseG = currentMethod.defaultDoseG;
+    let ratio = currentMethod.defaultRatio;
+    let elapsedSec = 0;
+    let running = false;
+    let timerId: number | null = null;
+
+    const methodBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-roast-method]'));
+    const doseInput = root.querySelector<HTMLInputElement>('[data-roast-dose-input]');
+    const ratioInput = root.querySelector<HTMLInputElement>('[data-roast-ratio-input]');
+    const doseVal = root.querySelector<HTMLElement>('[data-roast-dose-val]');
+    const ratioVal = root.querySelector<HTMLElement>('[data-roast-ratio-val]');
+    const waterLabel = root.querySelector<HTMLElement>('[data-roast-water-label]');
+    const waterVal = root.querySelector<HTMLElement>('[data-roast-water-val]');
+    const bloomVal = root.querySelector<HTMLElement>('[data-roast-bloom-val]');
+    const tempVal = root.querySelector<HTMLElement>('[data-roast-temp-val]');
+    const grindVal = root.querySelector<HTMLElement>('[data-roast-grind-val]');
+    const micronsVal = root.querySelector<HTMLElement>('[data-roast-microns-val]');
+    const elapsedEl = root.querySelector<HTMLElement>('[data-roast-elapsed]');
+    const totalTimeEl = root.querySelector<HTMLElement>('[data-roast-total-time]');
+    const liveStageEl = root.querySelector<HTMLElement>('[data-roast-live-stage]');
+    const progressBar = root.querySelector<HTMLElement>('[data-roast-progress-bar]');
+    const progressFill = root.querySelector<HTMLElement>('[data-roast-progress-fill]');
+    const startBtn = root.querySelector<HTMLButtonElement>('[data-roast-start]');
+    const resetBtn = root.querySelector<HTMLButtonElement>('[data-roast-reset]');
+    const stagesList = root.querySelector<HTMLElement>('[data-roast-stages]');
+    const scheduleMethodEl = root.querySelector<HTMLElement>('[data-roast-schedule-method]');
+
+    const stopTimer = () => {
+      running = false;
+      if (timerId !== null) {
+        window.clearInterval(timerId);
+        timerId = null;
+      }
+      if (startBtn) {
+        startBtn.textContent = elapsedSec > 0 && elapsedSec < currentMethod.totalSec ? 'Resume Timer' : 'Start Brew Timer';
+      }
+    };
+
+    const getActiveStageIndex = () => {
+      if (elapsedSec >= currentMethod.totalSec) return currentMethod.stages.length - 1;
+      const idx = currentMethod.stages.findIndex(
+        (s) => elapsedSec >= s.startSec && elapsedSec < s.endSec,
+      );
+      return idx === -1 ? 0 : idx;
+    };
+
+    const renderStages = () => {
+      if (!stagesList) return;
+      const totalWater = Math.round(doseG * ratio);
+      const unit = currentMethod.id === 'espresso' ? 'g yield' : 'g';
+      const activeIdx = getActiveStageIndex();
+
+      stagesList.innerHTML = currentMethod.stages
+        .map((stage, idx) => {
+          const target = Math.round(totalWater * stage.waterFraction);
+          const done = elapsedSec >= stage.endSec;
+          const active = idx === activeIdx && elapsedSec < currentMethod.totalSec;
+          const cls = ['roast-brew__stage', active ? 'is-active' : '', done ? 'is-done' : '']
+            .filter(Boolean)
+            .join(' ');
+          return `
+            <li class="${cls}">
+              <div class="roast-brew__stage-top">
+                <span class="roast-brew__stage-time">${formatClock(stage.startSec)} – ${formatClock(stage.endSec)}</span>
+                <span class="roast-brew__stage-target">Target: ${target} ${unit}</span>
+              </div>
+              <div class="roast-brew__stage-name">${stage.label}</div>
+              <p class="roast-brew__stage-desc">${stage.instruction}</p>
+            </li>
+          `;
+        })
+        .join('');
+    };
+
+    const renderTimer = () => {
+      const pct = Math.min(100, (elapsedSec / currentMethod.totalSec) * 100);
+      if (elapsedEl) elapsedEl.textContent = formatClock(elapsedSec);
+      if (totalTimeEl) totalTimeEl.textContent = formatClock(currentMethod.totalSec);
+      if (progressFill) progressFill.style.width = `${pct.toFixed(1)}%`;
+      if (progressBar) {
+        progressBar.setAttribute('aria-valuemax', String(currentMethod.totalSec));
+        progressBar.setAttribute('aria-valuenow', String(elapsedSec));
+      }
+
+      const activeIdx = getActiveStageIndex();
+      const stage = currentMethod.stages[activeIdx];
+      if (liveStageEl) {
+        if (elapsedSec >= currentMethod.totalSec) {
+          liveStageEl.textContent = 'Extraction Complete · Swirl & Serve';
+        } else if (elapsedSec === 0 && !running) {
+          liveStageEl.textContent = `Ready · ${stage.label}`;
+        } else {
+          const target = Math.round(doseG * ratio * stage.waterFraction);
+          liveStageEl.textContent = `${stage.label} → ${target} g`;
+        }
+      }
+
+      renderStages();
+    };
+
+    const renderCalc = () => {
+      const totalWater = Math.round(doseG * ratio);
+      const bloom = Math.round(totalWater * (currentMethod.stages[0]?.waterFraction ?? 0.2));
+      const isEspresso = currentMethod.id === 'espresso';
+
+      if (doseInput) doseInput.value = String(doseG);
+      if (ratioInput) ratioInput.value = String(ratio);
+      if (doseVal) doseVal.textContent = `${doseG} g`;
+      if (ratioVal) ratioVal.textContent = `1 : ${ratio}`;
+      if (waterLabel) waterLabel.textContent = isEspresso ? 'Target Yield' : 'Total Water';
+      if (waterVal) waterVal.textContent = isEspresso ? `${totalWater} g` : `${totalWater} ml`;
+      if (bloomVal) bloomVal.textContent = isEspresso ? `${bloom} g` : `${bloom} ml`;
+      if (tempVal) tempVal.textContent = `${currentMethod.waterTempC} °C`;
+      if (grindVal) grindVal.textContent = currentMethod.grindLabel;
+      if (micronsVal) micronsVal.textContent = currentMethod.grindMicrons;
+      if (scheduleMethodEl) scheduleMethodEl.textContent = currentMethod.name;
+
+      renderTimer();
+    };
+
+    methodBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = methods.find((m) => m.id === btn.dataset.roastMethod);
+        if (!next) return;
+        stopTimer();
+        currentMethod = next;
+        doseG = next.defaultDoseG;
+        ratio = next.defaultRatio;
+        elapsedSec = 0;
+        methodBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        renderCalc();
+      });
+    });
+
+    doseInput?.addEventListener('input', () => {
+      doseG = Math.min(45, Math.max(12, Number(doseInput.value) || 18));
+      renderCalc();
+    });
+
+    ratioInput?.addEventListener('input', () => {
+      ratio = Math.min(18, Math.max(2, Number(ratioInput.value) || 16));
+      renderCalc();
+    });
+
+    root.querySelector('[data-roast-dose-dec]')?.addEventListener('click', () => {
+      doseG = Math.max(12, doseG - 1);
+      renderCalc();
+    });
+    root.querySelector('[data-roast-dose-inc]')?.addEventListener('click', () => {
+      doseG = Math.min(45, doseG + 1);
+      renderCalc();
+    });
+    root.querySelector('[data-roast-ratio-dec]')?.addEventListener('click', () => {
+      ratio = Math.max(2, Number((ratio - 0.5).toFixed(1)));
+      renderCalc();
+    });
+    root.querySelector('[data-roast-ratio-inc]')?.addEventListener('click', () => {
+      ratio = Math.min(18, Number((ratio + 0.5).toFixed(1)));
+      renderCalc();
+    });
+
+    startBtn?.addEventListener('click', () => {
+      if (running) {
+        stopTimer();
+        return;
+      }
+      if (elapsedSec >= currentMethod.totalSec) {
+        elapsedSec = 0;
+      }
+      running = true;
+      startBtn.textContent = 'Pause Timer';
+      renderTimer();
+      timerId = window.setInterval(() => {
+        elapsedSec += 1;
+        if (elapsedSec >= currentMethod.totalSec) {
+          elapsedSec = currentMethod.totalSec;
+          stopTimer();
+          if (startBtn) startBtn.textContent = 'Brew Again';
+        }
+        renderTimer();
+      }, 1000);
+    });
+
+    resetBtn?.addEventListener('click', () => {
+      stopTimer();
+      elapsedSec = 0;
+      if (startBtn) startBtn.textContent = 'Start Brew Timer';
+      renderTimer();
+    });
+
+    renderCalc();
+  });
+</script>
+
+<style>
+  .roast-brew {
+    background-color: var(--roast-bg);
+    color: var(--roast-ink);
+    padding: 3.5rem 1.25rem;
+    border-bottom: 1px solid var(--roast-line);
+  }
+
+  .roast-brew--parchment {
+    background-color: var(--roast-parchment);
+  }
+
+  .roast-brew--card {
+    background-color: var(--roast-card);
+  }
+
+  .roast-brew--sm {
+    padding: 2.25rem 1.25rem;
+  }
+
+  .roast-brew--lg {
+    padding: 4.5rem 1.25rem;
+  }
+
+  .roast-brew__inner {
+    max-width: var(--roast-container);
+    margin: 0 auto;
+  }
+
+  .roast-brew__header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .roast-brew__title {
+    margin: 0.45rem 0 0;
+    font-family: var(--roast-font-display);
+    font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+    font-weight: 600;
+    line-height: 1.1;
+  }
+
+  .roast-brew__illustration {
+    color: var(--roast-ink);
+    flex-shrink: 0;
+    display: none;
+  }
+
+  @media (min-width: 640px) {
+    .roast-brew__illustration {
+      display: block;
+    }
+  }
+
+  .roast-brew__methods {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 0.65rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .roast-brew__method {
+    text-align: left;
+    min-height: 64px;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--roast-line-strong);
+    border-radius: var(--roast-r-sm);
+    background-color: var(--roast-card);
+    color: var(--roast-ink);
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    cursor: pointer;
+    transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+  }
+
+  .roast-brew__method:hover {
+    border-color: var(--roast-ink);
+  }
+
+  .roast-brew__method[aria-pressed='true'] {
+    background-color: var(--roast-ink);
+    border-color: var(--roast-ink);
+    color: var(--roast-bg);
+  }
+
+  .roast-brew__method-name {
+    font-family: var(--roast-font-display);
+    font-size: 1.05rem;
+    font-weight: 600;
+  }
+
+  .roast-brew__method-sub {
+    font-family: var(--roast-font-mono);
+    font-size: 0.72rem;
+    opacity: 0.82;
+  }
+
+  .roast-brew__layout {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+
+  @media (min-width: 920px) {
+    .roast-brew__layout {
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.95fr);
+      gap: 2rem;
+    }
+  }
+
+  .roast-brew__controls-card,
+  .roast-brew__schedule {
+    background-color: var(--roast-card);
+    border: 1px solid var(--roast-line-strong);
+    border-radius: var(--roast-r-sm);
+    padding: 1.4rem;
+  }
+
+  .roast-brew__sliders {
+    display: flex;
+    flex-direction: column;
+    gap: 1.15rem;
+    margin-bottom: 1.35rem;
+  }
+
+  .roast-brew__field-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 0.5rem;
+  }
+
+  .roast-brew__label {
+    font-family: var(--roast-font-mono);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--roast-muted);
+    font-weight: 600;
+  }
+
+  .roast-brew__output {
+    font-family: var(--roast-font-mono);
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--roast-ink);
+  }
+
+  .roast-brew__stepper-row {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+  }
+
+  .roast-brew__step {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border: 1px solid var(--roast-line-strong);
+    border-radius: var(--roast-r-sm);
+    background-color: var(--roast-parchment);
+    color: var(--roast-ink);
+    font-family: var(--roast-font-mono);
+    font-size: 1.15rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .roast-brew__step:hover {
+    border-color: var(--roast-ink);
+  }
+
+  .roast-brew__range {
+    flex: 1;
+    accent-color: var(--roast-terracotta);
+    min-height: 36px;
+    cursor: pointer;
+  }
+
+  .roast-brew__metrics {
+    margin: 0 0 1.4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .roast-brew__metric {
+    padding: 0.85rem;
+    border: 1px solid var(--roast-line);
+    border-radius: var(--roast-r-xs);
+    background-color: var(--roast-bg);
+  }
+
+  .roast-brew__metric--primary {
+    border-color: var(--roast-terracotta);
+    background-color: var(--roast-terracotta-soft);
+  }
+
+  .roast-brew__metric dt {
+    font-family: var(--roast-font-mono);
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--roast-muted);
+  }
+
+  .roast-brew__metric dd {
+    margin: 0.2rem 0 0;
+    font-family: var(--roast-font-mono);
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--roast-ink);
+  }
+
+  .roast-brew__metric-sub {
+    display: block;
+    font-family: var(--roast-font-mono);
+    font-size: 0.72rem;
+    color: var(--roast-muted);
+    margin-top: 0.15rem;
+  }
+
+  .roast-brew__timer-box {
+    padding-top: 1.25rem;
+    border-top: 1px dashed var(--roast-line-strong);
+  }
+
+  .roast-brew__clock-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .roast-brew__clock-label,
+  .roast-brew__cue-label {
+    display: block;
+    font-family: var(--roast-font-mono);
+    font-size: 0.67rem;
+    letter-spacing: 0.1em;
+    color: var(--roast-muted);
+  }
+
+  .roast-brew__clock {
+    font-family: var(--roast-font-mono);
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--roast-ink);
+  }
+
+  .roast-brew__clock-sep,
+  .roast-brew__clock-target {
+    font-size: 1.15rem;
+    color: var(--roast-muted);
+    font-weight: 500;
+  }
+
+  .roast-brew__active-cue {
+    text-align: right;
+  }
+
+  .roast-brew__cue-val {
+    display: inline-block;
+    margin-top: 0.2rem;
+    font-family: var(--roast-font-mono);
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--roast-terracotta);
+  }
+
+  .roast-brew__progress {
+    height: 8px;
+    background-color: var(--roast-parchment);
+    border: 1px solid var(--roast-line);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: 1rem;
+  }
+
+  .roast-brew__progress-fill {
+    height: 100%;
+    background-color: var(--roast-terracotta);
+    transition: width 0.3s linear;
+  }
+
+  .roast-brew__timer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+  }
+
+  .roast-brew__btn {
+    min-height: 46px;
+    padding: 0.65rem 1.25rem;
+    border-radius: var(--roast-r-sm);
+    font-family: var(--roast-font-mono);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  }
+
+  .roast-brew__btn--start {
+    flex: 1;
+    background-color: var(--roast-terracotta);
+    border-color: var(--roast-terracotta);
+    color: var(--roast-on-accent);
+  }
+
+  .roast-brew__btn--start:hover {
+    background-color: var(--roast-ink);
+    border-color: var(--roast-ink);
+    color: var(--roast-bg);
+  }
+
+  .roast-brew__btn--reset {
+    background-color: var(--roast-bg);
+    border-color: var(--roast-line-strong);
+    color: var(--roast-ink);
+  }
+
+  .roast-brew__btn--reset:hover {
+    background-color: var(--roast-parchment);
+  }
+
+  .roast-brew__schedule-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-bottom: 0.85rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--roast-line);
+  }
+
+  .roast-brew__schedule-title {
+    margin: 0;
+    font-family: var(--roast-font-display);
+    font-size: 1.35rem;
+    font-weight: 600;
+  }
+
+  .roast-brew__schedule-note {
+    font-family: var(--roast-font-mono);
+    font-size: 0.75rem;
+    color: var(--roast-muted);
+  }
+
+  .roast-brew__stages {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  :global(.roast-brew__stage) {
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--roast-line);
+    border-left: 3px solid var(--roast-line-strong);
+    border-radius: var(--roast-r-xs);
+    background-color: var(--roast-bg);
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+  }
+
+  :global(.roast-brew__stage.is-active) {
+    border-color: var(--roast-terracotta);
+    border-left-width: 4px;
+    background-color: var(--roast-terracotta-soft);
+  }
+
+  :global(.roast-brew__stage.is-done) {
+    border-left-color: var(--roast-sage);
+    opacity: 0.78;
+  }
+
+  :global(.roast-brew__stage-top) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-family: var(--roast-font-mono);
+    font-size: 0.74rem;
+    margin-bottom: 0.25rem;
+  }
+
+  :global(.roast-brew__stage-time) {
+    color: var(--roast-muted);
+    font-weight: 600;
+  }
+
+  :global(.roast-brew__stage-target) {
+    color: var(--roast-cobalt);
+    font-weight: 600;
+  }
+
+  :global(.roast-brew__stage-name) {
+    font-family: var(--roast-font-display);
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--roast-ink);
+  }
+
+  :global(.roast-brew__stage-desc) {
+    margin: 0.25rem 0 0;
+    font-size: 0.875rem;
+    color: var(--roast-muted);
+  }
+</style>

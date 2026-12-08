@@ -1,0 +1,763 @@
+---
+/**
+ * SynthSequencer — Real working 16-step Web Audio API hardware synthesizer sequencer
+ * (KW-04 TAKTGEBER). Generates pure synthesized Kick, Hi-Hat, Bass, and Lead voices
+ * with zero audio assets or external dependencies. Includes clickable 16-step matrix,
+ * active LED playhead, Play/Stop transport, BPM slider (70–170), 3 curated pattern
+ * presets (Berlin Dub, Acid Pulse, Minimal Clock), Clear, and per-track mute toggles.
+ *
+ * @param {string} title - Section heading for the sequencer unit.
+ * @param {string} subtitle - Concise description of the hardware engine.
+ * @param {number} defaultBpm - Initial tempo in BPM (70–170).
+ * @param {string} class - Additional CSS class for the root element.
+ *
+ * Accessibility: Native buttons with aria-pressed for every step pad and mute switch,
+ * labelled BPM range input, live status region, 44px touch targets on primary controls,
+ * and keyboard focus-visible rings.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import '../templates/synth-lab/synth-theme.css';
+
+interface OwnProps {
+  title?: string;
+  subtitle?: string;
+  defaultBpm?: number;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'section'>, keyof OwnProps | 'class'> & { class?: string };
+
+const {
+  title = 'KW-04 Taktgeber · Live 16-Step Synth Sequencer',
+  subtitle = 'Zero-dependency Web Audio API engine. Click steps, switch presets, mute voices, and audition real analog-modeled drums, bass, and lead directly in your browser.',
+  defaultBpm = 124,
+  class: classAttr,
+  ...rest
+} = Astro.props;
+
+const uid = `synth-seq-${Math.random().toString(36).slice(2, 8)}`;
+
+const tracks = [
+  { id: 'kick', label: '01 KICK', note: '45 Hz SUB' },
+  { id: 'hat', label: '02 HAT', note: 'HP NOISE' },
+  { id: 'bass', label: '03 BASS', note: 'SAW 24dB' },
+  { id: 'lead', label: '04 LEAD', note: 'TZ-FM PLUCK' },
+] as const;
+
+const steps = Array.from({ length: 16 }, (_, i) => i);
+---
+
+<section class:list={['synth-surface', 'synth-seq', classAttr]} data-synth-sequencer data-default-bpm={defaultBpm} {...rest}>
+  <div class="synth-container">
+    <div class="synth-seq__header">
+      <div>
+        <span class="synth-micro synth-seq__eyebrow">WEB AUDIO ENGINE · 4-CHANNEL CLOCK</span>
+        <h2 class="synth-seq__title">{title}</h2>
+        <p class="synth-seq__sub">{subtitle}</p>
+      </div>
+      <div class="synth-seq__telemetry" aria-live="polite">
+        <span class="synth-seq__led" data-seq-run-led aria-hidden="true"></span>
+        <span class="synth-micro" data-seq-status>STANDBY · STEP --</span>
+      </div>
+    </div>
+
+    <div class="synth-seq__chassis">
+      <!-- Transport & Presets bar -->
+      <div class="synth-seq__toolbar">
+        <div class="synth-seq__transport">
+          <button
+            type="button"
+            class="synth-btn synth-btn--accent synth-seq__play"
+            data-seq-play
+            aria-pressed="false"
+          >
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" data-seq-play-icon>
+              <path d="M4 2.5 L13.5 8 L4 13.5 Z" />
+            </svg>
+            <span data-seq-play-label>Play</span>
+          </button>
+
+          <button type="button" class="synth-btn synth-btn--outline" data-seq-clear>
+            Clear
+          </button>
+        </div>
+
+        <div class="synth-seq__bpm">
+          <label class="synth-micro" for={`${uid}-bpm`}>TEMPO</label>
+          <input
+            id={`${uid}-bpm`}
+            type="range"
+            min="70"
+            max="170"
+            step="1"
+            value={defaultBpm}
+            class="synth-seq__slider"
+            data-seq-bpm
+          />
+          <span class="synth-mono synth-seq__bpm-val" data-seq-bpm-val>{defaultBpm} BPM</span>
+        </div>
+
+        <div class="synth-seq__presets" role="group" aria-label="Sequence pattern presets">
+          {[
+            { id: 'dub', label: 'Berlin Dub' },
+            { id: 'acid', label: 'Acid Pulse' },
+            { id: 'minimal', label: 'Minimal Clock' },
+          ].map((preset, idx) => (
+            <button
+              type="button"
+              class:list={['synth-seq__preset-btn', idx === 0 && 'synth-seq__preset-btn--active']}
+              data-seq-preset={preset.id}
+              aria-pressed={idx === 0 ? 'true' : 'false'}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <!-- Step Matrix -->
+      <div class="synth-seq__matrix-scroll">
+        <div class="synth-seq__matrix" role="group" aria-label="16-step sequencer grid">
+          <!-- Step index header row -->
+          <div class="synth-seq__row synth-seq__row--head" aria-hidden="true">
+            <div class="synth-seq__track-col synth-micro">VOICE / MUTE</div>
+            <div class="synth-seq__steps">
+              {steps.map((s) => (
+                <div
+                  class:list={['synth-seq__step-num synth-micro', s % 4 === 0 && 'synth-seq__step-num--bar']}
+                  data-seq-head={s}
+                >
+                  {String(s + 1).padStart(2, '0')}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {tracks.map((track, tIdx) => (
+            <div class="synth-seq__row" data-seq-track-row={tIdx}>
+              <div class="synth-seq__track-col">
+                <div class="synth-seq__track-info">
+                  <span class="synth-micro synth-seq__track-name">{track.label}</span>
+                  <span class="synth-micro synth-seq__track-note">{track.note}</span>
+                </div>
+                <button
+                  type="button"
+                  class="synth-seq__mute"
+                  data-seq-mute={tIdx}
+                  aria-pressed="false"
+                  aria-label={`Mute ${track.label}`}
+                  title={`Mute ${track.label}`}
+                >
+                  M
+                </button>
+              </div>
+
+              <div class="synth-seq__steps">
+                {steps.map((s) => (
+                  <button
+                    type="button"
+                    class:list={['synth-seq__pad', s % 4 === 0 && 'synth-seq__pad--accent-col']}
+                    data-seq-pad
+                    data-track={tIdx}
+                    data-step={s}
+                    aria-pressed="false"
+                    aria-label={`${track.label}, step ${s + 1}`}
+                  >
+                    <span class="synth-seq__pad-led" aria-hidden="true"></span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div class="synth-seq__footer synth-micro">
+        <span>DAC: 32-BIT FLOAT WEB AUDIO</span>
+        <span>SCALE: D MINOR PENTATONIC</span>
+        <span>SWING: 0% LINEAR CLOCK</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .synth-seq {
+    background: var(--synth-bg);
+    color: var(--synth-ink);
+    padding-block: clamp(2.5rem, 5vw, 4rem);
+    border-bottom: 1px solid var(--synth-line);
+  }
+
+  .synth-seq__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .synth-seq__eyebrow {
+    display: block;
+    color: var(--synth-accent-ink);
+    margin-bottom: 0.35rem;
+  }
+
+  .synth-seq__title {
+    margin: 0;
+    font-size: clamp(1.45rem, 2.6vw, 2rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .synth-seq__sub {
+    margin: 0.45rem 0 0;
+    max-width: 64ch;
+    color: var(--synth-muted);
+    font-size: 0.95rem;
+  }
+
+  .synth-seq__telemetry {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.5rem 0.85rem;
+    background: var(--synth-face);
+    border: 1px solid var(--synth-line-strong);
+    border-radius: var(--synth-r-xs);
+    color: var(--synth-ink);
+  }
+
+  .synth-seq__led {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--synth-line-strong);
+    transition: background-color 0.15s ease;
+  }
+
+  .synth-seq__led--running {
+    background: var(--synth-led-green);
+    box-shadow: 0 0 8px rgba(31, 157, 85, 0.5);
+  }
+
+  .synth-seq__chassis {
+    background: var(--synth-face);
+    border: 1px solid var(--synth-line-strong);
+    border-radius: var(--synth-r-sm);
+    overflow: hidden;
+  }
+
+  .synth-seq__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.15rem;
+    background: var(--synth-panel);
+    border-bottom: 1px solid var(--synth-line);
+  }
+
+  .synth-seq__transport {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .synth-seq__play {
+    min-width: 110px;
+  }
+
+  .synth-seq__bpm {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.35rem 0.75rem;
+    background: var(--synth-face);
+    border: 1px solid var(--synth-line);
+    border-radius: var(--synth-r-xs);
+  }
+
+  .synth-seq__bpm label {
+    color: var(--synth-muted);
+  }
+
+  .synth-seq__slider {
+    width: 115px;
+    accent-color: var(--synth-accent);
+    cursor: pointer;
+    min-height: 28px;
+  }
+
+  .synth-seq__bpm-val {
+    min-width: 68px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-align: right;
+  }
+
+  .synth-seq__presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .synth-seq__preset-btn {
+    min-height: 44px;
+    padding: 0 0.8rem;
+    background: var(--synth-face);
+    color: var(--synth-ink);
+    border: 1px solid var(--synth-line-strong);
+    border-radius: var(--synth-r-xs);
+    font-family: var(--synth-font-mono);
+    font-size: 0.74rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background-color 0.16s var(--synth-ease), color 0.16s var(--synth-ease), border-color 0.16s var(--synth-ease);
+  }
+
+  .synth-seq__preset-btn:hover {
+    border-color: var(--synth-ink);
+  }
+
+  .synth-seq__preset-btn--active {
+    background: var(--synth-ink);
+    color: var(--synth-face);
+    border-color: var(--synth-ink);
+  }
+
+  .synth-seq__matrix-scroll {
+    overflow-x: auto;
+    padding: 1rem 1.15rem;
+  }
+
+  .synth-seq__matrix {
+    min-width: 720px;
+    display: grid;
+    gap: 0.55rem;
+  }
+
+  .synth-seq__row {
+    display: grid;
+    grid-template-columns: 164px 1fr;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .synth-seq__row--muted .synth-seq__track-info {
+    opacity: 0.45;
+  }
+
+  .synth-seq__row--muted .synth-seq__pad[aria-pressed='true'] {
+    opacity: 0.45;
+  }
+
+  .synth-seq__track-col {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    color: var(--synth-muted);
+  }
+
+  .synth-seq__track-info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+
+  .synth-seq__track-name {
+    color: var(--synth-ink);
+    font-weight: 600;
+  }
+
+  .synth-seq__track-note {
+    font-size: 0.65rem;
+    color: var(--synth-muted);
+  }
+
+  .synth-seq__mute {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+    background: var(--synth-panel);
+    color: var(--synth-ink);
+    border: 1px solid var(--synth-line-strong);
+    border-radius: var(--synth-r-xs);
+    font-family: var(--synth-font-mono);
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .synth-seq__mute[aria-pressed='true'] {
+    background: var(--synth-ink);
+    color: var(--synth-accent);
+    border-color: var(--synth-ink);
+  }
+
+  .synth-seq__steps {
+    display: grid;
+    grid-template-columns: repeat(16, 1fr);
+    gap: 0.35rem;
+  }
+
+  .synth-seq__step-num {
+    text-align: center;
+    color: var(--synth-muted);
+    padding-bottom: 0.2rem;
+    border-bottom: 2px solid transparent;
+  }
+
+  .synth-seq__step-num--bar {
+    color: var(--synth-ink);
+    font-weight: 600;
+  }
+
+  .synth-seq__step-num--current {
+    color: var(--synth-accent-ink);
+    border-bottom-color: var(--synth-accent);
+  }
+
+  .synth-seq__pad {
+    position: relative;
+    height: 44px;
+    padding: 0;
+    background: var(--synth-panel);
+    border: 1px solid var(--synth-line);
+    border-radius: var(--synth-r-xs);
+    cursor: pointer;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 7px;
+    transition: background-color 0.1s ease, border-color 0.1s ease, transform 0.08s ease;
+  }
+
+  .synth-seq__pad--accent-col {
+    background: var(--synth-face-alt);
+    border-color: var(--synth-line-strong);
+  }
+
+  .synth-seq__pad:hover {
+    border-color: var(--synth-ink);
+  }
+
+  .synth-seq__pad-led {
+    width: 14px;
+    height: 4px;
+    border-radius: 1px;
+    background: var(--synth-line-strong);
+  }
+
+  .synth-seq__pad[aria-pressed='true'] {
+    background: var(--synth-ink);
+    border-color: var(--synth-ink);
+  }
+
+  .synth-seq__pad[aria-pressed='true'] .synth-seq__pad-led {
+    background: var(--synth-accent);
+  }
+
+  .synth-seq__pad--playing {
+    border-color: var(--synth-accent);
+    box-shadow: inset 0 0 0 1px var(--synth-accent);
+  }
+
+  .synth-seq__pad[aria-pressed='true'].synth-seq__pad--playing {
+    background: var(--synth-accent);
+    border-color: var(--synth-accent);
+  }
+
+  .synth-seq__pad[aria-pressed='true'].synth-seq__pad--playing .synth-seq__pad-led {
+    background: var(--synth-on-accent);
+  }
+
+  .synth-seq__footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 1.15rem;
+    background: var(--synth-panel);
+    border-top: 1px solid var(--synth-line);
+    color: var(--synth-muted);
+  }
+</style>
+
+<script>
+  type PresetKey = 'dub' | 'acid' | 'minimal';
+
+  const PRESETS: Record<PresetKey, { bpm: number; grid: number[][] }> = {
+    dub: {
+      bpm: 124,
+      grid: [
+        [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], // kick
+        [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1], // hat
+        [1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0], // bass
+        [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], // lead
+      ],
+    },
+    acid: {
+      bpm: 134,
+      grid: [
+        [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0],
+        [0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 1],
+        [1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1],
+        [0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0],
+      ],
+    },
+    minimal: {
+      bpm: 118,
+      grid: [
+        [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0],
+        [0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0, 0],
+        [1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0],
+        [0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0],
+      ],
+    },
+  };
+
+  // D minor bass and lead note tables (Hz)
+  const BASS_NOTES = [73.42, 73.42, 87.31, 73.42, 65.41, 73.42, 98.0, 87.31, 73.42, 73.42, 110.0, 98.0, 65.41, 73.42, 87.31, 98.0];
+  const LEAD_NOTES = [293.66, 349.23, 440.0, 392.0, 293.66, 523.25, 440.0, 349.23, 293.66, 392.0, 587.33, 523.25, 440.0, 392.0, 349.23, 440.0];
+
+  function initSynthSequencer(root: HTMLElement) {
+    if (root.dataset.synthBound) return;
+    root.dataset.synthBound = 'true';
+
+    const playBtn = root.querySelector<HTMLButtonElement>('[data-seq-play]');
+    const playLabel = root.querySelector<HTMLElement>('[data-seq-play-label]');
+    const playIcon = root.querySelector<SVGElement>('[data-seq-play-icon]');
+    const clearBtn = root.querySelector<HTMLButtonElement>('[data-seq-clear]');
+    const bpmInput = root.querySelector<HTMLInputElement>('[data-seq-bpm]');
+    const bpmVal = root.querySelector<HTMLElement>('[data-seq-bpm-val]');
+    const statusEl = root.querySelector<HTMLElement>('[data-seq-status]');
+    const runLed = root.querySelector<HTMLElement>('[data-seq-run-led]');
+    const presetBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-seq-preset]'));
+    const muteBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-seq-mute]'));
+    const pads = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-seq-pad]'));
+    const headCells = Array.from(root.querySelectorAll<HTMLElement>('[data-seq-head]'));
+    const trackRows = Array.from(root.querySelectorAll<HTMLElement>('[data-seq-track-row]'));
+
+    let grid: number[][] = PRESETS.dub.grid.map((row) => [...row]);
+    const muted = [false, false, false, false];
+    let bpm = Number(root.dataset.defaultBpm || PRESETS.dub.bpm);
+    let isPlaying = false;
+    let currentStep = 0;
+    let timerId: number | null = null;
+    let ctx: AudioContext | null = null;
+    let noiseBuffer: AudioBuffer | null = null;
+
+    const ensureAudio = () => {
+      if (!ctx) {
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        ctx = new AudioCtx();
+      }
+      if (ctx.state === 'suspended') {
+        void ctx.resume();
+      }
+      if (!noiseBuffer && ctx) {
+        const len = Math.floor(ctx.sampleRate * 0.15);
+        noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+      }
+    };
+
+    const triggerKick = (time: number) => {
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(145, time);
+      osc.frequency.exponentialRampToValueAtTime(42, time + 0.11);
+      gain.gain.setValueAtTime(0.65, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.24);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(time);
+      osc.stop(time + 0.25);
+    };
+
+    const triggerHat = (time: number) => {
+      if (!ctx || !noiseBuffer) return;
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuffer;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(7200, time);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.22, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.06);
+      src.connect(hp);
+      hp.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(time);
+      src.stop(time + 0.07);
+    };
+
+    const triggerBass = (time: number, step: number) => {
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(BASS_NOTES[step % BASS_NOTES.length], time);
+      filter.type = 'lowpass';
+      filter.Q.setValueAtTime(7, time);
+      filter.frequency.setValueAtTime(1100, time);
+      filter.frequency.exponentialRampToValueAtTime(180, time + 0.16);
+      gain.gain.setValueAtTime(0.24, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.2);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(time);
+      osc.stop(time + 0.21);
+    };
+
+    const triggerLead = (time: number, step: number) => {
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(LEAD_NOTES[step % LEAD_NOTES.length], time);
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1600, time);
+      filter.Q.setValueAtTime(2.5, time);
+      gain.gain.setValueAtTime(0.22, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.26);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(time);
+      osc.stop(time + 0.27);
+    };
+
+    const syncGridUI = () => {
+      pads.forEach((pad) => {
+        const t = Number(pad.dataset.track);
+        const s = Number(pad.dataset.step);
+        const active = grid[t]?.[s] === 1;
+        pad.setAttribute('aria-pressed', String(active));
+      });
+    };
+
+    const highlightStep = (step: number | null) => {
+      headCells.forEach((cell, idx) => {
+        cell.classList.toggle('synth-seq__step-num--current', step === idx);
+      });
+      pads.forEach((pad) => {
+        const s = Number(pad.dataset.step);
+        pad.classList.toggle('synth-seq__pad--playing', step === s);
+      });
+      if (statusEl) {
+        statusEl.textContent = step === null ? 'STANDBY · STEP --' : `RUNNING · STEP ${String(step + 1).padStart(2, '0')}/16`;
+      }
+    };
+
+    const tick = () => {
+      if (!isPlaying) return;
+      ensureAudio();
+      const now = ctx ? ctx.currentTime + 0.01 : 0;
+
+      if (grid[0][currentStep] && !muted[0]) triggerKick(now);
+      if (grid[1][currentStep] && !muted[1]) triggerHat(now);
+      if (grid[2][currentStep] && !muted[2]) triggerBass(now, currentStep);
+      if (grid[3][currentStep] && !muted[3]) triggerLead(now, currentStep);
+
+      highlightStep(currentStep);
+      currentStep = (currentStep + 1) % 16;
+
+      const stepMs = (60 / bpm / 4) * 1000;
+      timerId = window.setTimeout(tick, stepMs);
+    };
+
+    const stop = () => {
+      isPlaying = false;
+      if (timerId !== null) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
+      currentStep = 0;
+      highlightStep(null);
+      playBtn?.setAttribute('aria-pressed', 'false');
+      if (playLabel) playLabel.textContent = 'Play';
+      if (playIcon) playIcon.innerHTML = '<path d="M4 2.5 L13.5 8 L4 13.5 Z" />';
+      runLed?.classList.remove('synth-seq__led--running');
+    };
+
+    const start = () => {
+      ensureAudio();
+      isPlaying = true;
+      currentStep = 0;
+      playBtn?.setAttribute('aria-pressed', 'true');
+      if (playLabel) playLabel.textContent = 'Stop';
+      if (playIcon) playIcon.innerHTML = '<rect x="3.5" y="3.5" width="9" height="9" rx="1" />';
+      runLed?.classList.add('synth-seq__led--running');
+      tick();
+    };
+
+    playBtn?.addEventListener('click', () => {
+      if (isPlaying) stop();
+      else start();
+    });
+
+    clearBtn?.addEventListener('click', () => {
+      grid = grid.map((row) => row.map(() => 0));
+      syncGridUI();
+    });
+
+    bpmInput?.addEventListener('input', () => {
+      bpm = Number(bpmInput.value);
+      if (bpmVal) bpmVal.textContent = `${bpm} BPM`;
+    });
+
+    presetBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = (btn.dataset.seqPreset as PresetKey) || 'dub';
+        const preset = PRESETS[key];
+        if (!preset) return;
+        grid = preset.grid.map((row) => [...row]);
+        bpm = preset.bpm;
+        if (bpmInput) bpmInput.value = String(bpm);
+        if (bpmVal) bpmVal.textContent = `${bpm} BPM`;
+        presetBtns.forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('synth-seq__preset-btn--active', active);
+          b.setAttribute('aria-pressed', String(active));
+        });
+        syncGridUI();
+      });
+    });
+
+    muteBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const t = Number(btn.dataset.seqMute);
+        muted[t] = !muted[t];
+        btn.setAttribute('aria-pressed', String(muted[t]));
+        trackRows[t]?.classList.toggle('synth-seq__row--muted', muted[t]);
+      });
+    });
+
+    pads.forEach((pad) => {
+      pad.addEventListener('click', () => {
+        const t = Number(pad.dataset.track);
+        const s = Number(pad.dataset.step);
+        grid[t][s] = grid[t][s] ? 0 : 1;
+        pad.setAttribute('aria-pressed', String(grid[t][s] === 1));
+      });
+    });
+
+    syncGridUI();
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-synth-sequencer]').forEach(initSynthSequencer);
+</script>

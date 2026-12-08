@@ -254,3 +254,53 @@ export { default as TessComponentDoc } from './TessComponentDoc.astro';
 export { default as TessPricing } from './TessPricing.astro';
 export { default as TessChangelog } from './TessChangelog.astro';
 export { default as TessFooter } from './TessFooter.astro';
+
+// Modular Synthesizer & Audio Hardware Lab ("KLANGWERK")
+export { default as SynthHeader } from './SynthHeader.astro';
+export { default as SynthHero } from './SynthHero.astro';
+export { default as SynthSequencer } from './SynthSequencer.astro';
+export { default as SynthModuleGrid } from './SynthModuleGrid.astro';
+export { default as SynthPatchbay } from './SynthPatchbay.astro';
+export { default as SynthSpecSheet } from './SynthSpecSheet.astro';
+export { default as SynthFirmwareLog } from './SynthFirmwareLog.astro';
+export { default as SynthFooter } from './SynthFooter.astro';
+
+// Independent Type Foundry ("FORMA FOUNDRY")
+export { default as TypeHeader } from './TypeHeader.astro';
+export { default as TypeHero } from './TypeHero.astro';
+export { default as TypeSpecimenTester } from './TypeSpecimenTester.astro';
+export { default as TypeGlyphInspector } from './TypeGlyphInspector.astro';
+export { default as TypeLicenseCalculator } from './TypeLicenseCalculator.astro';
+export { default as TypeFamilyCatalog } from './TypeFamilyCatalog.astro';
+export { default as TypeInUseGallery } from './TypeInUseGallery.astro';
+export { default as TypeFooter } from './TypeFooter.astro';
+
+// Vinyl Record Label & Japanese Listening Bar ("KISSA PRESS")
+export { default as VinylHeader } from './VinylHeader.astro';
+export { default as VinylHero } from './VinylHero.astro';
+export { default as VinylTurntablePreview } from './VinylTurntablePreview.astro';
+export { default as VinylCrateBrowser } from './VinylCrateBrowser.astro';
+export { default as VinylPressingCalculator } from './VinylPressingCalculator.astro';
+export { default as VinylListeningBar } from './VinylListeningBar.astro';
+export { default as VinylReleaseSheet } from './VinylReleaseSheet.astro';
+export { default as VinylFooter } from './VinylFooter.astro';
+
+// Alpine Topographic Trail Atlas & Mountain Refuges ("COTA 3000")
+export { default as TopoHeader } from './TopoHeader.astro';
+export { default as TopoHero } from './TopoHero.astro';
+export { default as TopoElevationProfile } from './TopoElevationProfile.astro';
+export { default as TopoRouteIndex } from './TopoRouteIndex.astro';
+export { default as TopoRefugeBoard } from './TopoRefugeBoard.astro';
+export { default as TopoPackCalculator } from './TopoPackCalculator.astro';
+export { default as TopoWaypointTable } from './TopoWaypointTable.astro';
+export { default as TopoFooter } from './TopoFooter.astro';
+
+// Specialty Coffee Roastery & Brew Lab ("TALA ROASTERS")
+export { default as RoastHeader } from './RoastHeader.astro';
+export { default as RoastHero } from './RoastHero.astro';
+export { default as RoastFlavorMatrix } from './RoastFlavorMatrix.astro';
+export { default as RoastBrewTimer } from './RoastBrewTimer.astro';
+export { default as RoastLotCards } from './RoastLotCards.astro';
+export { default as RoastTransparencyLedger } from './RoastTransparencyLedger.astro';
+export { default as RoastSubscriptionBuilder } from './RoastSubscriptionBuilder.astro';
+export { default as RoastFooter } from './RoastFooter.astro';
