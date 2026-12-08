@@ -17,7 +17,16 @@ const { src, title, width = 1440, height = 960, eager = false } = Astro.props;
 <div class="tpl-frame" style={`--tf-w: ${width}; --tf-h: ${height};`} data-template-frame>
   <div class="tpl-frame__bar" aria-hidden="true"><span></span><span></span><span></span><em>{src}</em></div>
   <div class="tpl-frame__viewport" inert aria-hidden="true">
-    <iframe src={src} title={title} scrolling="no" loading={eager ? 'eager' : 'lazy'} tabindex="-1" width={width} height={height}></iframe>
+    <iframe
+      src={eager ? src : undefined}
+      data-src={eager ? undefined : src}
+      title={title}
+      scrolling="no"
+      loading={eager ? 'eager' : 'lazy'}
+      tabindex="-1"
+      width={width}
+      height={height}
+    ></iframe>
   </div>
 </div>
 
@@ -31,6 +40,35 @@ const { src, title, width = 1440, height = 960, eager = false } = Astro.props;
     }
   });
   frames.forEach((f) => ro.observe(f));
+
+  const lazyIframes = document.querySelectorAll<HTMLIFrameElement>('[data-template-frame] iframe[data-src]');
+  if (lazyIframes.length) {
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            const iframe = entry.target as HTMLIFrameElement;
+            const nextSrc = iframe.dataset.src;
+            if (nextSrc) {
+              iframe.src = nextSrc;
+              iframe.removeAttribute('data-src');
+            }
+            io.unobserve(iframe);
+          }
+        },
+        { rootMargin: '350px 0px' }
+      );
+      lazyIframes.forEach((iframe) => io.observe(iframe));
+    } else {
+      lazyIframes.forEach((iframe) => {
+        if (iframe.dataset.src) {
+          iframe.src = iframe.dataset.src;
+          iframe.removeAttribute('data-src');
+        }
+      });
+    }
+  }
 </script>
 
 <style>

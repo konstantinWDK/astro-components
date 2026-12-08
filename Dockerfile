@@ -19,6 +19,9 @@ RUN npm run build
 # Never fails the build: on any error an empty list is written instead.
 RUN node scripts/indexnow.mjs || echo '{"urlList":[]}' > indexnow-pending.json
 
+# Pre-compress static text assets (.gz) so Nginx serves them with gzip_static at zero CPU cost
+RUN find /app/dist -type f \( -name '*.html' -o -name '*.css' -o -name '*.js' -o -name '*.svg' -o -name '*.json' -o -name '*.xml' \) -size +256c -exec gzip -k -6 {} +
+
 # ==========================================
 # Stage 2: Serve with high-performance Nginx
 # ==========================================

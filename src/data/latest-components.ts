@@ -8,25 +8,32 @@ export interface LatestComponent {
   version: string;
   /** Props for the live preview. */
   props?: Record<string, any>;
+  /** Optional zoom factor for wider template/app components (default 0.72). */
+  scale?: number;
+  /** Optional vertical alignment inside the preview window (default center). */
+  alignTop?: boolean;
 }
 
 export const latestComponents: LatestComponent[] = [
-  { slug: 'fade-carousel', version: '0.9.0', props: { size: 'sm' } },
-  { slug: 'coverflow-carousel', version: '0.9.0', props: { size: 'sm' } },
-  { slug: 'before-after-slider', version: '0.9.0' },
-  { slug: 'polaroid-carousel', version: '0.9.0' },
-  { slug: 'quote-slider', version: '0.9.0' },
-  { slug: 'story-carousel', version: '0.9.0' },
-  { slug: 'news-ticker', version: '0.9.0' },
-  { slug: 'product-carousel', version: '0.9.0' },
-  { slug: 'stacked-cards-slider', version: '0.9.0', props: { size: 'sm' } },
-  { slug: 'timeline-carousel', version: '0.9.0' },
-  { slug: 'dual-range-slider', version: '0.9.0' },
-  { slug: 'satisfaction-slider', version: '0.9.0' },
-  { slug: 'knob-slider', version: '0.9.0' },
-  { slug: 'logo-carousel', version: '0.9.0' },
-  { slug: 'combobox', version: '0.8.3', props: { id: 'new-combobox', label: 'Framework', placeholder: 'Search…', options: [{ value: 'astro', label: 'Astro' }, { value: 'next', label: 'Next.js' }, { value: 'nuxt', label: 'Nuxt' }, { value: 'svelte', label: 'SvelteKit' }] } },
-  { slug: 'glass-checkbox', version: '0.8.3', props: { id: 'new-checkbox', label: 'Email updates', description: 'One short note per release.', checked: true } },
-  { slug: 'date-input', version: '0.8.3', props: { id: 'new-date', label: 'Launch date', value: '2026-12-01' } },
-  { slug: 'sortable-table', version: '0.8.3', props: { caption: 'Releases', columns: [{ key: 'v', label: 'Version' }, { key: 'n', label: 'Components', align: 'end' }], rows: [{ v: '0.9.0', n: 38 }, { v: '0.8.3', n: 4 }, { v: '0.8.2', n: 0 }] } },
+  // v0.10.2 — Signature interactive components from the 5 new templates
+  { slug: 'synth-sequencer', version: '0.10.2', scale: 0.36, alignTop: true },
+  { slug: 'type-glyph-inspector', version: '0.10.2', scale: 0.36, alignTop: true },
+  { slug: 'vinyl-turntable-preview', version: '0.10.2', scale: 0.36, alignTop: true },
+  { slug: 'topo-elevation-profile', version: '0.10.2', scale: 0.36, alignTop: true },
+  { slug: 'roast-brew-timer', version: '0.10.2', scale: 0.36, alignTop: true },
+
+  // v0.10.0 — Menus category & zero-dependency visual effects
+  { slug: 'rain-glass-card', version: '0.10.0' },
+  { slug: 'liquid-glass-card', version: '0.10.0' },
+  { slug: 'holo-card', version: '0.10.0' },
+  { slug: 'aurora-border-card', version: '0.10.0' },
+  { slug: 'jelly-button', version: '0.10.0' },
+  { slug: 'fireworks-button', version: '0.10.0' },
+  { slug: 'liquid-orb', version: '0.10.0' },
+  { slug: 'liquid-progress', version: '0.10.0' },
+  { slug: 'segmented-ring-progress', version: '0.10.0' },
+  { slug: 'thermal-text', version: '0.10.0' },
+  { slug: 'ink-text', version: '0.10.0' },
+  { slug: 'tide-loader', version: '0.10.0' },
+  { slug: 'mega-menu-columns', version: '0.10.0', scale: 0.55, alignTop: true },
 ];

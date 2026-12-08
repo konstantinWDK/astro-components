@@ -65,9 +65,10 @@ const getStarted = [
 ];
 const searchLabel = t('sidebar.search').replace('{n}', String(componentTotal + sectionTotal));
 const chevron = '<polyline points="6 9 12 15 18 9"></polyline>';
+const langPrefix = lang === 'en' ? '' : `/${lang}`;
 ---
 
-<aside class="sidebar" id="sidebar" aria-label={t('sidebar.navLabel')}>
+<aside class="sidebar" id="sidebar" aria-label={t('sidebar.navLabel')} data-lang-prefix={langPrefix} data-active-path={path}>
   <div class="sidebar__search" role="search">
     <svg class="sidebar__search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
     <input type="search" id="sidebar-search" placeholder={searchLabel} aria-label={searchLabel} aria-describedby="sidebar-search-status" autocomplete="off" />
@@ -121,17 +122,17 @@ const chevron = '<polyline points="6 9 12 15 18 9"></polyline>';
               </button>
               <div class="sidebar__group-content" id={`sbg-${g.id}`}>
                 <div class="sidebar__group-content-inner">
-                  <ul class="sidebar__list">
+                  <ul class="sidebar__list" data-lazy-group={open ? undefined : g.id}>
                     {block.key === 'components' && (
                       <li class="sidebar__item" data-name="">
                         <a href={getLocalizedPath(`/components/${g.id}`, lang)} class:list={['sidebar__link', 'sidebar__link--all', { 'sidebar__link--active': path === `/components/${g.id}` }]} aria-current={path === `/components/${g.id}` ? 'page' : undefined} tabindex={open ? undefined : '-1'}>{t('sidebar.viewAll')} →</a>
                       </li>
                     )}
-                    {g.items.map((item) => {
+                    {open && g.items.map((item) => {
                       const active = item.raw === path;
                       return (
                         <li class="sidebar__item" data-name={item.name.toLowerCase()}>
-                          <a href={getLocalizedPath(item.raw, lang)} class:list={['sidebar__link', { 'sidebar__link--active': active }]} aria-current={active ? 'page' : undefined} tabindex={open ? undefined : '-1'}>{item.name}</a>
+                          <a href={getLocalizedPath(item.raw, lang)} class:list={['sidebar__link', { 'sidebar__link--active': active }]} aria-current={active ? 'page' : undefined}>{item.name}</a>
                         </li>
                       );
                     })}
@@ -172,6 +173,73 @@ const chevron = '<polyline points="6 9 12 15 18 9"></polyline>';
       saveTimeout = setTimeout(function () { try { sessionStorage.setItem(SCROLL_KEY, String(sidebar.scrollTop)); } catch (e) {} }, 60);
     });
 
+    // ── Lazy hydration for closed sidebar groups ───────────────
+    var langPrefix = sidebar.getAttribute('data-lang-prefix') || '';
+    var activePath = sidebar.getAttribute('data-active-path') || '';
+    var cidAttr = null;
+    for (var ai = 0; ai < sidebar.attributes.length; ai++) {
+      if (sidebar.attributes[ai].name.indexOf('data-astro-cid-') === 0) {
+        cidAttr = sidebar.attributes[ai].name;
+        break;
+      }
+    }
+    var indexPromise = null;
+    function loadIndex() {
+      if (!indexPromise) {
+        indexPromise = fetch('/sidebar-index.json')
+          .then(function (r) { return r.ok ? r.json() : { groups: {} }; })
+          .catch(function () { return { groups: {} }; });
+      }
+      return indexPromise;
+    }
+    function hydrateList(ul, items, isOpen) {
+      if (!ul || !ul.hasAttribute('data-lazy-group')) return;
+      ul.removeAttribute('data-lazy-group');
+      var frag = document.createDocumentFragment();
+      for (var j = 0; j < items.length; j++) {
+        var name = items[j][0];
+        var raw = items[j][1];
+        var li = document.createElement('li');
+        li.className = 'sidebar__item';
+        li.setAttribute('data-name', name.toLowerCase());
+        if (cidAttr) li.setAttribute(cidAttr, '');
+        var a = document.createElement('a');
+        a.className = 'sidebar__link' + (raw === activePath ? ' sidebar__link--active' : '');
+        a.href = langPrefix + raw + '/';
+        a.textContent = name;
+        if (raw === activePath) a.setAttribute('aria-current', 'page');
+        if (!isOpen) a.setAttribute('tabindex', '-1');
+        if (cidAttr) a.setAttribute(cidAttr, '');
+        a.addEventListener('click', function () { if (window.innerWidth <= 768) closeMobile(); });
+        li.appendChild(a);
+        frag.appendChild(li);
+      }
+      ul.appendChild(frag);
+    }
+    function hydrateGroup(group, isOpen) {
+      var ul = group.querySelector('ul[data-lazy-group]');
+      if (!ul) return Promise.resolve();
+      var gid = ul.getAttribute('data-lazy-group');
+      return loadIndex().then(function (data) {
+        hydrateList(ul, (data && data.groups && data.groups[gid]) || [], isOpen);
+      });
+    }
+    var allHydrated = false;
+    function hydrateAll() {
+      if (allHydrated) return Promise.resolve();
+      var pending = sidebar.querySelectorAll('ul[data-lazy-group]');
+      if (!pending.length) { allHydrated = true; return Promise.resolve(); }
+      return loadIndex().then(function (data) {
+        var map = (data && data.groups) || {};
+        sidebar.querySelectorAll('ul[data-lazy-group]').forEach(function (ul) {
+          var gid = ul.getAttribute('data-lazy-group');
+          var g = ul.closest('.sidebar__group');
+          hydrateList(ul, map[gid] || [], Boolean(g && g.classList.contains('is-expanded')));
+        });
+        allHydrated = true;
+      });
+    }
+
     // ── Group accordions ───────────────────────────────────────
     function setGroup(group, open) {
       group.classList.toggle('is-expanded', open);
@@ -184,7 +252,13 @@ const chevron = '<polyline points="6 9 12 15 18 9"></polyline>';
     sidebar.querySelectorAll('.sidebar__group-header').forEach(function (header) {
       header.addEventListener('click', function () {
         var group = header.closest('.sidebar__group');
-        if (group) setGroup(group, !group.classList.contains('is-expanded'));
+        if (!group) return;
+        var nextOpen = !group.classList.contains('is-expanded');
+        if (nextOpen) {
+          hydrateGroup(group, true).then(function () { setGroup(group, true); });
+        } else {
+          setGroup(group, false);
+        }
       });
     });
 
@@ -225,7 +299,14 @@ const chevron = '<polyline points="6 9 12 15 18 9"></polyline>';
       }
     }
     if (input) {
-      input.addEventListener('input', filter);
+      input.addEventListener('focus', function () { hydrateAll(); }, { once: true });
+      input.addEventListener('input', function () {
+        if (!allHydrated && (input.value || '').trim()) {
+          hydrateAll().then(filter);
+          return;
+        }
+        filter();
+      });
       input.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') { input.value = ''; filter(); }
         if (e.key === 'Enter') {

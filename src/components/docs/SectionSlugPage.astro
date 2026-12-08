@@ -10,25 +10,6 @@ import type { Locale } from '../../config/site';
 import { useTranslations, getLocalizedPath } from '../../i18n/translations';
 import { getLocalizedCategory, getLocalizedSectionCategory, getLocalizedComponent, getComponentSeoMeta } from '../../i18n/catalog';
 
-// Import all section components
-import HeroGradient from '../lib/sections/HeroGradient.astro';
-import HeroSplit from '../lib/sections/HeroSplit.astro';
-import HeroGlass from '../lib/sections/HeroGlass.astro';
-import FeatureBentoGrid from '../lib/sections/FeatureBentoGrid.astro';
-import FeatureTimelineFlow from '../lib/sections/FeatureTimelineFlow.astro';
-import PricingComparisonMatrix from '../lib/sections/PricingComparisonMatrix.astro';
-import PricingTierCards from '../lib/sections/PricingTierCards.astro';
-import TestimonialWallGlass from '../lib/sections/TestimonialWallGlass.astro';
-import CtaGlowBanner from '../lib/sections/CtaGlowBanner.astro';
-import CtaAppDownload from '../lib/sections/CtaAppDownload.astro';
-import FaqAccordionSection from '../lib/sections/FaqAccordionSection.astro';
-import StatsMetricShowcase from '../lib/sections/StatsMetricShowcase.astro';
-import TeamGridSection from '../lib/sections/TeamGridSection.astro';
-import ContactGlassForm from '../lib/sections/ContactGlassForm.astro';
-import TestimonialGridSection from '../lib/sections/TestimonialGridSection.astro';
-import LogoCloudSection from '../lib/sections/LogoCloudSection.astro';
-import HeroShowcaseSplit from '../lib/sections/HeroShowcaseSplit.astro';
-
 interface Props {
   slug: string;
   lang?: Locale;
@@ -50,30 +31,11 @@ const category = rawCategory ? getLocalizedCategory(rawCategory, lang) : null;
 const rawSectionCat = getSectionCategoryById(section.sectionCategory || '');
 const sectionCategory = rawSectionCat ? getLocalizedSectionCategory(rawSectionCat, lang) : null;
 
-const componentMap: Record<string, any> = {
-  'hero-gradient': HeroGradient,
-  'hero-split': HeroSplit,
-  'hero-glass': HeroGlass,
-  'feature-bento-grid': FeatureBentoGrid,
-  'feature-timeline-flow': FeatureTimelineFlow,
-  'pricing-comparison-matrix': PricingComparisonMatrix,
-  'pricing-tier-cards': PricingTierCards,
-  'testimonial-wall-glass': TestimonialWallGlass,
-  'cta-glow-banner': CtaGlowBanner,
-  'cta-app-download': CtaAppDownload,
-  'faq-accordion-section': FaqAccordionSection,
-  'stats-metric-showcase': StatsMetricShowcase,
-  'team-grid-section': TeamGridSection,
-  'contact-glass-form': ContactGlassForm,
-  'testimonial-grid-section': TestimonialGridSection,
-  'logo-cloud-section': LogoCloudSection,
-  'hero-showcase-split': HeroShowcaseSplit,
-};
-
-// Fallback: resolve any other section by its PascalCase file name.
-const sectionModules = import.meta.glob('../lib/sections/*.astro', { eager: true }) as Record<string, { default: any }>;
+// Load only the requested section component lazily so unrelated section CSS is never bundled into this page.
+const sectionModules = import.meta.glob('../lib/sections/*.astro') as Record<string, () => Promise<{ default: any }>>;
 const pascalName = rawSection.slug.split('-').map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join('');
-const Component = componentMap[rawSection.slug] || sectionModules[`../lib/sections/${pascalName}.astro`]?.default || null;
+const sectionLoader = sectionModules[`../lib/sections/${pascalName}.astro`];
+const Component = sectionLoader ? (await sectionLoader())?.default ?? null : null;
 
 // Find prev/next for navigation
 const currentIndex = sections.findIndex((s) => s.slug === slug);

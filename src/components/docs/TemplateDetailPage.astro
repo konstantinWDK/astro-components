@@ -10,10 +10,10 @@ import { useTranslations, getLocalizedPath } from '../../i18n/translations';
 import { getLocalizedComponent } from '../../i18n/catalog';
 import { ecommercePreview, sectionPreviewProps } from './ecommerce-previews';
 
-// Real components for the live miniatures (resolved by PascalCase file name).
-const sectionModules = import.meta.glob('../lib/sections/*.astro', { eager: true }) as Record<string, { default: any }>;
-const ecommerceModules = import.meta.glob('../lib/ecommerce/*.astro', { eager: true }) as Record<string, { default: any }>;
-const appModules = import.meta.glob('../lib/app/*.astro', { eager: true }) as Record<string, { default: any }>;
+// Real components for the live miniatures (loaded lazily per template so Astro only bundles CSS for the template's own components).
+const sectionModules = import.meta.glob('../lib/sections/*.astro') as Record<string, () => Promise<{ default: any }>>;
+const ecommerceModules = import.meta.glob('../lib/ecommerce/*.astro') as Record<string, () => Promise<{ default: any }>>;
+const appModules = import.meta.glob('../lib/app/*.astro') as Record<string, () => Promise<{ default: any }>>;
 const pascal = (s: string) => s.split('-').map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join('');
 
 interface Props {
@@ -30,16 +30,22 @@ const resolvePageUrl = (base: string, path: string) => {
   return `${cleanBase}${path.replace(/^\//, '')}`;
 };
 
-const resolve = (slugs: string[]) =>
-  slugs
+const resolve = async (slugs: string[]) => {
+  const metas = slugs
     .map((s) => getComponentBySlug(s))
-    .filter((c): c is NonNullable<typeof c> => Boolean(c))
-    .map((c) => {
+    .filter((c): c is NonNullable<typeof c> => Boolean(c));
+  return Promise.all(
+    metas.map(async (c) => {
       const loc = getLocalizedComponent(c, lang);
       const base = c.category === 'sections' ? '/sections' : '/docs';
       const isSection = c.category === 'sections';
       const file = c.slug === 'cart-store' ? 'CartDrawer' : pascal(c.slug);
-      const Preview = (isSection ? sectionModules[`../lib/sections/${file}.astro`] : c.category === 'app' ? appModules[`../lib/app/${file}.astro`] : ecommerceModules[`../lib/ecommerce/${file}.astro`])?.default ?? null;
+      const loader = isSection
+        ? sectionModules[`../lib/sections/${file}.astro`]
+        : c.category === 'app'
+          ? appModules[`../lib/app/${file}.astro`]
+          : ecommerceModules[`../lib/ecommerce/${file}.astro`];
+      const Preview = loader ? (await loader())?.default ?? null : null;
       const demo = isSection ? { props: sectionPreviewProps[c.slug] } : ecommercePreview[c.slug] ?? {};
       return {
         slug: c.slug,
@@ -51,11 +57,12 @@ const resolve = (slugs: string[]) =>
         props: demo.props ?? {},
         maxWidth: demo.maxWidth,
       };
-    });
-const newItems = resolve(tpl.newComponents);
+    })
+  );
+};
+const [newItems, reused] = await Promise.all([resolve(tpl.newComponents), resolve(tpl.reusedComponents)]);
 const newSections = newItems.filter((c) => c.isSection);
 const newComponents = newItems.filter((c) => !c.isSection);
-const reused = resolve(tpl.reusedComponents);
 const sourceUrl = `https://github.com/konstantinWDK/astro-components/tree/main/src/components/lib/templates/${tpl.slug}`;
 const seoTitle = `${tpl.name[lang]} — ${t('templates.title')}`;
 ---

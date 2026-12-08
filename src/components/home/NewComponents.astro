@@ -16,23 +16,57 @@ import { getLocalizedComponent, getLocalizedCategory } from '../../i18n/catalog'
 import { getLocalizedPath } from '../../i18n/translations';
 import type { Locale } from '../../config/site';
 
+// Explicit imports for only the featured components (avoids import.meta.glob pulling hundreds of unrelated CSS chunks onto the home page).
+import SynthSequencer from '../lib/app/SynthSequencer.astro';
+import TypeGlyphInspector from '../lib/app/TypeGlyphInspector.astro';
+import VinylTurntablePreview from '../lib/app/VinylTurntablePreview.astro';
+import TopoElevationProfile from '../lib/app/TopoElevationProfile.astro';
+import RoastBrewTimer from '../lib/app/RoastBrewTimer.astro';
+import RainGlassCard from '../lib/cards/RainGlassCard.astro';
+import LiquidGlassCard from '../lib/cards/LiquidGlassCard.astro';
+import HoloCard from '../lib/cards/HoloCard.astro';
+import AuroraBorderCard from '../lib/cards/AuroraBorderCard.astro';
+import JellyButton from '../lib/buttons/JellyButton.astro';
+import FireworksButton from '../lib/buttons/FireworksButton.astro';
+import LiquidOrb from '../lib/layout/LiquidOrb.astro';
+import LiquidProgress from '../lib/feedback/LiquidProgress.astro';
+import SegmentedRingProgress from '../lib/feedback/SegmentedRingProgress.astro';
+import ThermalText from '../lib/typography/ThermalText.astro';
+import InkText from '../lib/typography/InkText.astro';
+import TideLoader from '../lib/feedback/TideLoader.astro';
+import MegaMenuColumns from '../lib/menus/MegaMenuColumns.astro';
+
 interface Props {
   lang?: Locale;
 }
 
 const { lang = 'en' } = Astro.props;
 
-const modules = import.meta.glob('../lib/{sliders,forms,data}/*.astro', { eager: true }) as Record<string, any>;
-const byName = new Map<string, any>();
-for (const [path, mod] of Object.entries(modules)) {
-  byName.set(path.split('/').pop()!.replace('.astro', ''), mod.default);
-}
-const pascal = (slug: string) => slug.split('-').map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join('');
+const previewBySlug: Record<string, any> = {
+  'synth-sequencer': SynthSequencer,
+  'type-glyph-inspector': TypeGlyphInspector,
+  'vinyl-turntable-preview': VinylTurntablePreview,
+  'topo-elevation-profile': TopoElevationProfile,
+  'roast-brew-timer': RoastBrewTimer,
+  'rain-glass-card': RainGlassCard,
+  'liquid-glass-card': LiquidGlassCard,
+  'holo-card': HoloCard,
+  'aurora-border-card': AuroraBorderCard,
+  'jelly-button': JellyButton,
+  'fireworks-button': FireworksButton,
+  'liquid-orb': LiquidOrb,
+  'liquid-progress': LiquidProgress,
+  'segmented-ring-progress': SegmentedRingProgress,
+  'thermal-text': ThermalText,
+  'ink-text': InkText,
+  'tide-loader': TideLoader,
+  'mega-menu-columns': MegaMenuColumns,
+};
 
 const items = latestComponents
   .map((item) => {
     const meta = getComponentBySlug(item.slug);
-    const Preview = byName.get(pascal(item.slug));
+    const Preview = previewBySlug[item.slug];
     if (!meta || !Preview) return null;
     const loc = getLocalizedComponent(meta, lang);
     const cat = categories.find((c) => c.id === meta.category);
@@ -80,7 +114,7 @@ const copy = {
         {items.map((it) => (
           <li class="newc__item">
             <article class="newc-card">
-              <span class="newc-card__preview" aria-hidden="true" inert>
+              <span class:list={['newc-card__preview', { 'newc-card__preview--top': it.alignTop }]} style={it.scale ? `--nc-scale: ${it.scale};` : undefined} aria-hidden="true" inert>
                 <it.Preview {...(it.props ?? {})} />
               </span>
               <span class="newc-card__body">
@@ -199,11 +233,13 @@ const copy = {
   .newc-card:has(.newc-card__link:focus-visible) { outline: 2px solid var(--c-primary-light, #818cf8); outline-offset: 3px; }
 
   .newc-card__preview {
+    --nc-scale: 0.72;
     display: flex; align-items: center; justify-content: center; height: 230px; padding: var(--sp-3);
     overflow: hidden; background: rgba(8, 11, 20, 0.6); border-bottom: 1px solid var(--c-border); pointer-events: none;
   }
-  /* Previews render at ~1.4x the card width and are scaled down so more of each component fits */
-  .newc-card__preview > :global(*) { zoom: 0.72; width: calc(100% / 0.72); max-width: none; flex: none; margin: 0; }
+  .newc-card__preview--top { align-items: flex-start; padding: 0; }
+  /* Previews render at ~1/scale the card width and are scaled down so more of each component fits */
+  .newc-card__preview > :global(*) { zoom: var(--nc-scale); width: calc(100% / var(--nc-scale)); max-width: none; flex: none; margin: 0; }
   .newc-card__body { display: flex; flex-direction: column; gap: 0.35rem; padding: var(--sp-4); }
   .newc-card__meta { display: flex; align-items: center; gap: var(--sp-2); font-size: 0.75rem; }
   .newc-card__ver { padding: 0.1rem 0.5rem; border-radius: 999px; background: rgba(234, 179, 8, 0.14); color: #facc15; font-weight: 700; }

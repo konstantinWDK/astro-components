@@ -17,7 +17,7 @@ import { ecommercePreview } from './ecommerce-previews';
 import { sliderPreview } from './slider-previews';
 import { extraPreview } from './extra-previews';
 
-const allComponents = import.meta.glob('../lib/**/*.astro', { eager: true });
+const allComponents = import.meta.glob('../lib/**/*.astro');
 
 interface Props {
   slug: string;
@@ -56,16 +56,18 @@ const componentPath = componentPaths.find(path => {
   );
 });
 
-if (componentPath) {
-  DynamicComponent = (allComponents[componentPath] as any).default;
-}
-// The cart store is a .ts module: demo it through the drawer that uses it.
-if (slug === 'cart-store') {
-  DynamicComponent = (allComponents['../lib/ecommerce/CartDrawer.astro'] as any)?.default ?? null;
-}
-
 // Check if we have a hardcoded preview
 const hasHardcoded = ['glass-button', 'glow-button', 'glass-card', 'animated-input', 'badge', 'glass-navbar', 'neumorphic-switch', 'rating-pill', 'typewriter-text', 'otp-input', 'simple-file-input', 'neumorphic-card', 'pricing-card', 'glass-alert', 'glass-progress', 'toast-notif', 'overlay-modal', 'side-drawer-right', 'bottom-sheet-mobile', 'popover-menu-glass', 'command-dialog', 'lightbox-overlay', 'cookie-banner-glass', 'loading-overlay-full', 'backdrop-blur-mask', 'help-bubble-overlay', 'search-overlay-fullscreen', 'age-verification-overlay', 'context-menu-overlay', 'mobile-nav-overlay', 'floating-tray-actions', 'toast-stack-overlay', 'exit-intent-overlay', 'tooltip-action-tray', 'feature-hero', 'glass-section-header', 'section-divider-text', 'sidebar-layout-wrapper', 'centered-container', 'footer-centered-minimal', 'sticky-sidebar-wrapper'].includes(slug);
+
+// Load only the single matched component module on demand so Astro doesn't bundle CSS from all 869+ components into every doc page.
+if (!hasHardcoded) {
+  if (slug === 'cart-store') {
+    const loader = allComponents['../lib/ecommerce/CartDrawer.astro'];
+    DynamicComponent = loader ? ((await loader()) as any)?.default ?? null : null;
+  } else if (componentPath) {
+    DynamicComponent = ((await allComponents[componentPath]()) as any)?.default ?? null;
+  }
+}
 
 type PreviewExample = {
   label?: string;
