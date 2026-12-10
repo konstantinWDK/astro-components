@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.3] - 2026-12-10
+
+### Fixed
+- `PulseSpeakers.astro`: moved the `<!-- Track Filter Tabs -->` HTML comment outside the `{!featuredOnly && (...)}` expression so Astro 5 projects no longer hit `CompilerError: Unexpected token` at `app/PulseSpeakers.astro:48:7` when importing from the root `astro-component-kit` entry point. Thanks to [@mikionakajima](https://github.com/mikionakajima) for reporting this in [#1](https://github.com/konstantinWDK/astro-components/issues/1).
+
 ## [0.10.2] - 2026-12-08
 
 ### Added
