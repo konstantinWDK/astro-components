@@ -1,6 +1,6 @@
 # ⬇ Astro Component Kit
 
-> A free, open-source accessible UI component library and production templates built for [Astro 5.x](https://astro.build).
+> A free, open-source accessible UI component library and production templates built for [Astro 5, 6 & 7](https://astro.build).
 > **🌐 Browse & copy components** at [astrocomponents.dev](https://astrocomponents.dev)
 > **📦 Install via npm** or **copy-paste** — your choice!
 

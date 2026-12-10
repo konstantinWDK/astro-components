@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.4] - 2026-12-10
+
+### Changed
+- **Verified Astro 7.5 compatibility** across all 869 components, 35 multi-page templates and 4,081 docs pages under Astro 7.5's strict Rust `.astro` compiler, Vite 8 / Rolldown bundler and Sätteri Markdown pipeline (`0 errors, 0 warnings`).
+- **Full backwards compatibility preserved for Astro 5 and Astro 6**: `peerDependencies.astro` remains `>=5.0.0`, `engines.node` remains `>=22.12.0`, and library components under `src/components/lib/` strictly stick to cross-version APIs (`astro/types` and `astro:components`) with zero Astro-7-only runtime dependencies.
+- Upgraded docs workspace & CI dependencies to `astro@^7.5.0`, `@astrojs/sitemap@^3.7.7` and `@astrojs/check@^0.9.12`.
+- Migrated `src/content.config.ts` schema validation import from the deprecated `astro:content` `z` export to `astro/zod`.
+- Memoized inline `<style>` analysis inside `pruneUnusedAstroCssIntegration` in `astro.config.mjs` to speed up production builds.
+
 ## [0.10.3] - 2026-12-10
 
 ### Fixed

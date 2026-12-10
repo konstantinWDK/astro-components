@@ -91,7 +91,17 @@ function pruneUnusedAstroCssIntegration() {
         const STYLE_TAG_RE = /<style\b[^>]*>([\s\S]*?)<\/style>/g;
         const LINK_TAG_RE = /<link\b[^>]*>/g;
         const HREF_ASTRO_CSS_RE = /\bhref="(\/_astro\/[^"]+\.css)"/;
+        const styleCache = new Map();
         const CONCURRENCY = 32;
+
+        const analyzeCachedStyle = (body) => {
+          let cached = styleCache.get(body);
+          if (!cached) {
+            cached = analyzeScopedCss(body);
+            styleCache.set(body, cached);
+          }
+          return cached;
+        };
 
         for (let i = 0; i < htmlFiles.length; i += CONCURRENCY) {
           const batch = htmlFiles.slice(i, i + CONCURRENCY);
@@ -116,7 +126,7 @@ function pruneUnusedAstroCssIntegration() {
               });
 
               next = next.replace(STYLE_TAG_RE, (full, body) => {
-                const info = analyzeScopedCss(body);
+                const info = analyzeCachedStyle(body);
                 if (!info.purelyScoped) return full;
                 for (const cid of info.cids) {
                   if (usedCids.has(cid)) return full;
