@@ -92,7 +92,7 @@ function pruneUnusedAstroCssIntegration() {
         const LINK_TAG_RE = /<link\b[^>]*>/g;
         const HREF_ASTRO_CSS_RE = /\bhref="(\/_astro\/[^"]+\.css)"/;
         const styleCache = new Map();
-        const CONCURRENCY = 32;
+        const CONCURRENCY = 64;
 
         const analyzeCachedStyle = (body) => {
           let cached = styleCache.get(body);
@@ -108,32 +108,43 @@ function pruneUnusedAstroCssIntegration() {
           await Promise.all(
             batch.map(async (file) => {
               const html = await fs.readFile(file, 'utf8');
-              const noStyle = html.replace(STYLE_TAG_RE, '');
+              const hasStyleTag = html.includes('<style');
+              const noStyle = hasStyleTag ? html.replace(STYLE_TAG_RE, '') : html;
               const usedCids = new Set(noStyle.match(CID_RE) ?? []);
               if (usedCids.size === 0) return;
 
-              let next = html.replace(LINK_TAG_RE, (full) => {
-                if (!/\brel="stylesheet"/.test(full)) return full;
-                const hrefMatch = full.match(HREF_ASTRO_CSS_RE);
-                if (!hrefMatch) return full;
-                const info = cssMeta.get(hrefMatch[1]);
-                if (!info || !info.purelyScoped) return full;
-                for (const cid of info.cids) {
-                  if (usedCids.has(cid)) return full;
+              const headEnd = html.indexOf('</head>');
+              let next = html;
+              if (headEnd !== -1) {
+                const head = html.slice(0, headEnd);
+                const prunedHead = head.replace(LINK_TAG_RE, (full) => {
+                  if (!/\brel="stylesheet"/.test(full)) return full;
+                  const hrefMatch = full.match(HREF_ASTRO_CSS_RE);
+                  if (!hrefMatch) return full;
+                  const info = cssMeta.get(hrefMatch[1]);
+                  if (!info || !info.purelyScoped) return full;
+                  for (const cid of info.cids) {
+                    if (usedCids.has(cid)) return full;
+                  }
+                  prunedLinks++;
+                  return '';
+                });
+                if (prunedHead.length !== head.length) {
+                  next = prunedHead + html.slice(headEnd);
                 }
-                prunedLinks++;
-                return '';
-              });
+              }
 
-              next = next.replace(STYLE_TAG_RE, (full, body) => {
-                const info = analyzeCachedStyle(body);
-                if (!info.purelyScoped) return full;
-                for (const cid of info.cids) {
-                  if (usedCids.has(cid)) return full;
-                }
-                prunedStyles++;
-                return '';
-              });
+              if (hasStyleTag) {
+                next = next.replace(STYLE_TAG_RE, (full, body) => {
+                  const info = analyzeCachedStyle(body);
+                  if (!info.purelyScoped) return full;
+                  for (const cid of info.cids) {
+                    if (usedCids.has(cid)) return full;
+                  }
+                  prunedStyles++;
+                  return '';
+                });
+              }
 
               if (next.length !== html.length) {
                 savedBytes += html.length - next.length;
@@ -153,6 +164,12 @@ function pruneUnusedAstroCssIntegration() {
 
 export default defineConfig({
   site: 'https://astrocomponents.dev',
+  build: {
+    // Emit shared external stylesheets instead of duplicating hundreds of KB of inline <style>
+    // into all 4,000+ static HTML pages. Unused <link> tags are pruned in astro:build:done and
+    // used stylesheets are cached immutable for 1 year by Nginx.
+    inlineStylesheets: 'never',
+  },
   i18n: {
     defaultLocale: 'en',
     locales: ['en', 'es', 'ru'],

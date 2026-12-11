@@ -21,7 +21,6 @@
 
 import { createHash } from 'node:crypto';
 import { readFile, writeFile, readdir } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 const SITE = 'https://astrocomponents.dev';
@@ -83,14 +82,29 @@ if (urls.length === 0) {
   process.exit(1);
 }
 
+// Fetch the live manifest concurrently while hashing built HTML files in parallel batches.
+const prevPromise = previousManifest();
+
 const hashes = {};
-for (const url of urls) {
-  const file = htmlPathFor(url);
-  if (!existsSync(file)) continue;
-  hashes[url] = textHash(await readFile(file, 'utf8'));
+const CONCURRENCY = 64;
+for (let i = 0; i < urls.length; i += CONCURRENCY) {
+  const batch = urls.slice(i, i + CONCURRENCY);
+  const results = await Promise.all(
+    batch.map(async (url) => {
+      try {
+        const html = await readFile(htmlPathFor(url), 'utf8');
+        return [url, textHash(html)];
+      } catch {
+        return null;
+      }
+    }),
+  );
+  for (const entry of results) {
+    if (entry) hashes[entry[0]] = entry[1];
+  }
 }
 
-const prev = await previousManifest();
+const prev = await prevPromise;
 let changed = [];
 if (prev.hashes === null) {
   console.warn(`[indexnow] Previous manifest unavailable (${prev.status}); skipping submission this deploy.`);
