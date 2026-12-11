@@ -1,0 +1,514 @@
+---
+/**
+ * HolidaySnow — Seasonal Christmas/Winter atmosphere for the Astro Components Kit docs UI.
+ *
+ * Includes:
+ * 1. A lightweight, 60fps multi-depth falling snowflake <canvas> overlay (gentle sinusoidal
+ *    drift, subtle cursor breeze, crystalline foreground flakes, pauses when tab is hidden,
+ *    and respects `prefers-reduced-motion`).
+ * 2. Sculpted organic SVG snow caps resting along the upper border of the hero search bar,
+ *    install command pill, hero CTA, orbiting hero cards, sidebar search, and major UI cards.
+ * 3. A minimal frosted snowflake toggle button persisted in localStorage (`ack-holiday-snow`)
+ *    so visitors can disable/enable both falling snow and snow caps in one click.
+ *
+ * @param {string} lang - Active locale (en|es|ru) for accessible toggle labels.
+ */
+import type { Locale } from '../../config/site';
+
+interface Props {
+  lang?: Locale;
+}
+
+const { lang = 'en' } = Astro.props;
+
+const labels = {
+  en: { on: 'Disable holiday snow effect', off: 'Enable holiday snow effect' },
+  es: { on: 'Desactivar efecto de nieve navideña', off: 'Activar efecto de nieve navideña' },
+  ru: { on: 'Выключить новогодний снег', off: 'Включить новогодний снег' },
+}[lang];
+---
+
+<canvas class="holiday-snow-canvas" id="holiday-snow-canvas" aria-hidden="true"></canvas>
+
+<button
+  type="button"
+  class="holiday-snow-toggle"
+  id="holiday-snow-toggle"
+  aria-pressed="true"
+  aria-label={labels.on}
+  title={labels.on}
+  data-label-on={labels.on}
+  data-label-off={labels.off}
+>
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <line x1="12" y1="2" x2="12" y2="22" />
+    <line x1="2" y1="12" x2="22" y2="12" />
+    <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
+    <line x1="19.07" y1="4.93" x2="4.93" y2="19.07" />
+    <polyline points="9.5 4.5 12 7 14.5 4.5" />
+    <polyline points="9.5 19.5 12 17 14.5 19.5" />
+    <polyline points="4.5 9.5 7 12 4.5 14.5" />
+    <polyline points="19.5 9.5 17 12 19.5 14.5" />
+  </svg>
+</button>
+
+<script is:inline>
+  (function () {
+    var STORAGE_KEY = 'ack-holiday-snow';
+    var root = document.documentElement;
+    var canvas = document.getElementById('holiday-snow-canvas');
+    var toggle = document.getElementById('holiday-snow-toggle');
+    if (!canvas || !canvas.getContext) return;
+    if (canvas.dataset.snowInit === '1') return;
+    canvas.dataset.snowInit = '1';
+
+    var ctx = canvas.getContext('2d');
+    var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var enabled = root.dataset.snow !== 'off';
+    var rafId = 0;
+    var width = 0;
+    var height = 0;
+    var dpr = 1;
+    var flakes = [];
+    var pointer = { x: -9999, y: -9999, active: false };
+
+    function syncToggleUI() {
+      if (!toggle) return;
+      toggle.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+      var lbl = enabled ? toggle.getAttribute('data-label-on') : toggle.getAttribute('data-label-off');
+      if (lbl) {
+        toggle.setAttribute('aria-label', lbl);
+        toggle.setAttribute('title', lbl);
+      }
+      toggle.classList.toggle('is-off', !enabled);
+    }
+
+    function createFlake(randomY) {
+      var roll = Math.random();
+      var layer = roll < 0.52 ? 0 : roll < 0.86 ? 1 : 2; // 0=far dust, 1=mid soft, 2=crystal
+      var r = layer === 0 ? 0.9 + Math.random() * 0.9 : layer === 1 ? 1.8 + Math.random() * 1.3 : 3.0 + Math.random() * 1.8;
+      return {
+        x: Math.random() * (width || window.innerWidth),
+        y: randomY ? Math.random() * (height || window.innerHeight) : -12 - Math.random() * 40,
+        r: r,
+        layer: layer,
+        vy: layer === 0 ? 0.28 + Math.random() * 0.24 : layer === 1 ? 0.52 + Math.random() * 0.42 : 0.72 + Math.random() * 0.45,
+        vx: (Math.random() - 0.5) * 0.25,
+        amp: layer === 0 ? 0.18 : layer === 1 ? 0.42 : 0.65,
+        phase: Math.random() * Math.PI * 2,
+        freq: 0.006 + Math.random() * 0.01,
+        alpha: layer === 0 ? 0.26 + Math.random() * 0.22 : layer === 1 ? 0.48 + Math.random() * 0.28 : 0.62 + Math.random() * 0.26,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.014,
+      };
+    }
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      var target = width < 640 ? 34 : width < 1100 ? 52 : 68;
+      if (flakes.length < target) {
+        while (flakes.length < target) flakes.push(createFlake(true));
+      } else if (flakes.length > target) {
+        flakes.length = target;
+      }
+      if (reduceMotion && enabled) drawStaticFrame();
+    }
+
+    function drawCrystal(x, y, r, rot, alpha) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.strokeStyle = 'rgba(236, 246, 255, ' + alpha.toFixed(3) + ')';
+      ctx.lineWidth = 0.85;
+      ctx.lineCap = 'round';
+      for (var i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(-r, 0);
+        ctx.lineTo(r, 0);
+        ctx.stroke();
+        ctx.rotate(Math.PI / 3);
+      }
+      ctx.fillStyle = 'rgba(255, 255, 255, ' + Math.min(1, alpha + 0.12).toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.26, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawFlake(f) {
+      // Soft fade near very bottom edge so flakes melt out cleanly
+      var edgeFade = f.y > height - 70 ? Math.max(0, (height - f.y) / 70) : 1;
+      var a = f.alpha * edgeFade;
+      if (a <= 0.01) return;
+
+      if (f.layer === 2) {
+        drawCrystal(f.x, f.y, f.r, f.rot, a);
+        return;
+      }
+
+      if (f.layer === 1) {
+        var g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r * 1.45);
+        g.addColorStop(0, 'rgba(255, 255, 255, ' + a.toFixed(3) + ')');
+        g.addColorStop(0.55, 'rgba(219, 238, 255, ' + (a * 0.65).toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(219, 238, 255, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r * 1.45, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = 'rgba(235, 245, 255, ' + a.toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawStaticFrame() {
+      ctx.clearRect(0, 0, width, height);
+      for (var i = 0; i < flakes.length; i++) drawFlake(flakes[i]);
+    }
+
+    function tick() {
+      if (!enabled || document.hidden) {
+        rafId = 0;
+        return;
+      }
+      ctx.clearRect(0, 0, width, height);
+      for (var i = 0; i < flakes.length; i++) {
+        var f = flakes[i];
+        f.phase += f.freq;
+        f.rot += f.vrot;
+        f.y += f.vy;
+        f.x += f.vx + Math.sin(f.phase) * f.amp;
+
+        // Subtle pointer breeze parting nearby flakes
+        if (pointer.active) {
+          var dx = f.x - pointer.x;
+          var dy = f.y - pointer.y;
+          var distSq = dx * dx + dy * dy;
+          if (distSq > 1 && distSq < 11000) {
+            var dist = Math.sqrt(distSq);
+            var push = (1 - dist / 105) * 0.55;
+            f.x += (dx / dist) * push;
+            f.y += (dy / dist) * push * 0.35;
+          }
+        }
+
+        if (f.y > height + 14) {
+          flakes[i] = createFlake(false);
+        } else if (f.x < -16) {
+          f.x = width + 12;
+        } else if (f.x > width + 16) {
+          f.x = -12;
+        }
+        drawFlake(flakes[i]);
+      }
+      rafId = window.requestAnimationFrame(tick);
+    }
+
+    function start() {
+      if (!enabled) return;
+      if (reduceMotion) {
+        drawStaticFrame();
+        return;
+      }
+      if (!rafId) rafId = window.requestAnimationFrame(tick);
+    }
+
+    function stop() {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      ctx.clearRect(0, 0, width, height);
+    }
+
+    resize();
+    syncToggleUI();
+    if (enabled) start();
+
+    var resizeTimer;
+    window.addEventListener('resize', function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(resize, 120);
+    }, { passive: true });
+
+    window.addEventListener('pointermove', function (e) {
+      pointer.x = e.clientX;
+      pointer.y = e.clientY;
+      pointer.active = true;
+    }, { passive: true });
+    window.addEventListener('pointerleave', function () {
+      pointer.active = false;
+    }, { passive: true });
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        if (rafId) { window.cancelAnimationFrame(rafId); rafId = 0; }
+      } else if (enabled) {
+        start();
+      }
+    });
+
+    if (toggle) {
+      toggle.addEventListener('click', function () {
+        enabled = !enabled;
+        if (enabled) {
+          delete root.dataset.snow;
+          try { localStorage.setItem(STORAGE_KEY, 'on'); } catch (e) {}
+          syncToggleUI();
+          start();
+        } else {
+          root.dataset.snow = 'off';
+          try { localStorage.setItem(STORAGE_KEY, 'off'); } catch (e) {}
+          syncToggleUI();
+          stop();
+        }
+      });
+    }
+  })();
+</script>
+
+<style is:global>
+  /* ── Falling Snow Canvas & Toggle Button ──────────────────────────────── */
+  .holiday-snow-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    z-index: 45;
+  }
+  html[data-snow='off'] .holiday-snow-canvas {
+    display: none;
+  }
+
+  .holiday-snow-toggle {
+    position: fixed;
+    left: 1rem;
+    bottom: 1rem;
+    z-index: 60;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 999px;
+    border: 1px solid rgba(219, 234, 254, 0.25);
+    background: rgba(10, 14, 26, 0.78);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: #e0f2fe;
+    cursor: pointer;
+    box-shadow: 0 6px 20px -6px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    transition: transform 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
+  }
+  .holiday-snow-toggle:hover {
+    transform: translateY(-2px);
+    border-color: rgba(186, 230, 253, 0.55);
+    color: #ffffff;
+  }
+  .holiday-snow-toggle:focus-visible {
+    outline: 2px solid #93c5fd;
+    outline-offset: 2px;
+  }
+  .holiday-snow-toggle.is-off {
+    opacity: 0.45;
+    color: var(--c-text-3, #9ca3af);
+    border-color: var(--c-border, rgba(255, 255, 255, 0.12));
+  }
+  @media (max-width: 768px) {
+    .holiday-snow-toggle {
+      left: 0.75rem;
+      bottom: 4.5rem;
+    }
+  }
+
+  /* ── Sculpted SVG Snowdrifts perched on upper UI borders ──────────────── */
+  html:not([data-snow='off']) {
+    /* Variant A: organic asymmetric wide drift with soft overhang drips */
+    --snow-cap-a: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 22' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ffffff'/%3E%3Cstop offset='62%25' stop-color='%23edf6ff'/%3E%3Cstop offset='100%25' stop-color='%23c8dff8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23g)' d='M0,12 C22,3 54,1 86,5 C118,9 144,2 184,4 C222,6 254,1 286,5 C304,7 315,10 320,12 L320,14 C308,14 299,18 289,16 C278,14 270,13 258,15 C242,18 232,12 216,13 C198,14 188,20 173,16 C158,13 145,14 132,17 C118,20 109,13 92,13 C75,13 65,19 50,16 C35,13 22,15 10,14 C4,14 1,13 0,12 Z'/%3E%3C/svg%3E");
+    /* Variant B: gentle double-crest drift */
+    --snow-cap-b: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 22' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ffffff'/%3E%3Cstop offset='65%25' stop-color='%23eef6ff'/%3E%3Cstop offset='100%25' stop-color='%23c5dcf5'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23g)' d='M0,13 C26,6 64,2 108,6 C144,9 178,7 214,3 C252,-1 290,5 320,12 L320,14 C305,15 294,19 280,15 C265,12 250,14 236,18 C221,21 210,13 192,14 C172,14 160,18 144,15 C126,12 110,15 95,18 C79,20 68,13 48,14 C30,14 16,16 0,13 Z'/%3E%3C/svg%3E");
+    /* Variant C: compact pillow drift for pills, search bars & small cards */
+    --snow-cap-c: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 20' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ffffff'/%3E%3Cstop offset='60%25' stop-color='%23eff7ff'/%3E%3Cstop offset='100%25' stop-color='%23c9e0f8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23g)' d='M0,11 C24,3 56,1 92,4 C124,7 156,1 196,4 C218,6 232,9 240,11 L240,13 C224,14 214,18 200,15 C186,12 174,13 160,16 C145,19 135,12 118,13 C98,13 88,18 72,15 C55,12 42,14 26,16 C14,17 6,14 0,11 Z'/%3E%3C/svg%3E");
+  }
+
+  /* 1. Hero Search Bar (.hsearch__field) — prominent snow mound on top rim */
+  html:not([data-snow='off']) .hsearch__field {
+    border-top-color: rgba(224, 242, 254, 0.45);
+  }
+  html:not([data-snow='off']) .hsearch__field::before {
+    content: '';
+    position: absolute;
+    top: -8px;
+    left: 18px;
+    right: 18px;
+    height: 15px;
+    background: var(--snow-cap-a) center / 100% 100% no-repeat;
+    filter: drop-shadow(0 2px 4px rgba(2, 6, 23, 0.55));
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  /* 2. Hero Install Command Pill (.hero__install) */
+  html:not([data-snow='off']) .hero__install {
+    position: relative;
+    border-top-color: rgba(224, 242, 254, 0.38);
+  }
+  html:not([data-snow='off']) .hero__install::before {
+    content: '';
+    position: absolute;
+    top: -7px;
+    left: 12px;
+    right: 12px;
+    height: 13px;
+    background: var(--snow-cap-c) center / 100% 100% no-repeat;
+    filter: drop-shadow(0 2px 3px rgba(2, 6, 23, 0.55));
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* 3. Hero Primary CTA (.hero__cta-btn uses ::before, so snow sits safely on ::after) */
+  html:not([data-snow='off']) .hero__cta-btn {
+    position: relative;
+  }
+  html:not([data-snow='off']) .hero__cta-btn::after {
+    content: '';
+    position: absolute;
+    top: -6px;
+    left: 16px;
+    right: 16px;
+    height: 12px;
+    background: var(--snow-cap-b) center / 100% 100% no-repeat;
+    filter: drop-shadow(0 2px 3px rgba(2, 6, 23, 0.45));
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* 4. Hero Version Badge (.hero-version__bubble) */
+  html:not([data-snow='off']) .hero-version__bubble {
+    position: relative;
+  }
+  html:not([data-snow='off']) .hero-version__bubble::before {
+    content: '';
+    position: absolute;
+    top: -5px;
+    left: 6px;
+    right: 6px;
+    height: 9px;
+    background: var(--snow-cap-c) center / 100% 100% no-repeat;
+    filter: drop-shadow(0 1px 2px rgba(2, 6, 23, 0.5));
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* 5. Hero Orbiting Showcase Cards (.showcase-card__inner — keeps ::before/::after on __body untouched) */
+  html:not([data-snow='off']) .showcase-card__inner {
+    position: relative;
+  }
+  html:not([data-snow='off']) .showcase-card__inner::before {
+    content: '';
+    position: absolute;
+    top: -6px;
+    left: 10px;
+    right: 10px;
+    height: 12px;
+    background: var(--snow-cap-a) center / 100% 100% no-repeat;
+    filter: drop-shadow(0 2px 3px rgba(2, 6, 23, 0.55));
+    pointer-events: none;
+    z-index: 8;
+  }
+  html:not([data-snow='off']) .showcase-card--2 .showcase-card__inner::before,
+  html:not([data-snow='off']) .showcase-card--5 .showcase-card__inner::before {
+    background-image: var(--snow-cap-b);
+  }
+  html:not([data-snow='off']) .showcase-card--3 .showcase-card__inner::before,
+  html:not([data-snow='off']) .showcase-card--6 .showcase-card__inner::before {
+    background-image: var(--snow-cap-c);
+  }
+
+  /* 6. Docs Sidebar Search Input (.sidebar__search) */
+  html:not([data-snow='off']) .sidebar__search input {
+    border-top-color: rgba(224, 242, 254, 0.38);
+  }
+  html:not([data-snow='off']) .sidebar__search::before {
+    content: '';
+    position: absolute;
+    top: calc(var(--sp-5, 1.25rem) - 6px);
+    left: calc(var(--sp-3, 0.75rem) + 8px);
+    right: calc(var(--sp-3, 0.75rem) + 8px);
+    height: 11px;
+    background: var(--snow-cap-c) center / 100% 100% no-repeat;
+    filter: drop-shadow(0 1px 3px rgba(2, 6, 23, 0.55));
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* 7. Major Upper-Bordered Panels & Cards across Home, Docs, Templates & Notes */
+  html:not([data-snow='off']) .tpl-promo__panel,
+  html:not([data-snow='off']) .tpl-card,
+  html:not([data-snow='off']) .newc-card,
+  html:not([data-snow='off']) .category-card,
+  html:not([data-snow='off']) .code-block,
+  html:not([data-snow='off']) .preview-box,
+  html:not([data-snow='off']) .n75__comp-card,
+  html:not([data-snow='off']) .n75__tpl-card {
+    position: relative;
+    border-top-color: rgba(224, 242, 254, 0.34);
+  }
+
+  /* For overflow:hidden cards, inset snow crest snugly along the top rim so it never clips awkwardly */
+  html:not([data-snow='off']) .tpl-promo__panel::before,
+  html:not([data-snow='off']) .tpl-card::before,
+  html:not([data-snow='off']) .newc-card::before,
+  html:not([data-snow='off']) .category-card::before,
+  html:not([data-snow='off']) .code-block::before,
+  html:not([data-snow='off']) .preview-box::before,
+  html:not([data-snow='off']) .n75__comp-card::before,
+  html:not([data-snow='off']) .n75__tpl-card::before {
+    content: '';
+    position: absolute;
+    top: -2px;
+    left: 10px;
+    right: 10px;
+    height: 11px;
+    background: var(--snow-cap-a) center / 100% 100% no-repeat;
+    opacity: 0.92;
+    filter: drop-shadow(0 2px 3px rgba(2, 6, 23, 0.45));
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* Wide promo panel gets a slightly taller organic ridge */
+  html:not([data-snow='off']) .tpl-promo__panel::before {
+    top: -3px;
+    left: 22px;
+    right: 22px;
+    height: 14px;
+    background-image: var(--snow-cap-b);
+  }
+
+  /* Alternate drift silhouettes on repeating cards so grids feel organic */
+  html:not([data-snow='off']) .tpl-card:nth-child(2n)::before,
+  html:not([data-snow='off']) .category-card:nth-child(2n)::before,
+  html:not([data-snow='off']) .newc__item:nth-child(2n) .newc-card::before {
+    background-image: var(--snow-cap-b);
+  }
+  html:not([data-snow='off']) .tpl-card:nth-child(3n)::before,
+  html:not([data-snow='off']) .category-card:nth-child(3n)::before,
+  html:not([data-snow='off']) .newc__item:nth-child(3n) .newc-card::before {
+    background-image: var(--snow-cap-c);
+  }
+
+  /* Subtle winter frost edge on sticky SiteHeader */
+  html:not([data-snow='off']) .docs-header {
+    box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.28), 0 1px 0 rgba(186, 230, 253, 0.14);
+  }
+</style>
