@@ -1,0 +1,187 @@
+---
+/**
+ * LiquidGlassButton — A button made of liquid glass. It swells under the pointer,
+ * bulges when pressed and can be dragged a little, stretching like gel before it
+ * snaps back with a wobble. The scene behind it bends at the rim (Chromium) or is
+ * frosted (other browsers).
+ *
+ * Renders a `<button>`, or an `<a>` when `href` is set. A disabled link drops its
+ * `href` and gets `aria-disabled="true"`.
+ *
+ * Accessibility: native button/link semantics and keyboard support; `loading` sets
+ * `aria-busy` and keeps the label for screen readers; icon-only buttons need
+ * `aria-label`; 2px focus ring; hit area ≥ 44px from `md` up; springs stop under
+ * `prefers-reduced-motion`.
+ *
+ * @param {'clear'|'tinted'|'frost'} variant - Glass material. Default 'clear'.
+ * @param {'sm'|'md'|'lg'|'xl'} size - Height 36 / 44 / 52 / 64 px. Default 'md'.
+ * @param {string} href - Render as a link.
+ * @param {'button'|'submit'|'reset'} type - Button type. Default 'button'.
+ * @param {boolean} disabled - Disable the button or link. Default false.
+ * @param {boolean} loading - Show a spinner and set aria-busy. Default false.
+ * @param {boolean} pull - Allow the gel stretch when dragged. Default true.
+ * @param {'start'|'end'} iconPosition - Side of the `icon` slot. Default 'end'.
+ * @param {string} class - Extra classes merged onto the root element.
+ *
+ * Slots: default (label), `icon` (an inline SVG).
+ */
+import type { HTMLAttributes } from 'astro/types';
+import './liquid-glass.css';
+
+interface OwnProps {
+  variant?: 'clear' | 'tinted' | 'frost';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
+  href?: string;
+  target?: HTMLAttributes<'a'>['target'];
+  rel?: string;
+  type?: 'button' | 'submit' | 'reset';
+  disabled?: boolean;
+  loading?: boolean;
+  pull?: boolean;
+  iconPosition?: 'start' | 'end';
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'button'>, keyof OwnProps | 'class'> & {
+  class?: string;
+};
+
+const {
+  variant = 'clear',
+  size = 'md',
+  href,
+  target,
+  rel,
+  type = 'button',
+  disabled = false,
+  loading = false,
+  pull = true,
+  iconPosition = 'end',
+  class: classAttr,
+  ...rest
+} = Astro.props;
+
+const Tag = href ? 'a' : 'button';
+const hasIcon = Astro.slots.has('icon');
+const motion = ['swell', 'press', 'light', pull && 'pull'].filter(Boolean).join(' ');
+---
+
+<Tag
+  {...rest}
+  href={href && !disabled ? href : undefined}
+  target={href ? target : undefined}
+  rel={href ? rel : undefined}
+  type={href ? undefined : type}
+  disabled={!href && disabled ? true : undefined}
+  aria-disabled={href && disabled ? 'true' : undefined}
+  aria-busy={loading ? 'true' : undefined}
+  class:list={[
+    'lg-glass',
+    `lg-glass--${variant}`,
+    'lg-btn',
+    `lg-btn--${size}`,
+    { 'lg-btn--loading': loading, 'lg-btn--icon-start': hasIcon && iconPosition === 'start' },
+    classAttr,
+  ]}
+  data-lg
+  data-lg-refraction={size === 'sm' ? 30 : 44}
+  data-lg-motion={motion}
+>
+  {loading && <span class="lg-btn__spinner" aria-hidden="true"></span>}
+  <span class="lg-btn__label"><slot /></span>
+  {hasIcon && (
+    <span class="lg-btn__icon" aria-hidden="true">
+      <slot name="icon" />
+    </span>
+  )}
+</Tag>
+
+<script>
+  import './glass-core';
+</script>
+
+<style>
+  .lg-btn {
+    --lg-radius: var(--r-full, 9999px);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--sp-2, 0.5rem);
+    border: 0;
+    margin: 0;
+    font-family: var(--font-sans);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    line-height: 1;
+    color: var(--c-text-1);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    text-shadow: 0 1px 6px rgb(var(--lg-shade) / 0.45);
+  }
+
+  .lg-btn--sm { min-height: 36px; padding: 0 var(--sp-4, 1rem); font-size: 0.8125rem; }
+  .lg-btn--md { min-height: 44px; padding: 0 var(--sp-5, 1.25rem); font-size: 0.9375rem; }
+  .lg-btn--lg { min-height: 52px; padding: 0 var(--sp-6, 1.5rem); font-size: 1rem; }
+  .lg-btn--xl { min-height: 64px; padding: 0 var(--sp-8, 2rem); font-size: 1.125rem; }
+
+  .lg-btn--icon-start { flex-direction: row-reverse; }
+
+  .lg-btn__icon {
+    display: inline-flex;
+    width: 1.15em;
+    height: 1.15em;
+  }
+
+  .lg-btn__icon :global(svg) {
+    width: 100%;
+    height: 100%;
+  }
+
+  .lg-btn:hover {
+    --lg-tint: rgb(var(--lg-shine) / 0.1);
+  }
+
+  .lg-btn.lg-glass--tinted:hover {
+    --lg-tint: color-mix(in srgb, var(--c-primary) 46%, transparent);
+  }
+
+  .lg-btn:focus-visible {
+    outline: 2px solid var(--c-primary-light);
+    outline-offset: 3px;
+  }
+
+  .lg-btn:disabled,
+  .lg-btn[aria-disabled='true'] {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .lg-btn--loading {
+    cursor: progress;
+  }
+
+  .lg-btn--loading .lg-btn__label,
+  .lg-btn--loading .lg-btn__icon {
+    opacity: 0.55;
+  }
+
+  .lg-btn__spinner {
+    width: 1em;
+    height: 1em;
+    border-radius: 50%;
+    border: 2px solid rgb(var(--lg-shine) / 0.25);
+    border-top-color: var(--c-text-1);
+    animation: lg-btn-spin 0.8s linear infinite;
+  }
+
+  @keyframes lg-btn-spin {
+    to { transform: rotate(360deg); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lg-btn__spinner { animation-duration: 2.4s; }
+  }
+</style>

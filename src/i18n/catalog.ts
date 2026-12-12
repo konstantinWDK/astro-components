@@ -82,6 +82,11 @@ export const categoryTranslations: Record<string, Record<Locale, LocalizedMeta>>
     es: { name: 'E-commerce', description: 'Piezas para tiendas: tarjetas de producto, carrito lateral, filtros, ficha de producto y checkout, con un carrito compartido.' },
     ru: { name: 'E-commerce', description: 'Блоки для магазина: карточки товаров, корзина, фильтры, страница товара и оформление заказа с общей корзиной.' },
   },
+  'liquid-glass': {
+    en: { name: 'Liquid Glass', description: 'Liquid glass UI: surfaces that bend the page behind them, with gel-like springs — buttons, tabs, switches and more.' },
+    es: { name: 'Liquid Glass', description: 'Interfaz de cristal líquido: superficies que curvan la página que hay detrás, con muelles de gel — botones, pestañas, interruptores y más.' },
+    ru: { name: 'Жидкое стекло', description: 'Интерфейс из жидкого стекла: поверхности преломляют страницу за собой и пружинят как гель — кнопки, вкладки, переключатели и другое.' },
+  },
   charts: {
     en: { name: 'Charts & Stats', description: '45 charts and statistics: zero-dependency SVG lines, bars, pies, funnels, heatmaps, KPI tiles and more.' },
     es: { name: 'Gráficos y Estadísticas', description: '45 gráficos y estadísticas: líneas, barras, tartas, embudos, mapas de calor y KPIs en SVG sin dependencias.' },

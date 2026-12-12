@@ -2336,4 +2336,32 @@ export const componentTranslationsExtra: Record<string, ComponentTranslation> = 
     es: "Llamada a la acción final con marquesina de ventajas y comando de instalación, columnas de enlaces, newsletter y logotipo perfilado.",
     ru: "Финальный призыв с бегущей строкой преимуществ и командой установки, колонки ссылок, подписка и контурный логотип.",
   },
+  'liquid-glass': {
+    es: "Superficie base de cristal líquido: el fondo se curva en el borde como una lente gruesa, con franja de color, borde de luz y movimiento de gel.",
+    ru: "Базовая поверхность из жидкого стекла: фон преломляется у края как толстая линза, с цветной каймой, бликом и упругим движением.",
+  },
+  'liquid-glass-button': {
+    es: "Botón de cristal que se hincha bajo el puntero, se abomba al pulsar y se estira como gel al arrastrarlo.",
+    ru: "Стеклянная кнопка: набухает под курсором, выгибается при нажатии и тянется как гель при перетаскивании.",
+  },
+  'liquid-glass-card': {
+    es: "Panel de cristal cuyo fondo se curva en el borde como una lente gruesa, con orbes de demo y brillo que sigue al puntero.",
+    ru: "Стеклянная панель, фон которой преломляется у края как толстая линза, с демо-сферами и бликом за курсором.",
+  },
+  'liquid-glass-badge': {
+    es: "Píldora de cristal de una palabra con una banda de luz que fluye a través del cristal y del texto.",
+    ru: "Стеклянная плашка на одно слово с полосой света, текущей сквозь стекло и текст.",
+  },
+  'liquid-glass-tabs': {
+    es: "Pestañas accesibles cuya selección es una lente de cristal que se desliza con muelle y curva las etiquetas que cruza.",
+    ru: "Доступные вкладки: выбор — стеклянная линза, которая скользит на пружине и преломляет подписи под собой.",
+  },
+  'liquid-glass-switch': {
+    es: "Interruptor nativo cuyo botón se hincha en una lente de cristal transparente al cruzar la pista.",
+    ru: "Нативный переключатель: ползунок раздувается в прозрачную стеклянную линзу, пока пересекает дорожку.",
+  },
+  'liquid-glass-checkbox': {
+    es: "Checkbox nativo bajo una cúpula de cristal que amplía el check y rebota al cambiar.",
+    ru: "Нативный чекбокс под стеклянным колпачком, который увеличивает галочку и пружинит при смене.",
+  },
 };

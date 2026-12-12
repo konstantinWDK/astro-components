@@ -33,7 +33,7 @@ export function createMcpServer(): McpServer {
         .string()
         .optional()
         .describe(
-          'Filter by category: buttons, cards, forms, feedback, navigation, menus, layout, overlays, data, typography, charts, ecommerce, app, sliders, sections'
+          'Filter by category: buttons, cards, forms, feedback, navigation, menus, layout, overlays, data, typography, charts, ecommerce, app, sliders, liquid-glass, sections'
         ),
       tag: z.string().optional().describe('Filter by specific tag, e.g. "glass", "chart", "hero", "table"'),
       limit: z.number().int().min(1).max(50).optional().describe('Max results to return (default: 20)'),

@@ -1,0 +1,127 @@
+/* src/components/lib/liquid-glass/liquid-glass.css
+   ─────────────────────────────────────────────────────────────
+   Shared liquid glass surface, used by every component in the
+   liquid-glass category together with glass-core.ts.
+
+   .lg-glass              the surface (any element)
+   .lg-glass--clear       barely tinted, the bend is the star
+   .lg-glass--tinted      washed with the primary colour
+   .lg-glass--frost       milky, heavier blur, best for text panels
+
+   Layers, back to front:
+     backdrop  → refracted by the SVG filter (Chromium) or frosted (others)
+     tint      → background
+     rim       → ::before, a light-catching edge brighter at top-left
+     highlight → ::after, a soft spot that follows the pointer (--lg-mx/--lg-my)
+   ───────────────────────────────────────────────────────────── */
+
+:root {
+  /* Springy easing (slight overshoot, one small rebound) for CSS-only glass motion. */
+  --lg-spring: linear(0, 0.2 6%, 0.62 14%, 0.96 23%, 1.1 31%, 1.12 38%, 1.07 46%, 1.01 55%, 0.985 66%, 0.995 80%, 1);
+  --lg-spring-duration: 0.55s;
+}
+
+.lg-glass {
+  /* Glass highlights are always light: ink on dark pages, paper on light pages. */
+  --lg-shine: var(--ink-rgb, 255 255 255);
+  --lg-shade: var(--paper-rgb, 5 5 5);
+  --lg-tint: rgb(var(--lg-shine) / 0.06);
+  --lg-blur: 0.3px; /* clear glass barely blurs: the bend has to stay visible */
+  --lg-frost: 14px;
+  --lg-saturate: 1.6;
+  --lg-rim: 0.55;
+  --lg-mx: 30%;
+  --lg-my: 0%;
+  --lg-light: 0;
+  --lg-radius: var(--r-xl, 28px);
+
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  border-radius: var(--lg-radius);
+  background: var(--lg-tint);
+  color: var(--c-text-1);
+  box-shadow:
+    inset 0 1px 0 rgb(var(--lg-shine) / 0.28),
+    inset 0 -1px 1px rgb(var(--lg-shine) / 0.08),
+    inset 0 0 18px rgb(var(--lg-shine) / 0.05),
+    0 10px 30px -12px rgb(var(--lg-shade) / 0.55);
+  /* Fallback: frosted glass (Firefox, Safari, or before the engine runs). */
+  -webkit-backdrop-filter: blur(var(--lg-frost)) saturate(var(--lg-saturate));
+  backdrop-filter: blur(var(--lg-frost)) saturate(var(--lg-saturate));
+  transition: background-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+/* Chromium + engine ready: bend the backdrop instead of just blurring it. */
+.lg-glass[data-lg-ready] {
+  backdrop-filter: var(--lg-filter) blur(var(--lg-blur)) saturate(var(--lg-saturate)) brightness(1.04);
+  /* Own compositing layer: Chromium then runs the SVG filter in CSS pixels, which is
+     what glass-core sizes it in. Without it HiDPI screens only bend the top-left corner. */
+  will-change: transform;
+}
+
+.lg-glass::before,
+.lg-glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* Rim: a 1.5px ring, bright where light hits (top-left) and bottom-right. */
+.lg-glass::before {
+  padding: 1.5px;
+  background: linear-gradient(
+    135deg,
+    rgb(var(--lg-shine) / var(--lg-rim)) 0%,
+    rgb(var(--lg-shine) / 0.08) 32%,
+    rgb(var(--lg-shine) / 0.04) 62%,
+    rgb(var(--lg-shine) / calc(var(--lg-rim) * 0.6)) 100%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+/* Pointer highlight. */
+.lg-glass::after {
+  background: radial-gradient(
+    circle at var(--lg-mx) var(--lg-my),
+    rgb(var(--lg-shine) / 0.22),
+    rgb(var(--lg-shine) / 0.06) 35%,
+    transparent 65%
+  );
+  opacity: var(--lg-light);
+}
+
+.lg-glass--clear {
+  --lg-tint: rgb(var(--lg-shine) / 0.04);
+}
+
+.lg-glass--tinted {
+  --lg-tint: color-mix(in srgb, var(--c-primary) 34%, transparent);
+  --lg-blur: 0.6px;
+  --lg-rim: 0.6;
+}
+
+.lg-glass--frost {
+  --lg-tint: rgb(var(--lg-shine) / 0.1);
+  --lg-blur: 5px;
+  --lg-frost: 18px;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .lg-glass,
+  .lg-glass[data-lg-ready] {
+    background: color-mix(in srgb, var(--c-bg-2, #111) 92%, transparent);
+    backdrop-filter: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .lg-glass {
+    border: 1px solid CanvasText;
+  }
+}

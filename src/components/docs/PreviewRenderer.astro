@@ -16,23 +16,29 @@ import { getComponentBySlug } from '../../data/registry/index';
 import { ecommercePreview } from './ecommerce-previews';
 import { sliderPreview } from './slider-previews';
 import { extraPreview } from './extra-previews';
+import { liquidPreview } from './liquid-glass-previews';
 
 const allComponents = import.meta.glob('../lib/**/*.astro');
 
 interface Props {
   slug: string;
+  /** Catalog cards: show only the first demo of multi-demo previews (liquid glass). */
+  compact?: boolean;
 }
 
-const { slug } = Astro.props;
+const { slug, compact = false } = Astro.props;
 const componentMeta = getComponentBySlug(slug);
 // Components with a list of labelled demos (sliders + newer primitives) render them stacked.
 const multiExamples = sliderPreview[slug] ?? extraPreview[slug];
 const isButton = componentMeta?.category === 'buttons' && !multiExamples;
 const isCard = componentMeta?.category === 'cards';
 // Charts need the full stage width instead of a centered pill.
-const isWidePreview = componentMeta?.category === 'charts' || componentMeta?.category === 'ecommerce' || componentMeta?.category === 'app' || componentMeta?.category === 'sliders' || componentMeta?.category === 'menus';
+const isWidePreview = componentMeta?.category === 'charts' || componentMeta?.category === 'ecommerce' || componentMeta?.category === 'app' || componentMeta?.category === 'sliders' || componentMeta?.category === 'menus' || componentMeta?.category === 'liquid-glass';
 const isEcommerce = componentMeta?.category === 'ecommerce' || componentMeta?.category === 'app';
 const isSlider = componentMeta?.category === 'sliders' || !!multiExamples;
+// Liquid glass needs something detailed behind it to show the bend: render demos on backdrops.
+const isLiquid = componentMeta?.category === 'liquid-glass';
+const liquidExamples = (liquidPreview[slug] ?? [{ label: 'Default', backdrop: 'aurora' as const, items: [{}] }]).slice(0, compact ? 1 : undefined);
 const sliderExamples = multiExamples ?? [{ label: 'Default' }];
 const ecommerceDemo = ecommercePreview[slug] ?? {};
 
@@ -794,7 +800,29 @@ const fallbackLabel = componentMeta?.name ?? pascalSlug;
     </div>
   )}
 
-  {!hasHardcoded && DynamicComponent && isSlider && (
+  {!hasHardcoded && DynamicComponent && isLiquid && (
+    <div class="liquid-examples">
+      {liquidExamples.map((ex) => (
+        <div class="liquid-example" style={`max-width: ${ex.maxWidth ?? '100%'}`}>
+          <p class="slider-example__label">{ex.label}</p>
+          <div class:list={['liquid-stage', `liquid-stage--${ex.backdrop ?? 'aurora'}`, { 'liquid-stage--column': ex.column }]}>
+            {ex.backdrop !== 'none' && (
+              <canvas class="liquid-stage__canvas" data-liquid-stage={ex.backdrop ?? 'aurora'} aria-hidden="true"></canvas>
+            )}
+            {ex.items.map((item) =>
+              item.text ? (
+                <DynamicComponent {...(item.props ?? {})}>{item.text}</DynamicComponent>
+              ) : (
+                <DynamicComponent {...(item.props ?? {})} />
+              ),
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  )}
+
+  {!hasHardcoded && DynamicComponent && isSlider && !isLiquid && (
     <div class="slider-examples">
       {sliderExamples.map((ex) => (
         <div class="slider-example" style={`max-width: ${ex.maxWidth ?? '100%'}`}>
@@ -815,7 +843,7 @@ const fallbackLabel = componentMeta?.name ?? pascalSlug;
     </div>
   )}
 
-  {!hasHardcoded && DynamicComponent && !isButton && !isEcommerce && !isSlider && (
+  {!hasHardcoded && DynamicComponent && !isButton && !isEcommerce && !isSlider && !isLiquid && (
     <div class="preview-demo preview-demo--row preview-demo--wrap">
       <div class:list={['dynamic-preview-container', { 'dynamic-preview-container--wide': isWidePreview }]}>
         {isCard ? (
@@ -836,6 +864,10 @@ const fallbackLabel = componentMeta?.name ?? pascalSlug;
     </div>
   )}
 </div>
+
+<script>
+  import './liquid-stage';
+</script>
 
 <style>
   .drawer-demo-list { display: grid; gap: var(--sp-4, 1rem); }
@@ -1424,6 +1456,41 @@ const fallbackLabel = componentMeta?.name ?? pascalSlug;
   }
   .ecommerce-preview { width: 100%; margin: 0 auto; }
   .slider-examples { display: flex; flex-direction: column; gap: 2.5rem; width: 100%; }
+
+  /* Liquid glass stages: a detailed backdrop so the refraction is visible. */
+  .liquid-examples { display: flex; flex-direction: column; gap: 2rem; width: 100%; }
+  .liquid-example { width: 100%; margin: 0 auto; }
+  .liquid-stage {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--sp-4, 1rem);
+    min-height: 220px;
+    padding: var(--sp-10, 2.5rem) var(--sp-6, 1.5rem);
+    box-sizing: border-box;
+    border-radius: var(--r-lg, 20px);
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .liquid-stage--column { flex-direction: column; align-items: center; gap: var(--sp-2, 0.5rem); }
+  .liquid-stage--column > :global(*) { align-self: center; }
+  .liquid-stage--aurora,
+  .liquid-stage--lines {
+    background: var(--c-bg-1);
+    border: 1px solid var(--c-border);
+  }
+  .liquid-stage__canvas {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+  }
+  .liquid-stage--none { padding: var(--sp-4, 1rem); min-height: 0; }
   .slider-example { width: 100%; margin: 0 auto; }
   .slider-example__label { margin: 0 0 0.75rem; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--c-text-3, #737373); }
   .preview-navbar-frame {

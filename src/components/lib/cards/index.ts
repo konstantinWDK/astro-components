@@ -26,6 +26,6 @@ export { default as StatsTrendCard } from './StatsTrendCard.astro';
 export { default as AuroraBorderCard } from './AuroraBorderCard.astro';
 export { default as FlipCard } from './FlipCard.astro';
 export { default as HoloCard } from './HoloCard.astro';
-export { default as LiquidGlassCard } from './LiquidGlassCard.astro';
+export { default as LiquidGlassCard } from '../liquid-glass/LiquidGlassCard.astro';
 export { default as RainGlassCard } from './RainGlassCard.astro';
 export { default as SpotlightCard } from './SpotlightCard.astro';

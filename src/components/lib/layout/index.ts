@@ -32,4 +32,4 @@ export { default as GrainGradientBackground } from './GrainGradientBackground.as
 export { default as DotGridSpotlightBackground } from './DotGridSpotlightBackground.astro';
 export { default as BeamsBackground } from './BeamsBackground.astro';
 export { default as MeshOrbsBackground } from './MeshOrbsBackground.astro';
-export { default as LiquidOrb } from './LiquidOrb.astro';
+export { default as LiquidOrb } from '../liquid-glass/LiquidOrb.astro';

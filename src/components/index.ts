@@ -28,4 +28,5 @@ export * from './lib/menus';
 export * from './lib/overlays';
 export * from './lib/sections';
 export * from './lib/sliders';
+export * from './lib/liquid-glass';
 export * from './lib/typography';

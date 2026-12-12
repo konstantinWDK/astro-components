@@ -13,6 +13,7 @@ export * from './menus/index';
 export * from './overlays/index';
 export * from './sections/index';
 export * from './sliders/index';
+export * from './liquid-glass/index';
 export * from './typography/index';
 
 // Unique root-level components (no category folder)

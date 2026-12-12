@@ -15,6 +15,7 @@ import { ecommerce } from './ecommerce';
 import { app } from './app';
 import { sliders } from './sliders';
 import { menus } from './menus';
+import { liquidGlass } from './liquid-glass';
 
 import { type ComponentDoc, type Category, type SectionCategory } from './types';
 export type { ComponentDoc, Category, SectionCategory };
@@ -35,6 +36,7 @@ export const categories: Category[] = [
   { id: 'ecommerce', name: 'E-commerce', icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l-1 13H7z"/><path d="M9 7V6a3 3 0 0 1 6 0v1"/></svg>`, description: 'Shop building blocks: product cards, cart drawer, filters, product page and checkout.' },
   { id: 'app', name: 'App & Dashboard', icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M9 9h12"/></svg>`, description: 'SaaS building blocks: sidebar, topbar, data table, boards, settings and auth.' },
   { id: 'sliders', name: 'Sliders & Carousels', icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="5" width="12" height="14" rx="2"/><path d="M2 8v8M22 8v8"/></svg>`, description: 'Photo carousels, post rails, galleries and range sliders with keyboard and touch support.' },
+  { id: 'liquid-glass', name: 'Liquid Glass', icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7c3.4 4 6 7.4 6 10.8a6 6 0 0 1-12 0c0-3.4 2.6-6.8 6-10.8z"/><path d="M9.5 14.5a2.6 2.6 0 0 0 2.5 2.5"/></svg>`, description: 'Liquid glass UI: surfaces that bend the page behind them, with gel-like springs — buttons, tabs, switches and more.' },
   { id: 'sections', name: 'Sections', icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>`, description: 'Complete page sections: heroes, features, pricing, CTAs, and more.' },
 ];
 
@@ -54,6 +56,7 @@ export const components: ComponentDoc[] = [
   ...ecommerce,
   ...app,
   ...sliders,
+  ...liquidGlass,
   ...sections,
 ];
 

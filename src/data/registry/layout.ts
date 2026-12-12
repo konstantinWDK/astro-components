@@ -346,18 +346,4 @@ import { MeshOrbsBackground } from 'astro-component-kit/layout';
   <h2>Your content</h2>
 </MeshOrbsBackground>`,
   },
-  {
-    slug: 'liquid-orb',
-    name: 'Liquid Orb',
-    description: 'Glossy shape-shifting orb whose silhouette morphs like a drop of liquid. Decorative, pure CSS.',
-    category: 'layout',
-    tags: ["orb","liquid","decorative","hero"],
-    featured: true,
-    code: source('layout/LiquidOrb.astro'),
-    usage: `---
-import { LiquidOrb } from 'astro-component-kit/layout';
----
-
-<LiquidOrb size="md" variant="primary" />`,
-  },
 ];

@@ -1,0 +1,244 @@
+---
+/**
+ * LiquidGlassSwitch — An on/off switch with a liquid glass knob. While you press it or
+ * it travels, the knob swells into a clear lens that bends the track underneath, then
+ * settles back into a solid pill with a small springy overshoot.
+ *
+ * A native `<input type="checkbox" role="switch">`, so it submits with forms
+ * (`name`/`value`) and works with the keyboard out of the box.
+ *
+ * Accessibility: `role="switch"` exposes on/off; the visible label is the accessible
+ * name (or pass `aria-label` with `hideLabel`); Space toggles; 2px focus ring; hit
+ * area ≥ 44px; `prefers-reduced-motion` removes the swell and the overshoot.
+ *
+ * @param {string} label - Visible label. Default 'Wi-Fi'.
+ * @param {boolean} hideLabel - Keep the label for screen readers only. Default false.
+ * @param {boolean} checked - Initial state. Default false.
+ * @param {boolean} disabled - Disable the switch. Default false.
+ * @param {'primary'|'success'|'neutral'} variant - Track colour when on. Default 'success'.
+ * @param {'sm'|'md'|'lg'} size - Track 44×24 / 56×30 / 68×36 px. Default 'md'.
+ * @param {'start'|'end'} labelPosition - Side of the label. Default 'end'.
+ * @param {string} class - Extra classes merged onto the root label.
+ *
+ * Other native input attributes (`name`, `value`, `required`, `id`, `aria-*`) go on the input.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import './liquid-glass.css';
+
+interface OwnProps {
+  label?: string;
+  hideLabel?: boolean;
+  checked?: boolean;
+  disabled?: boolean;
+  variant?: 'primary' | 'success' | 'neutral';
+  size?: 'sm' | 'md' | 'lg';
+  labelPosition?: 'start' | 'end';
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'input'>, keyof OwnProps | 'class' | 'type' | 'role'> & {
+  class?: string;
+};
+
+const {
+  label = 'Wi-Fi',
+  hideLabel = false,
+  checked = false,
+  disabled = false,
+  variant = 'success',
+  size = 'md',
+  labelPosition = 'end',
+  class: classAttr,
+  ...rest
+} = Astro.props;
+---
+
+<label
+  class:list={[
+    'lg-switch',
+    `lg-switch--${variant}`,
+    `lg-switch--${size}`,
+    { 'lg-switch--label-start': labelPosition === 'start', 'lg-switch--disabled': disabled },
+    classAttr,
+  ]}
+  data-lg-switch
+>
+  <input {...rest} class="lg-switch__input" type="checkbox" role="switch" checked={checked} disabled={disabled} />
+  <!-- The knob is a sibling of the track (not a child) so, as a lens, it bends the
+       track and what is behind it: nested backdrop-filters only see their parent. -->
+  <span class="lg-switch__control" aria-hidden="true">
+    <span class="lg-glass lg-glass--frost lg-switch__track" data-lg data-lg-refraction="14" data-lg-dispersion="0">
+      <span class="lg-switch__fill"></span>
+    </span>
+    <span
+      class="lg-glass lg-glass--clear lg-switch__knob"
+      data-lg
+      data-lg-refraction="24"
+      data-lg-dispersion="0.5"
+      data-lg-bevel="10"
+    ></span>
+  </span>
+  <span class:list={['lg-switch__label', { 'lg-switch__label--hidden': hideLabel }]}>{label}</span>
+</label>
+
+<script>
+  import './glass-core';
+
+  // Keep the knob in its "glass" state for the whole trip, not just while pressed.
+  const boot = () =>
+    document.querySelectorAll<HTMLElement>('[data-lg-switch]').forEach((root) => {
+      if (root.dataset.lgSwitchReady) return;
+      root.dataset.lgSwitchReady = '';
+      const input = root.querySelector('input')!;
+      let timer = 0;
+      input.addEventListener('change', () => {
+        root.classList.add('is-moving');
+        clearTimeout(timer);
+        timer = window.setTimeout(() => root.classList.remove('is-moving'), 420);
+      });
+    });
+  boot();
+  document.addEventListener('astro:page-load', boot);
+</script>
+
+<style>
+  .lg-switch {
+    --sw-w: 56px;
+    --sw-h: 30px;
+    --sw-knob-w: 34px;
+    --sw-pad: 3px;
+    --sw-on: var(--c-success);
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-3, 0.75rem);
+    min-height: 44px;
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    color: var(--c-text-1);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .lg-switch--sm { --sw-w: 44px; --sw-h: 24px; --sw-knob-w: 26px; --sw-pad: 2px; font-size: 0.875rem; }
+  .lg-switch--lg { --sw-w: 68px; --sw-h: 36px; --sw-knob-w: 42px; --sw-pad: 3px; font-size: 1rem; }
+
+  .lg-switch--primary { --sw-on: var(--c-primary); }
+  .lg-switch--neutral { --sw-on: var(--c-text-2); }
+
+  .lg-switch--label-start { flex-direction: row-reverse; }
+
+  .lg-switch__input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: inherit;
+  }
+
+  .lg-switch__control {
+    position: relative;
+    flex: none;
+    width: var(--sw-w);
+    height: var(--sw-h);
+    border-radius: var(--r-full, 9999px);
+    pointer-events: none;
+  }
+
+  .lg-switch__track {
+    --lg-radius: var(--r-full, 9999px);
+    --lg-tint: rgb(var(--lg-shine) / 0.12);
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .lg-switch__fill {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--sw-on);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  .lg-switch__knob {
+    --lg-radius: var(--r-full, 9999px);
+    --lg-tint: rgb(var(--lg-shine) / 0.94);
+    --lg-rim: 0.2;
+    position: absolute;
+    top: var(--sw-pad);
+    left: var(--sw-pad);
+    width: var(--sw-knob-w);
+    height: calc(var(--sw-h) - var(--sw-pad) * 2);
+    box-shadow: 0 2px 6px rgb(var(--lg-shade) / 0.35), 0 0 0 0.5px rgb(var(--lg-shade) / 0.12);
+    transition:
+      translate var(--lg-spring-duration) var(--lg-spring),
+      scale 0.35s var(--lg-spring),
+      background-color 0.2s ease,
+      box-shadow 0.25s ease;
+  }
+
+  .lg-switch__input:checked ~ .lg-switch__control .lg-switch__fill {
+    opacity: 1;
+  }
+
+  .lg-switch__input:checked ~ .lg-switch__control .lg-switch__knob {
+    translate: calc(var(--sw-w) - var(--sw-knob-w) - var(--sw-pad) * 2) 0;
+  }
+
+  /* Pressed or travelling: the knob turns into a clear, swollen lens. */
+  .lg-switch:active:not(.lg-switch--disabled) .lg-switch__knob,
+  .lg-switch.is-moving .lg-switch__knob {
+    --lg-tint: rgb(var(--lg-shine) / 0.16);
+    --lg-rim: 0.9;
+    scale: 1.32 1.4;
+    box-shadow:
+      inset 0 1px 1px rgb(var(--lg-shine) / 0.7),
+      inset 0 -2px 4px rgb(var(--lg-shine) / 0.25),
+      0 0 0 0.5px rgb(var(--lg-shine) / 0.35),
+      0 6px 16px -4px rgb(var(--lg-shade) / 0.5);
+  }
+
+  .lg-switch__input:focus-visible ~ .lg-switch__control {
+    outline: 2px solid var(--c-primary-light);
+    outline-offset: 3px;
+  }
+
+  /* Fade the parts, not the root: opacity on the root would stop the glass
+     from seeing (and bending) what is behind the switch. */
+  .lg-switch--disabled {
+    cursor: not-allowed;
+  }
+
+  .lg-switch--disabled .lg-switch__fill,
+  .lg-switch--disabled .lg-switch__knob,
+  .lg-switch--disabled .lg-switch__label {
+    opacity: 0.45;
+  }
+
+  .lg-switch__label {
+    user-select: none;
+    text-shadow: 0 1px 6px rgb(var(--paper-rgb, 5 5 5) / 0.7);
+  }
+
+  .lg-switch__label--hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lg-switch__knob {
+      transition: translate 0.15s ease, background-color 0.2s ease;
+    }
+    .lg-switch:active .lg-switch__knob,
+    .lg-switch.is-moving .lg-switch__knob {
+      scale: 1;
+    }
+  }
+</style>

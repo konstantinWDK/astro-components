@@ -1,0 +1,355 @@
+---
+/**
+ * LiquidGlassTabs — Tabs (or a segmented control) whose selection is a drop of clear
+ * glass. When you pick another tab the lens glides there on a spring, stretching with
+ * its speed and lifting slightly off the track, and the labels bend as it passes over
+ * them (Chromium; other browsers see a clear frosted lens).
+ *
+ * Panel content comes from each tab's `content` text or from named slots
+ * `panel-0`, `panel-1`, … Set `panels={false}` for a bare segmented control and listen
+ * to the `liquid-tabs:change` event (`event.detail.index`).
+ *
+ * Accessibility: WAI-ARIA tabs pattern — `role="tablist"`/`tab`/`tabpanel`, roving
+ * tabindex, Left/Right (or Up/Down) arrows, Home and End, automatic activation;
+ * disabled tabs are skipped; the lens is `aria-hidden`; springs stop under
+ * `prefers-reduced-motion`.
+ *
+ * @param {{label: string, content?: string, disabled?: boolean}[]} tabs - Tabs to render.
+ * @param {number} defaultIndex - Initially selected tab. Default 0.
+ * @param {string} label - Accessible name of the tab list. Default 'Tabs'.
+ * @param {boolean} panels - Render tab panels. Default true.
+ * @param {'clear'|'tinted'|'frost'} variant - Material of the track. Default 'clear'.
+ * @param {'sm'|'md'|'lg'} size - Tab height 36 / 44 / 52 px. Default 'md'.
+ * @param {boolean} fullWidth - Stretch the track to its container. Default false.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import './liquid-glass.css';
+
+interface Tab {
+  label: string;
+  content?: string;
+  disabled?: boolean;
+}
+
+interface OwnProps {
+  tabs?: Tab[];
+  defaultIndex?: number;
+  label?: string;
+  panels?: boolean;
+  variant?: 'clear' | 'tinted' | 'frost';
+  size?: 'sm' | 'md' | 'lg';
+  fullWidth?: boolean;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'div'>, keyof OwnProps | 'class'> & {
+  class?: string;
+};
+
+const {
+  tabs = [
+    { label: 'Overview', content: 'A quick look at everything that matters this week.' },
+    { label: 'Activity', content: 'Twelve updates since your last visit, three need a reply.' },
+    { label: 'Settings', content: 'Notifications, language and privacy preferences.' },
+  ],
+  defaultIndex = 0,
+  label = 'Tabs',
+  panels = true,
+  variant = 'clear',
+  size = 'md',
+  fullWidth = false,
+  class: classAttr,
+  ...rest
+} = Astro.props;
+
+const uid = `lgt-${crypto.randomUUID().slice(0, 8)}`;
+const first = tabs.findIndex((t) => !t.disabled);
+const selected = tabs[defaultIndex] && !tabs[defaultIndex].disabled ? defaultIndex : Math.max(first, 0);
+
+const slotted = await Promise.all(
+  tabs.map((_, i) => (Astro.slots.has(`panel-${i}`) ? Astro.slots.render(`panel-${i}`) : Promise.resolve(null))),
+);
+---
+
+<div {...rest} class:list={['lg-tabs', `lg-tabs--${size}`, { 'lg-tabs--full': fullWidth }, classAttr]} data-lg-tabs>
+  <!-- The lens is a sibling of the track, not a child: nested backdrop-filters only see
+       their parent, so as a sibling it bends the track and the labels together. -->
+  <div class="lg-tabs__bar">
+  <div
+    class:list={['lg-glass', `lg-glass--${variant}`, 'lg-tabs__track']}
+    role="tablist"
+    aria-label={label}
+    data-lg
+    data-lg-refraction="40"
+    data-lg-dispersion="0.25"
+  >
+    {tabs.map((tab, i) => (
+      <button
+        type="button"
+        role="tab"
+        class="lg-tabs__tab"
+        id={`${uid}-tab-${i}`}
+        aria-selected={i === selected ? 'true' : 'false'}
+        aria-controls={panels ? `${uid}-panel-${i}` : undefined}
+        tabindex={i === selected ? 0 : -1}
+        disabled={tab.disabled}
+        data-index={i}
+      >
+        {tab.label}
+      </button>
+    ))}
+  </div>
+  <span
+    class="lg-glass lg-glass--clear lg-tabs__lens"
+    aria-hidden="true"
+    data-lg
+    data-lg-refraction="16"
+    data-lg-dispersion="0.3"
+    data-lg-bevel="6"
+  ></span>
+  </div>
+
+  {panels && tabs.map((tab, i) => (
+    <div
+      class:list={['lg-glass', 'lg-glass--frost', 'lg-tabs__panel']}
+      role="tabpanel"
+      id={`${uid}-panel-${i}`}
+      aria-labelledby={`${uid}-tab-${i}`}
+      tabindex="0"
+      hidden={i !== selected}
+    >
+      {slotted[i] ? <Fragment set:html={slotted[i]} /> : <p class="lg-tabs__text">{tab.content}</p>}
+    </div>
+  ))}
+</div>
+
+<script>
+  import { Spring, animate, prefersReducedMotion } from './glass-core';
+
+  function setup(root: HTMLElement) {
+    if (root.dataset.lgTabsReady) return;
+    root.dataset.lgTabsReady = '';
+    const track = root.querySelector<HTMLElement>('.lg-tabs__track')!;
+    const lens = root.querySelector<HTMLElement>('.lg-tabs__lens')!;
+    const tabs = [...track.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const x = new Spring(0, 15, 0.68);
+    const w = new Spring(0, 18, 0.8);
+    const lift = new Spring(0, 12, 0.5);
+    let current = tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true');
+    let running = false;
+
+    const measure = (i: number) => {
+      const t = tabs[i];
+      return { left: t.offsetLeft, width: t.offsetWidth };
+    };
+
+    const paint = () => {
+      // Stretch along the travel with speed; keep the volume by thinning vertically.
+      const stretch = Math.min(Math.abs(x.velocity) / 2600, 0.22);
+      const s = 1 + lift.value * 0.1;
+      lens.style.width = `${w.value.toFixed(2)}px`;
+      lens.style.translate = `${x.value.toFixed(2)}px 0`;
+      lens.style.scale = `${(s + stretch).toFixed(4)} ${(s - stretch * 0.45).toFixed(4)}`;
+    };
+
+    const run = () => {
+      if (running) return;
+      running = true;
+      animate((dt) => {
+        x.step(dt);
+        w.step(dt);
+        lift.step(dt);
+        if (lift.target > 0 && Math.abs(x.value - x.target) < 6) lift.target = 0;
+        paint();
+        const done = x.resting && w.resting && lift.resting;
+        if (done) running = false;
+        return !done;
+      });
+    };
+
+    const place = (i: number, instant: boolean) => {
+      const { left, width } = measure(i);
+      x.target = left;
+      w.target = width;
+      if (instant || prefersReducedMotion()) {
+        x.snap();
+        w.snap();
+        lift.snap(0);
+        paint();
+        return;
+      }
+      lift.target = 1;
+      run();
+    };
+
+    const select = (i: number, focus: boolean) => {
+      if (i === current || tabs[i].disabled) {
+        if (focus) tabs[i].focus();
+        return;
+      }
+      tabs.forEach((t, j) => {
+        const on = j === i;
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        const panel = t.getAttribute('aria-controls');
+        if (panel) document.getElementById(panel)?.toggleAttribute('hidden', !on);
+      });
+      current = i;
+      if (focus) tabs[i].focus();
+      place(i, false);
+      root.dispatchEvent(new CustomEvent('liquid-tabs:change', { detail: { index: i }, bubbles: true }));
+    };
+
+    const step = (from: number, dir: number) => {
+      for (let k = 1; k <= tabs.length; k++) {
+        const j = (from + dir * k + tabs.length) % tabs.length;
+        if (!tabs[j].disabled) return j;
+      }
+      return from;
+    };
+
+    tabs.forEach((tab, i) => tab.addEventListener('click', () => select(i, false)));
+    track.addEventListener('keydown', (e) => {
+      const i = tabs.indexOf(document.activeElement as HTMLButtonElement);
+      if (i < 0) return;
+      const keys: Record<string, () => number> = {
+        ArrowRight: () => step(i, 1),
+        ArrowDown: () => step(i, 1),
+        ArrowLeft: () => step(i, -1),
+        ArrowUp: () => step(i, -1),
+        Home: () => step(-1, 1),
+        End: () => step(tabs.length, -1),
+      };
+      if (!keys[e.key]) return;
+      e.preventDefault();
+      select(keys[e.key](), true);
+    });
+
+    new ResizeObserver(() => place(current, true)).observe(track);
+    place(current, true);
+  }
+
+  const boot = () => document.querySelectorAll<HTMLElement>('[data-lg-tabs]').forEach(setup);
+  boot();
+  document.addEventListener('astro:page-load', boot);
+</script>
+
+<style>
+  .lg-tabs {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-4, 1rem);
+    justify-items: start;
+    width: 100%;
+    font-family: var(--font-sans);
+  }
+
+  .lg-tabs__bar {
+    position: relative;
+    display: inline-flex;
+    max-width: 100%;
+  }
+
+  .lg-tabs--full .lg-tabs__bar {
+    display: flex;
+    width: 100%;
+  }
+
+  .lg-tabs__track {
+    --lg-radius: var(--r-full, 9999px);
+    position: relative;
+    display: inline-flex;
+    gap: 2px;
+    padding: 4px;
+    max-width: 100%;
+  }
+
+  .lg-tabs--full .lg-tabs__track {
+    display: flex;
+    width: 100%;
+  }
+
+  .lg-tabs--full .lg-tabs__tab {
+    flex: 1;
+  }
+
+  .lg-tabs__tab {
+    position: relative;
+    z-index: 1;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    border: 0;
+    margin: 0;
+    border-radius: var(--r-full, 9999px);
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    color: var(--c-text-2);
+    text-shadow: 0 1px 6px rgb(var(--lg-shade) / 0.6);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 0.25s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .lg-tabs--sm .lg-tabs__tab { min-height: 32px; padding: 0 var(--sp-3, 0.75rem); font-size: 0.8125rem; }
+  .lg-tabs--md .lg-tabs__tab { min-height: 40px; padding: 0 var(--sp-5, 1.25rem); font-size: 0.9375rem; }
+  .lg-tabs--lg .lg-tabs__tab { min-height: 48px; padding: 0 var(--sp-6, 1.5rem); font-size: 1rem; }
+
+  .lg-tabs__tab:hover:not(:disabled),
+  .lg-tabs__tab[aria-selected='true'] {
+    color: var(--c-text-1);
+  }
+
+  .lg-tabs__tab:focus-visible {
+    outline: 2px solid var(--c-primary-light);
+    outline-offset: 1px;
+  }
+
+  .lg-tabs__tab:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  /* The lens sits over the labels so it can bend them as it travels. */
+  .lg-tabs__lens {
+    --lg-radius: var(--r-full, 9999px);
+    --lg-tint: rgb(var(--lg-shine) / 0.07);
+    --lg-saturate: 1.3;
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 0;
+    z-index: 2;
+    width: 0;
+    pointer-events: none;
+    box-shadow:
+      inset 0 1px 0 rgb(var(--lg-shine) / 0.4),
+      inset 0 -1px 2px rgb(var(--lg-shine) / 0.12),
+      0 6px 18px -6px rgb(var(--lg-shade) / 0.6);
+  }
+
+  .lg-tabs__panel {
+    --lg-radius: var(--r-lg, 20px);
+    width: 100%;
+    padding: var(--sp-4, 1rem) var(--sp-5, 1.25rem);
+    color: var(--c-text-1);
+  }
+
+  .lg-tabs__panel[hidden] {
+    display: none;
+  }
+
+  .lg-tabs__panel:focus-visible {
+    outline: 2px solid var(--c-primary-light);
+    outline-offset: 4px;
+  }
+
+  .lg-tabs__text {
+    margin: 0;
+    font-size: 0.95rem;
+    line-height: 1.6;
+  }
+</style>

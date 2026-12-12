@@ -268,20 +268,6 @@ import { RainGlassCard } from 'astro-component-kit/cards';
 <RainGlassCard title="Rainy window" subtitle="Condensation and soft blur." drops={14} />`,
   },
   {
-    slug: 'liquid-glass-card',
-    name: 'Liquid Glass Card',
-    description: 'Glass panel that refracts what is behind it through an SVG displacement filter, with a frosted-blur fallback.',
-    category: 'cards',
-    tags: ["card","glass","liquid","svg"],
-    featured: true,
-    code: source('cards/LiquidGlassCard.astro'),
-    usage: `---
-import { LiquidGlassCard } from 'astro-component-kit/cards';
----
-
-<LiquidGlassCard title="Liquid glass" refraction={36} />`,
-  },
-  {
     slug: 'aurora-border-card',
     name: 'Aurora Border Card',
     description: 'Card with a rotating aurora gradient ring and a soft glow underneath.',

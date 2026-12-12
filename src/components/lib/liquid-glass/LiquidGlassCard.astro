@@ -1,0 +1,200 @@
+---
+/**
+ * LiquidGlassCard — A glass panel that bends whatever is behind it at the rim, like a
+ * thick slab of liquid glass, with a light-catching edge and a soft pointer highlight.
+ *
+ * Built on the liquid-glass engine (`glass-core.ts` + `liquid-glass.css`). Chromium
+ * refracts the backdrop through a displacement map sized to the card; Firefox and
+ * Safari get a frosted blur with the same rim and tint, so the card always stays readable.
+ *
+ * The card ships with its own drifting colour orbs (`backdrop`) so the bend is visible
+ * out of the box. Turn them off when the card sits over your own image or gradient.
+ *
+ * Accessibility: orbs are `aria-hidden`; `prefers-reduced-motion` stops them;
+ * `prefers-reduced-transparency` swaps the glass for a solid panel; text uses the theme
+ * tokens with a soft shadow for contrast over busy backgrounds.
+ *
+ * @param {string} title - Card heading. Default 'Liquid glass'.
+ * @param {string} subtitle - Supporting line under the heading.
+ * @param {'neutral'|'primary'|'accent'} variant - Glass material: clear, tinted or frosted. Default 'neutral'.
+ * @param {'sm'|'md'|'lg'} size - Internal padding. Default 'md'.
+ * @param {boolean} backdrop - Render the built-in drifting orbs behind the glass. Default true.
+ * @param {number} refraction - Bend strength in px (0–120). Default 44.
+ * @param {boolean} interactive - Highlight follows the pointer. Default true.
+ * @param {2|3|4|5|6} headingLevel - Heading element level. Default 3.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import './liquid-glass.css';
+
+interface OwnProps {
+  title?: string;
+  subtitle?: string;
+  variant?: 'neutral' | 'primary' | 'accent';
+  size?: 'sm' | 'md' | 'lg';
+  backdrop?: boolean;
+  refraction?: number;
+  interactive?: boolean;
+  headingLevel?: 2 | 3 | 4 | 5 | 6;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'div'>, keyof OwnProps | 'class'> & {
+  class?: string;
+};
+
+const {
+  title = 'Liquid glass',
+  subtitle = 'The scene behind the panel bends at the rim, as if seen through a thick drop of water.',
+  variant = 'neutral',
+  size = 'md',
+  backdrop = true,
+  refraction = 44,
+  interactive = true,
+  headingLevel = 3,
+  class: classAttr,
+  ...rest
+} = Astro.props;
+
+const Heading = `h${headingLevel}` as 'h3';
+const material = { neutral: 'clear', primary: 'tinted', accent: 'frost' }[variant];
+---
+
+<div
+  {...rest}
+  class:list={['liquid-glass', `liquid-glass--${variant}`, `liquid-glass--${size}`, { 'liquid-glass--bare': !backdrop }, classAttr]}
+>
+  {backdrop && (
+    <div class="liquid-glass__orbs" aria-hidden="true">
+      <span class="liquid-glass__orb liquid-glass__orb--a"></span>
+      <span class="liquid-glass__orb liquid-glass__orb--b"></span>
+      <span class="liquid-glass__orb liquid-glass__orb--c"></span>
+      <span class="liquid-glass__stripes"></span>
+    </div>
+  )}
+
+  <div
+    class:list={['lg-glass', `lg-glass--${material}`, 'liquid-glass__pane']}
+    data-lg
+    data-lg-refraction={Math.max(0, Math.min(120, refraction))}
+    data-lg-dispersion="0.25"
+    data-lg-motion={interactive ? 'light' : undefined}
+  >
+    {title && (
+      <div class="liquid-glass__header">
+        <Heading class="liquid-glass__title">{title}</Heading>
+        {subtitle && <p class="liquid-glass__subtitle">{subtitle}</p>}
+      </div>
+    )}
+    <slot />
+  </div>
+</div>
+
+<script>
+  import './glass-core';
+</script>
+
+<style>
+  .liquid-glass {
+    --lg-c1: var(--c-primary-light);
+    --lg-c2: var(--c-accent);
+    --lg-c3: var(--c-success);
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    max-width: 440px;
+    min-height: 260px;
+    box-sizing: border-box;
+    padding: var(--sp-8, 2rem);
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: var(--r-xl, 28px);
+    background: var(--c-bg-1);
+    border: 1px solid var(--c-border);
+  }
+
+  .liquid-glass--bare {
+    padding: 0;
+    min-height: 0;
+    overflow: visible;
+    background: none;
+    border: 0;
+  }
+
+  .liquid-glass--primary { --lg-c1: var(--c-primary); --lg-c2: var(--c-primary-light); --lg-c3: var(--c-accent); }
+  .liquid-glass--accent { --lg-c1: var(--c-accent); --lg-c2: var(--c-success); --lg-c3: var(--c-primary-light); }
+
+  .liquid-glass__orbs {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .liquid-glass__orb {
+    position: absolute;
+    border-radius: 50%;
+    opacity: 0.9;
+    animation: liquid-glass-drift 14s ease-in-out infinite alternate;
+  }
+
+  .liquid-glass__orb--a { width: 150px; height: 150px; left: 4%; top: 6%; background: var(--lg-c1); }
+  .liquid-glass__orb--b { width: 120px; height: 120px; right: 6%; top: 36%; background: var(--lg-c2); animation-delay: -5s; }
+  .liquid-glass__orb--c { width: 96px; height: 96px; left: 34%; bottom: 2%; background: var(--lg-c3); animation-delay: -9s; }
+
+  /* Fine lines make the bend at the rim easy to see. */
+  .liquid-glass__stripes {
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      -45deg,
+      color-mix(in srgb, var(--c-text-1) 9%, transparent) 0 2px,
+      transparent 2px 18px
+    );
+  }
+
+  @keyframes liquid-glass-drift {
+    from { transform: translate(0, 0) scale(1); }
+    to { transform: translate(34px, -22px) scale(1.12); }
+  }
+
+  .liquid-glass__pane {
+    --lg-radius: calc(var(--r-xl, 28px) - 4px);
+    z-index: 1;
+    width: 100%;
+  }
+
+  .liquid-glass--sm .liquid-glass__pane { padding: var(--sp-4, 1rem); }
+  .liquid-glass--md .liquid-glass__pane { padding: var(--sp-6, 1.5rem); }
+  .liquid-glass--lg .liquid-glass__pane { padding: var(--sp-8, 2rem); }
+
+  .liquid-glass__header {
+    margin-bottom: var(--sp-3, 0.75rem);
+  }
+
+  .liquid-glass__header:last-child {
+    margin-bottom: 0;
+  }
+
+  .liquid-glass__title {
+    margin: 0 0 0.25rem;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--c-text-1);
+    text-shadow: 0 1px 8px rgb(var(--lg-shade) / 0.6);
+  }
+
+  .liquid-glass__subtitle {
+    margin: 0;
+    font-size: 0.95rem;
+    line-height: 1.55;
+    color: var(--c-text-1);
+    text-shadow: 0 1px 8px rgb(var(--lg-shade) / 0.6);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .liquid-glass__orb {
+      animation: none;
+    }
+  }
+</style>

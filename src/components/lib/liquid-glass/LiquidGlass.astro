@@ -1,0 +1,93 @@
+---
+/**
+ * LiquidGlass — The base liquid glass surface. Wrap any content and whatever sits
+ * behind it bends at the rim like a thick lens, with a thin colour fringe, a
+ * light-catching edge and an optional pointer highlight.
+ *
+ * Every other component in the liquid-glass category is built on the same engine
+ * (`glass-core.ts`) and surface styles (`liquid-glass.css`).
+ *
+ * Browser support: the refraction uses an SVG filter as `backdrop-filter`, which only
+ * Chromium renders. Firefox and Safari get a frosted blur with the same rim and tint,
+ * so text stays readable everywhere.
+ *
+ * Accessibility: the glass is decoration on a regular element — pass `as`, `role` or
+ * `aria-*` as needed. Motion follows `prefers-reduced-motion`, and
+ * `prefers-reduced-transparency` swaps the glass for a solid surface.
+ *
+ * @param {'div'|'section'|'article'|'aside'|'span'|'figure'} as - Element to render. Default 'div'.
+ * @param {'clear'|'tinted'|'frost'} variant - Glass material. Default 'clear'.
+ * @param {'none'|'sm'|'md'|'lg'} size - Inner padding. Default 'md'.
+ * @param {'sm'|'md'|'lg'|'xl'|'full'} radius - Corner radius token. Default 'xl'.
+ * @param {number} refraction - Bend strength in px (0–120). Default 48.
+ * @param {number} dispersion - Colour fringe at the rim (0–1). Default 0.25.
+ * @param {boolean} interactive - Swell and highlight under the pointer. Default false.
+ * @param {boolean} pull - Stretch like gel when dragged (needs `interactive`). Default false.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import './liquid-glass.css';
+
+interface OwnProps {
+  as?: 'div' | 'section' | 'article' | 'aside' | 'span' | 'figure';
+  variant?: 'clear' | 'tinted' | 'frost';
+  size?: 'none' | 'sm' | 'md' | 'lg';
+  radius?: 'sm' | 'md' | 'lg' | 'xl' | 'full';
+  refraction?: number;
+  dispersion?: number;
+  interactive?: boolean;
+  pull?: boolean;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'div'>, keyof OwnProps | 'class'> & {
+  class?: string;
+};
+
+const {
+  as: Tag = 'div',
+  variant = 'clear',
+  size = 'md',
+  radius = 'xl',
+  refraction = 48,
+  dispersion = 0.25,
+  interactive = false,
+  pull = false,
+  class: classAttr,
+  ...rest
+} = Astro.props;
+
+const motion = interactive ? ['swell', 'press', 'light', pull && 'pull'].filter(Boolean).join(' ') : undefined;
+---
+
+<Tag
+  {...rest}
+  class:list={['lg-glass', `lg-glass--${variant}`, 'liquid-surface', `liquid-surface--${size}`, `liquid-surface--r-${radius}`, classAttr]}
+  data-lg
+  data-lg-refraction={Math.max(0, Math.min(120, refraction))}
+  data-lg-dispersion={Math.max(0, Math.min(1, dispersion))}
+  data-lg-motion={motion}
+>
+  <slot />
+</Tag>
+
+<script>
+  import './glass-core';
+</script>
+
+<style>
+  .liquid-surface {
+    display: block;
+    text-shadow: 0 1px 8px rgb(var(--lg-shade) / 0.55);
+  }
+
+  .liquid-surface--none { padding: 0; }
+  .liquid-surface--sm { padding: var(--sp-3, 0.75rem) var(--sp-4, 1rem); }
+  .liquid-surface--md { padding: var(--sp-5, 1.25rem) var(--sp-6, 1.5rem); }
+  .liquid-surface--lg { padding: var(--sp-8, 2rem) var(--sp-10, 2.5rem); }
+
+  .liquid-surface--r-sm { --lg-radius: var(--r-sm, 8px); }
+  .liquid-surface--r-md { --lg-radius: var(--r-md, 12px); }
+  .liquid-surface--r-lg { --lg-radius: var(--r-lg, 20px); }
+  .liquid-surface--r-xl { --lg-radius: var(--r-xl, 28px); }
+  .liquid-surface--r-full { --lg-radius: var(--r-full, 9999px); }
+</style>

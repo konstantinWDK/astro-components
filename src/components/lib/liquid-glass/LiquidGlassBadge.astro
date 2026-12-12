@@ -1,0 +1,134 @@
+---
+/**
+ * LiquidGlassBadge — A small pill of liquid glass for a status or a single word.
+ * A band of light keeps flowing through the glass and the label, as if the
+ * text were suspended in moving water.
+ *
+ * Accessibility: plain inline text, so screen readers read the label as-is. Pass
+ * `role="status"` when the badge updates live. The status dot and the light band are
+ * `aria-hidden`; `prefers-reduced-motion` stops the flow.
+ *
+ * @param {'clear'|'tinted'|'frost'} variant - Glass material. Default 'clear'.
+ * @param {'sm'|'md'|'lg'} size - Height 22 / 28 / 34 px. Default 'md'.
+ * @param {'neutral'|'success'|'warning'|'danger'} tone - Colour of the status dot. Default 'neutral'.
+ * @param {boolean} dot - Show a status dot before the label. Default false.
+ * @param {boolean} flow - Animate the band of light. Default true.
+ * @param {string} class - Extra classes merged onto the root element.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import './liquid-glass.css';
+
+interface OwnProps {
+  variant?: 'clear' | 'tinted' | 'frost';
+  size?: 'sm' | 'md' | 'lg';
+  tone?: 'neutral' | 'success' | 'warning' | 'danger';
+  dot?: boolean;
+  flow?: boolean;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'span'>, keyof OwnProps | 'class'> & {
+  class?: string;
+};
+
+const { variant = 'clear', size = 'md', tone = 'neutral', dot = false, flow = true, class: classAttr, ...rest } = Astro.props;
+---
+
+<span
+  {...rest}
+  class:list={['lg-glass', `lg-glass--${variant}`, 'lg-badge', `lg-badge--${size}`, `lg-badge--${tone}`, { 'lg-badge--flow': flow }, classAttr]}
+  data-lg
+  data-lg-refraction="32"
+  data-lg-dispersion="0.4"
+>
+  {dot && <span class="lg-badge__dot" aria-hidden="true"></span>}
+  <span class="lg-badge__label"><slot>New</slot></span>
+  {flow && <span class="lg-badge__band" aria-hidden="true"></span>}
+</span>
+
+<script>
+  import './glass-core';
+</script>
+
+<style>
+  .lg-badge {
+    --lg-radius: var(--r-full, 9999px);
+    --lg-badge-dot: var(--c-text-2);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    overflow: hidden;
+    vertical-align: middle;
+    font-family: var(--font-sans);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .lg-badge--sm { height: 22px; padding: 0 var(--sp-2, 0.5rem); font-size: 0.6875rem; }
+  .lg-badge--md { height: 28px; padding: 0 var(--sp-3, 0.75rem); font-size: 0.8125rem; }
+  .lg-badge--lg { height: 34px; padding: 0 var(--sp-4, 1rem); font-size: 0.9375rem; }
+
+  .lg-badge--success { --lg-badge-dot: var(--c-success); }
+  .lg-badge--warning { --lg-badge-dot: var(--c-warning); }
+  .lg-badge--danger { --lg-badge-dot: var(--c-danger); }
+
+  .lg-badge__dot {
+    width: 0.5em;
+    height: 0.5em;
+    border-radius: 50%;
+    background: var(--lg-badge-dot);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--lg-badge-dot) 25%, transparent);
+  }
+
+  .lg-badge__label {
+    position: relative;
+    color: var(--c-text-1);
+  }
+
+  /* The label itself shimmers: a lighter band slides through the letters. */
+  .lg-badge--flow .lg-badge__label {
+    background: linear-gradient(
+      100deg,
+      var(--c-text-1) 0 38%,
+      rgb(var(--lg-shine) / 0.55) 50%,
+      var(--c-text-1) 62% 100%
+    );
+    background-size: 250% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: lg-badge-flow 3.2s ease-in-out infinite;
+  }
+
+  /* …and a soft band of light crosses the glass behind it at the same pace. */
+  .lg-badge__band {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: -1;
+    width: 45%;
+    background: linear-gradient(90deg, transparent, rgb(var(--lg-shine) / 0.18), transparent);
+    transform: translateX(-120%) skewX(-18deg);
+    animation: lg-badge-band 3.2s ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  @keyframes lg-badge-flow {
+    from { background-position: 100% 0; }
+    to { background-position: 0% 0; }
+  }
+
+  @keyframes lg-badge-band {
+    from { transform: translateX(-120%) skewX(-18deg); }
+    to { transform: translateX(340%) skewX(-18deg); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lg-badge--flow .lg-badge__label {
+      animation: none;
+      background: none;
+      -webkit-text-fill-color: currentColor;
+    }
+    .lg-badge__band { display: none; }
+  }
+</style>
