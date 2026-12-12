@@ -24,8 +24,10 @@ export const liquidPreview: Record<string, LiquidExample[]> = {
   'liquid-glass': [
     {
       label: 'Clear · interactive (hover, press, drag)',
-      backdrop: 'aurora',
-      items: [{ props: { variant: 'clear', size: 'lg', interactive: true, pull: true, refraction: 56 }, text: 'Liquid glass bends the scene behind it' }],
+      // Diagonal stripes, not the square grid: a grid line running parallel to a long
+      // flat edge gets smeared along the rim into a solid bar.
+      backdrop: 'lines',
+      items: [{ props: { variant: 'clear', size: 'lg', interactive: true, pull: true, refraction: 40 }, text: 'Liquid glass bends the scene behind it' }],
     },
     {
       label: 'Tinted · frost · pill',

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-12
+
+### Added
+- **New Liquid Glass category** (`astro-component-kit/liquid-glass`): 9 accessible, zero-dependency components whose glass refracts the page behind it, with rim refraction, colour fringes, a pointer highlight and spring motion. Chromium gets full refraction; other browsers fall back to a frosted blur.
+- `/liquid-glass` landing page and a release note (EN/ES/RU) with live previews of every Liquid Glass component.
+- Liquid Glass components are available through the MCP server (`list_categories` now reports 16 categories).
+
+### Fixed
+- Header "Components" dropdown no longer overflows the left edge of the viewport on narrow desktop widths.
+- Notes sidebar is now generated from the notes: latest notes, current note highlighted, and links to Install, Components, Liquid Glass, Sections, Templates and MCP.
+
 ## [0.10.4] - 2026-12-10
 
 ### Changed

@@ -2364,4 +2364,12 @@ export const componentTranslationsExtra: Record<string, ComponentTranslation> = 
     es: "Checkbox nativo bajo una cúpula de cristal que amplía el check y rebota al cambiar.",
     ru: "Нативный чекбокс под стеклянным колпачком, который увеличивает галочку и пружинит при смене.",
   },
+  'liquid-orb': {
+    es: "Orbe brillante que cambia de forma: su silueta se transforma como una gota de líquido. Decorativo, solo CSS.",
+    ru: "Глянцевый шар, меняющий форму: его силуэт перетекает, как капля жидкости. Декоративный, только CSS.",
+  },
+  'liquid-progress': {
+    es: "Barra de progreso lineal cuyo frente avanza como un líquido ondulante. Solo CSS.",
+    ru: "Линейный индикатор прогресса с волнистым жидким фронтом. Только CSS.",
+  },
 };
