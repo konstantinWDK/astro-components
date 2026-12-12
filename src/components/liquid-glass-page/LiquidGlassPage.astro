@@ -36,8 +36,7 @@ const c = {
     meta: 'Liquid Glass components for Astro — real refraction, springy motion, zero dependencies',
     metaDesc: 'Liquid glass UI components for Astro: the backdrop bends at the rim like a thick lens, with colour fringes, a light rim and gel-like motion. Accessible, zero dependencies.',
     eyebrow: 'New category',
-    title: 'Liquid Glass components',
-    titleAccent: 'for Astro',
+    sub: 'components for',
     lead: 'Glass that bends what is behind it. Real refraction at the rim, a colour fringe, a moving highlight and motion that feels like gel. Native controls, zero dependencies.',
     ctaCategory: 'Browse the category',
     ctaStart: 'Start with the base surface',
@@ -74,8 +73,7 @@ const c = {
     meta: 'Componentes Liquid Glass para Astro — refracción real, movimiento elástico, cero dependencias',
     metaDesc: 'Componentes de interfaz liquid glass para Astro: el fondo se curva en el borde como una lente gruesa, con halo de color, borde de luz y movimiento como de gel. Accesibles y sin dependencias.',
     eyebrow: 'Nueva categoría',
-    title: 'Componentes Liquid Glass',
-    titleAccent: 'para Astro',
+    sub: 'componentes para',
     lead: 'Cristal que curva lo que hay detrás. Refracción real en el borde, halo de color, un brillo que sigue al puntero y un movimiento que se siente como gel. Controles nativos, cero dependencias.',
     ctaCategory: 'Ver la categoría',
     ctaStart: 'Empieza por la superficie base',
@@ -112,8 +110,7 @@ const c = {
     meta: 'Компоненты Liquid Glass для Astro — настоящая рефракция, пружинная анимация, без зависимостей',
     metaDesc: 'UI-компоненты liquid glass для Astro: фон изгибается у края, как в толстой линзе, с цветной каймой, световым ободком и движением, как у геля. Доступные, без зависимостей.',
     eyebrow: 'Новая категория',
-    title: 'Компоненты Liquid Glass',
-    titleAccent: 'для Astro',
+    sub: 'компоненты для',
     lead: 'Стекло, которое изгибает то, что за ним. Настоящая рефракция у края, цветная кайма, блик за курсором и движение, как у геля. Нативные элементы, ноль зависимостей.',
     ctaCategory: 'Открыть категорию',
     ctaStart: 'Начать с базовой поверхности',
@@ -162,6 +159,8 @@ import {
   <LiquidGlassButton variant="tinted">Continue</LiquidGlassButton>
 </LiquidGlass>`;
 
+const glassWords = ['Liquid', 'Glass'];
+
 const icons = [
   '<circle cx="12" cy="12" r="9"/><path d="M3 12c4-3 14-3 18 0M12 3c-3 4-3 14 0 18"/>',
   '<path d="M3 12h3l3-7 6 14 3-7h3"/>',
@@ -175,14 +174,49 @@ const icons = [
 
     <main id="main">
       <!-- Hero: live glass over an animated canvas -->
-      <section class="lgp-hero" aria-labelledby="lgp-title">
+      <section class="lgp-hero" aria-labelledby="lgp-title" data-glass-title-hero>
         <canvas class="lgp-canvas" data-liquid-stage="lines" aria-hidden="true"></canvas>
+        <!-- glass-title.ts redraws the big letters here as falling glass -->
+        <canvas class="lgp-title-gl" data-glass-title-gl aria-hidden="true"></canvas>
+        <svg class="lgp-defs" aria-hidden="true" focusable="false">
+          <filter id="lgp-melt" x="-10%" y="-30%" width="120%" height="160%" color-interpolation-filters="sRGB">
+            <feTurbulence type="fractalNoise" baseFrequency="0.008 0.045" numOctaves="2" seed="7" result="noise">
+              <animate attributeName="baseFrequency" dur="12s" values="0.008 0.045;0.012 0.07;0.008 0.045" repeatCount="indefinite" />
+            </feTurbulence>
+            <feDisplacementMap in="SourceGraphic" in2="noise" scale="8" xChannelSelector="R" yChannelSelector="G" />
+          </filter>
+        </svg>
+        <script is:inline>
+          // Hide the big letters until the glass is ready, so they do not flash in
+          // place before falling. glass-title.ts (or the timeout) lifts this.
+          (function (hero) {
+            if (!hero) return;
+            hero.classList.add('is-pending');
+            setTimeout(function () {
+              if (hero.classList.contains('is-pending')) hero.classList.remove('is-pending');
+            }, 3000);
+          })(document.currentScript && document.currentScript.parentElement);
+        </script>
         <div class="lgp-hero__inner">
-          <div class="lgp-hero__copy">
+          <div class="lgp-hero__top">
             <LiquidGlassBadge variant="tinted" dot tone="success">{c.eyebrow}</LiquidGlassBadge>
-            <h1 id="lgp-title" class="lgp-hero__title">
-              {c.title} <span class="lgp-hero__accent">{c.titleAccent}</span>
+            <h1 id="lgp-title" class="lgp-title">
+              <span class="sr-only">Liquid Glass</span>
+              <span class="lgp-title__glass" data-glass-title aria-hidden="true">
+                {glassWords.map((word, w) => (
+                  <span class="lgp-title__word">
+                    {[...word].map((ch, i) => (
+                      <span class="lgp-title__ch" data-glass-letter style={`--i:${w * 6 + i}`}>{ch}</span>
+                    ))}
+                  </span>
+                ))}
+              </span>
+              <span class="lgp-title__sub">
+                {c.sub} <span class="lgp-astro">Astro</span>
+              </span>
             </h1>
+          </div>
+          <div class="lgp-hero__copy">
             <p class="lgp-hero__lead">{c.lead}</p>
             <div class="lgp-hero__ctas">
               <LiquidGlassButton href={categoryHref} variant="tinted" size="lg">{c.ctaCategory}</LiquidGlassButton>
@@ -307,8 +341,10 @@ const icons = [
 
 <script>
   import { startLiquidStages } from '../docs/liquid-stage';
+  import { startGlassTitle } from './glass-title';
 
   startLiquidStages();
+  startGlassTitle();
 </script>
 
 <style>
@@ -345,55 +381,180 @@ const icons = [
     position: relative;
     isolation: isolate;
     overflow: hidden;
-    padding: clamp(var(--sp-12), 9vw, 120px) 0 clamp(var(--sp-12), 8vw, 104px);
+    padding: clamp(var(--sp-10), 6vw, 88px) 0 clamp(var(--sp-12), 7vw, 96px);
     border-bottom: 1px solid var(--c-border);
   }
 
-  /* Scrim between the canvas and the copy: the bright blobs must not drop the
-     lead text below 4.5:1, so the left half fades towards the page colour. */
-  .lgp-hero::after {
-    content: '';
+  /* The WebGL layer that redraws the big letters as glass (glass-title.ts sets its height). */
+  .lgp-title-gl {
     position: absolute;
-    inset: 0;
-    z-index: -1;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 0;
+    z-index: 0;
     pointer-events: none;
-    background: linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--c-bg) 82%, transparent) 0%,
-      color-mix(in srgb, var(--c-bg) 62%, transparent) 42%,
-      transparent 70%
-    );
   }
 
   .lgp-hero__inner {
-    max-width: 1180px;
+    position: relative;
+    z-index: 1;
+    max-width: 1280px;
     margin: 0 auto;
     padding: 0 var(--sp-6);
     display: grid;
     grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
     align-items: center;
-    gap: clamp(var(--sp-8), 5vw, 72px);
+    gap: clamp(var(--sp-8), 4vw, 56px) clamp(var(--sp-8), 5vw, 72px);
+  }
+
+  .lgp-hero__top {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--sp-5);
+    text-align: center;
   }
 
   .lgp-hero__copy {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: var(--sp-5);
   }
 
-  .lgp-hero__title {
-    margin: 0;
-    font-size: clamp(2.4rem, 5.6vw, 4.4rem);
-    line-height: 1.02;
-    font-weight: 900;
-    letter-spacing: -0.04em;
-    text-wrap: balance;
+  /* Scrim behind the copy only: the bright blobs must not drop the lead text
+     below 4.5:1. It stays clear of the title, where the glass needs the colour. */
+  .lgp-hero__copy::before {
+    content: '';
+    position: absolute;
+    inset: -48px -72px -48px -100vw;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--c-bg) 84%, transparent) 70%, transparent);
+    mask-image: linear-gradient(to bottom, transparent, black 22%, black 78%, transparent);
   }
 
-  .lgp-hero__accent {
-    display: block;
-    color: var(--c-primary-light);
+  /* ── Title: giant glass letters + "for Astro" ─── */
+  .lgp-title {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--sp-2);
+  }
+
+  .lgp-title__glass {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    column-gap: 0.2em;
+    font-size: clamp(3.6rem, 12.4vw, 12.5rem);
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.05em;
+    user-select: none;
+  }
+
+  .lgp-title__word {
+    display: inline-flex;
+    white-space: nowrap;
+  }
+
+  /* Without WebGL (or before it starts) the letters are plain, glassy text. */
+  .lgp-title__ch {
+    display: inline-block;
+    line-height: 1;
+    padding-bottom: 0.04em;
+    color: transparent;
+    background: linear-gradient(180deg, var(--c-text-1) 20%, color-mix(in srgb, var(--c-text-1) 55%, transparent));
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+
+  .lgp-hero.is-pending .lgp-title__ch {
+    opacity: 0;
+  }
+
+  .lgp-hero.is-gl .lgp-title__ch {
+    background: none;
+  }
+
+  .lgp-hero.is-css-fall .lgp-title__ch {
+    animation: lgp-fall 0.9s cubic-bezier(0.3, 1.25, 0.5, 1) both;
+    animation-delay: calc(var(--i) * 90ms + 200ms);
+  }
+
+  @keyframes lgp-fall {
+    0% { opacity: 0; transform: translateY(-120%) rotate(-12deg); }
+    60% { opacity: 1; transform: translateY(4%) scale(1.08, 0.9); }
+    100% { opacity: 1; transform: none; }
+  }
+
+  .lgp-title__sub {
+    font-size: clamp(1.4rem, 3.4vw, 2.75rem);
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1.1;
+    color: var(--c-text-2);
+    transition: opacity 0.9s ease, transform 0.9s cubic-bezier(0.2, 0.9, 0.2, 1), filter 0.9s ease;
+  }
+
+  /* "for Astro" arrives once the letters have landed. */
+  .lgp-hero.is-pending .lgp-title__sub,
+  .lgp-hero.is-gl:not(.is-landed) .lgp-title__sub,
+  .lgp-hero.is-css-fall:not(.is-landed) .lgp-title__sub {
+    opacity: 0;
+    transform: translateY(18px);
+    filter: blur(10px);
+  }
+
+  /* "Astro": molten iridescent type. The gradient flows and an SVG turbulence
+     field (lgp-melt) keeps its edges gently liquid. */
+  .lgp-astro {
+    position: relative;
+    display: inline-block;
+    padding: 0 0.08em 0.12em;
+    font-size: 1.3em;
+    font-weight: 900;
+    letter-spacing: -0.045em;
+    color: transparent;
+    background: linear-gradient(
+      100deg,
+      var(--chart-1, var(--c-primary-light)),
+      var(--chart-7, var(--c-accent)),
+      var(--chart-5, var(--c-danger)),
+      var(--c-warning),
+      var(--chart-1, var(--c-primary-light))
+    );
+    background-size: 300% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    filter: url(#lgp-melt) drop-shadow(0 0 22px color-mix(in srgb, var(--chart-7, var(--c-accent)) 45%, transparent));
+    animation: lgp-flow 9s linear infinite;
+  }
+
+  @keyframes lgp-flow {
+    to { background-position: 300% 0; }
+  }
+
+  .lgp-defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lgp-astro {
+      animation: none;
+      filter: drop-shadow(0 0 22px color-mix(in srgb, var(--chart-7, var(--c-accent)) 45%, transparent));
+    }
+
+    .lgp-hero.is-css-fall .lgp-title__ch {
+      animation: none;
+    }
   }
 
   .lgp-hero__lead {
@@ -771,6 +932,10 @@ const icons = [
   }
 
   @media (max-width: 760px) {
+    .lgp-title__glass {
+      font-size: clamp(3.6rem, 23vw, 9rem);
+    }
+
     .lgp-grid {
       grid-template-columns: minmax(0, 1fr);
     }
