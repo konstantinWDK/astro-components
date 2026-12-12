@@ -10,6 +10,8 @@
 // Scenes: 'aurora' (blobs + square grid) and 'lines' (blobs + diagonal stripes).
 // Only visible stages animate; prefers-reduced-motion draws one still frame.
 
+import { paintLens } from './stage-lens';
+
 type Scene = 'aurora' | 'lines';
 
 interface Stage {
@@ -100,6 +102,9 @@ function draw(stage: Stage, t: number) {
     }
   }
   ctx.stroke();
+
+  // Firefox/Safari: redraw the glass rims over this frame (no-op in Chromium).
+  paintLens(stage.canvas);
 }
 
 function loop(now: number) {
