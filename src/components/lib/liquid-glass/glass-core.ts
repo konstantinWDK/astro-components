@@ -423,7 +423,19 @@ export function initLiquidGlass(root: ParentNode = document): void {
   });
 }
 
-if (typeof document !== 'undefined') {
+let started = false;
+
+/**
+ * Boots the engine for the whole page: now (or on DOMContentLoaded) and after every
+ * Astro view transition. Safe to call from every component script; it runs once.
+ *
+ * Components call this explicitly instead of relying on `import './glass-core'`:
+ * the package declares `"sideEffects": false`, so production bundlers drop
+ * side-effect-only imports and the glass would silently fall back to plain blur.
+ */
+export function startLiquidGlass(): void {
+  if (started || typeof document === 'undefined') return;
+  started = true;
   const boot = () => initLiquidGlass();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
   else boot();

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-12
+
+### Fixed
+- **Liquid Glass refraction missing in production builds.** The package declares `"sideEffects": false`, so bundlers dropped the bare `import './glass-core'` in component scripts and the glass fell back to plain blur. Components now import and call `startLiquidGlass()` (also exported from `astro-component-kit/liquid-glass`).
+- `ChartFrame` tooltips had the same problem with `import './chart-tooltip'`; it now calls `initChartTooltips()` explicitly.
+- Docs and landing: the animated preview backdrops now start in production, and wide glass panels use the diagonal backdrop so grid lines no longer smear into a bar along the rim.
+
 ## [0.11.0] - 2026-12-12
 
 ### Added

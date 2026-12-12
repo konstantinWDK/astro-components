@@ -71,5 +71,3 @@ export function initChartTooltips() {
   });
 }
 
-initChartTooltips();
-document.addEventListener('astro:page-load', initChartTooltips);

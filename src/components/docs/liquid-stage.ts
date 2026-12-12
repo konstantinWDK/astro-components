@@ -161,16 +161,30 @@ function boot() {
   });
 }
 
-// Theme switch: re-read the tokens and repaint.
-new MutationObserver(() => {
-  readPalette();
-  for (const s of stages.values()) draw(s, performance.now());
-}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+let started = false;
 
-reduce.addEventListener('change', () => {
-  for (const s of stages.values()) draw(s, performance.now());
-  kick();
-});
+/**
+ * Starts every `canvas[data-liquid-stage]` on the page and keeps them in sync with
+ * theme switches, reduced motion and view transitions. Runs once.
+ *
+ * Callers import and call this instead of `import './liquid-stage'`: the package
+ * declares `"sideEffects": false`, so production builds drop side-effect-only imports.
+ */
+export function startLiquidStages(): void {
+  if (started) return;
+  started = true;
 
-boot();
-document.addEventListener('astro:page-load', boot);
+  // Theme switch: re-read the tokens and repaint.
+  new MutationObserver(() => {
+    readPalette();
+    for (const s of stages.values()) draw(s, performance.now());
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+
+  reduce.addEventListener('change', () => {
+    for (const s of stages.values()) draw(s, performance.now());
+    kick();
+  });
+
+  boot();
+  document.addEventListener('astro:page-load', boot);
+}

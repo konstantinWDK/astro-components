@@ -66,7 +66,7 @@ export const liquidPreview: Record<string, LiquidExample[]> = {
     { label: 'Neutral (clear) · built-in orbs', backdrop: 'none', items: [{ props: {} }] },
     {
       label: 'Over your own backdrop · no orbs · tinted',
-      backdrop: 'aurora',
+      backdrop: 'lines',
       items: [{ props: { backdrop: false, variant: 'primary', size: 'lg', title: 'Tonight on the lake stage', subtitle: 'Doors at 19:00 — the light show starts at sunset.' } }],
       maxWidth: '460px',
     },
@@ -99,7 +99,7 @@ export const liquidPreview: Record<string, LiquidExample[]> = {
     },
   ],
   'liquid-glass-tabs': [
-    { label: 'Tabs with panels · use ← → keys', backdrop: 'aurora', items: [{ props: { label: 'Project' } }], maxWidth: '560px' },
+    { label: 'Tabs with panels · use ← → keys', backdrop: 'lines', items: [{ props: { label: 'Project' } }], maxWidth: '560px' },
     {
       label: 'Segmented control · sizes',
       backdrop: 'lines',

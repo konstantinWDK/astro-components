@@ -8,4 +8,4 @@ export { default as LiquidGlassSwitch } from './LiquidGlassSwitch.astro';
 export { default as LiquidGlassCheckbox } from './LiquidGlassCheckbox.astro';
 export { default as LiquidOrb } from './LiquidOrb.astro';
 export { default as LiquidProgress } from './LiquidProgress.astro';
-export { initLiquidGlass, refreshGlass, supportsRefraction } from './glass-core';
+export { initLiquidGlass, refreshGlass, startLiquidGlass, supportsRefraction } from './glass-core';
