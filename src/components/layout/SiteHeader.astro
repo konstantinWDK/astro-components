@@ -51,7 +51,7 @@ const componentsActive = normalizedPath.startsWith('/docs') || normalizedPath.st
       </span>
     </a>
     <button class="site-menu-toggle" id="site-menu-toggle" aria-label={t('a11y.menu')} aria-expanded="false" aria-controls="site-nav">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16" stroke-linecap="round"/></svg>
+      <span class="site-menu-toggle__bars" aria-hidden="true"><i></i><i></i><i></i></span>
     </button>
     <nav class="docs-header__nav" id="site-nav">
       <a href={getLocalizedPath('/', lang)} class:list={{ active: normalizedPath === '/' }}>{t('nav.home')}</a>
@@ -81,6 +81,15 @@ const componentsActive = normalizedPath.startsWith('/docs') || normalizedPath.st
       <a href={getLocalizedPath('/sections', lang)} class:list={{ active: normalizedPath.startsWith('/sections') }}>{t('nav.sections')}</a>
       <a href={getLocalizedPath('/templates', lang)} class:list={{ active: normalizedPath.startsWith('/templates') }}>{t('nav.templates')}</a>
       <a href={getLocalizedPath('/notes', lang)} class:list={{ active: normalizedPath.startsWith('/notes') }}>{t('nav.notes')}</a>
+      <a href="https://builder.astrocomponents.dev" class="builder-link" rel="noopener">
+        <svg class="builder-link__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"></rect><rect x="14" y="3" width="7" height="5" rx="1.5"></rect><rect x="14" y="12" width="7" height="9" rx="1.5"></rect><rect x="3" y="16" width="7" height="5" rx="1.5"></rect></svg>
+        <span class="builder-link__text">
+          <span class="builder-link__name">{t('nav.builder')}</span>
+          <span class="builder-link__hint">{t('nav.builderHint')}</span>
+        </span>
+        <span class="nav-menu__new builder-link__new">{t('sidebar.new')}</span>
+      </a>
+      <div class="docs-header__tools">
       <LanguagePicker />
       <SisterSiteLink />
       <a href="https://github.com/konstantinWDK/astro-components" target="_blank" rel="noopener" class="gh-link">
@@ -89,6 +98,7 @@ const componentsActive = normalizedPath.startsWith('/docs') || normalizedPath.st
         </svg>
         GitHub
       </a>
+      </div>
     </nav>
   </div>
 </header>
@@ -110,7 +120,7 @@ const componentsActive = normalizedPath.startsWith('/docs') || normalizedPath.st
       var fit = function () {
         if (!panel) return;
         panel.style.right = '';
-        if (window.innerWidth <= 768) return;
+        if (window.innerWidth <= 1100) return;
         var gap = 12;
         var left = panel.getBoundingClientRect().left;
         if (left < gap) panel.style.right = (left - gap) + 'px';
@@ -124,16 +134,33 @@ const componentsActive = normalizedPath.startsWith('/docs') || normalizedPath.st
       menu.addEventListener('keydown', function (e) { if (e.key === 'Escape') { set(false); btn.focus(); } });
       document.addEventListener('click', function (e) { if (!menu.contains(e.target)) set(false); });
     });
-    // Mobile menu toggle
+    // Mobile menu: a full-height sheet under the bar; the page behind stops scrolling.
     var toggle = document.getElementById('site-menu-toggle');
     var nav = document.getElementById('site-nav');
     if (toggle && nav) {
-      toggle.addEventListener('click', function () {
-        toggle.setAttribute('aria-expanded', String(nav.classList.toggle('is-open')));
-      });
+      var header = toggle.closest('header');
+      var fitSheet = function () {
+        if (!header) return;
+        var bottom = Math.max(0, header.getBoundingClientRect().bottom);
+        nav.style.setProperty('--sheet-h', (window.innerHeight - bottom) + 'px');
+      };
+      var setOpen = function (open) {
+        if (open) fitSheet();
+        nav.classList.toggle('is-open', open);
+        document.documentElement.classList.toggle('site-nav-open', open);
+        toggle.setAttribute('aria-expanded', String(open));
+      };
+      toggle.addEventListener('click', function () { setOpen(!nav.classList.contains('is-open')); });
       nav.querySelectorAll('a').forEach(function (a) {
-        a.addEventListener('click', function () { nav.classList.remove('is-open'); toggle.setAttribute('aria-expanded', 'false'); });
+        a.addEventListener('click', function () { setOpen(false); });
       });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && nav.classList.contains('is-open')) { setOpen(false); toggle.focus(); }
+      });
+      window.addEventListener('resize', function () {
+        if (window.innerWidth > 1100 && nav.classList.contains('is-open')) setOpen(false);
+        else if (nav.classList.contains('is-open')) fitSheet();
+      }, { passive: true });
     }
   })();
 </script>
@@ -410,36 +437,153 @@ const componentsActive = normalizedPath.startsWith('/docs') || normalizedPath.st
     gap: 0.4rem;
   }
 
-  .site-menu-toggle { display: none; }
+  /* Builder: an external app, set apart from the page links as a small gold-edged pill */
+  .docs-header__nav .builder-link {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    margin-left: var(--sp-1);
+    border: 1px solid rgba(250, 204, 21, 0.28);
+    background: linear-gradient(135deg, rgba(250, 204, 21, 0.1), rgba(250, 204, 21, 0.02));
+    color: #fde68a;
+    font-weight: 600;
+  }
+  .docs-header__nav .builder-link:hover {
+    color: #fff7e0; border-color: rgba(250, 204, 21, 0.5);
+    background: linear-gradient(135deg, rgba(250, 204, 21, 0.18), rgba(250, 204, 21, 0.04));
+  }
+  .docs-header__nav .builder-link:focus-visible { outline: 2px solid #facc15; outline-offset: 2px; }
+  .builder-link__icon { flex: none; }
+  .builder-link__text { display: grid; }
+  .builder-link__hint { display: none; }
+  .docs-header__tools { display: contents; }
+  @media (min-width: 1101px) and (max-width: 1320px) {
+    .builder-link__new { display: none; }
+  }
 
-  @media (max-width: 768px) {
+  .site-menu-toggle { display: none; }
+  .site-menu-toggle__bars { position: relative; display: block; width: 22px; height: 16px; }
+  .site-menu-toggle__bars i {
+    position: absolute; left: 0; width: 100%; height: 2px; border-radius: 2px;
+    background: currentColor;
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease, top 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .site-menu-toggle__bars i:nth-child(1) { top: 0; }
+  .site-menu-toggle__bars i:nth-child(2) { top: 7px; }
+  .site-menu-toggle__bars i:nth-child(3) { top: 14px; }
+  .site-menu-toggle[aria-expanded='true'] .site-menu-toggle__bars i:nth-child(1) { top: 7px; transform: rotate(45deg); }
+  .site-menu-toggle[aria-expanded='true'] .site-menu-toggle__bars i:nth-child(2) { opacity: 0; }
+  .site-menu-toggle[aria-expanded='true'] .site-menu-toggle__bars i:nth-child(3) { top: 7px; transform: rotate(-45deg); }
+
+  /* Page behind the open mobile menu stays put */
+  :global(html.site-nav-open), :global(html.site-nav-open body) { overflow: hidden; }
+  /* …and the open sheet sits above floating widgets (snow toggle, dock, prompts) */
+  :global(html.site-nav-open) .docs-header { z-index: 100000; }
+  :global(html.site-nav-open .gh-prompt) { display: none; }
+
+  @media (max-width: 1100px) {
     .site-menu-toggle {
-       display: flex; align-items: center; justify-content: center;
-       background: transparent; border: none; color: var(--c-text-1); cursor: pointer;
-       margin-left: auto;
+      display: flex; align-items: center; justify-content: center;
+      width: 44px; height: 44px; margin-left: auto; margin-right: -10px;
+      background: transparent; border: none; border-radius: var(--r-sm);
+      color: var(--c-text-1); cursor: pointer;
     }
+    .site-menu-toggle:focus-visible { outline: 2px solid #facc15; outline-offset: 2px; }
+
+    /* Full-height sheet under the bar */
     .docs-header__nav {
-       display: none;
-       position: absolute; top: var(--header-h); left: 0; width: 100%;
-       background: rgba(8, 11, 20, 0.98); backdrop-filter: blur(20px);
-       border-bottom: 1px solid var(--c-border);
-       flex-direction: column; padding: var(--sp-6); gap: var(--sp-4);
-       align-items: stretch;
+      display: none;
+      position: absolute; top: 100%; left: 0; right: 0;
+      height: var(--sheet-h, calc(100dvh - var(--header-h)));
+      overflow-y: auto; overscroll-behavior: contain;
+      flex-direction: column; align-items: stretch; gap: 2px;
+      margin: 0;
+      padding: var(--sp-4) max(var(--sp-4), (100% - 640px) / 2) calc(var(--sp-6) + env(safe-area-inset-bottom));
+      background:
+        radial-gradient(120% 50% at 0% 0%, rgba(212, 160, 23, 0.12), transparent 60%),
+        #080b14;
+      border-top: 1px solid var(--c-border);
     }
-    .docs-header__nav.is-open { display: flex; }
-    .docs-header__nav a { text-align: center; padding: 0.8rem; font-size: 1.1rem; }
-    .nav-menu { flex-wrap: wrap; justify-content: center; }
-    .nav-menu__link { flex: 1; }
-    .nav-menu__toggle { width: 44px; height: 44px; margin-left: 0; }
+    .docs-header__nav.is-open { display: flex; animation: sheet-in 0.32s cubic-bezier(0.16, 1, 0.3, 1); }
+    @keyframes sheet-in {
+      from { opacity: 0; transform: translateY(-8px); }
+      to   { opacity: 1; transform: none; }
+    }
+
+    /* Page links: left-aligned rows with a chevron */
+    .docs-header__nav > a:not(.builder-link),
+    .docs-header__nav .nav-menu__link {
+      display: flex; align-items: center; justify-content: space-between;
+      min-height: 52px; padding: 0 var(--sp-4);
+      border: 1px solid transparent; border-radius: var(--r-md, 12px);
+      font-size: 1.05rem; font-weight: 600; text-align: left;
+      color: var(--c-text-1);
+    }
+    .docs-header__nav > a:not(.builder-link)::after {
+      content: ''; width: 7px; height: 7px; flex: none;
+      border-top: 2px solid currentColor; border-right: 2px solid currentColor;
+      transform: rotate(45deg); opacity: 0.35;
+    }
+    .docs-header__nav > a.active { border: 1px solid rgba(234, 179, 8, 0.3); }
+    .docs-header__nav > a.active::after { opacity: 0.8; }
+
+    /* Components: link + caret on one row, categories open below */
+    .nav-menu { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+    .nav-menu__toggle {
+      width: 52px; height: 52px; margin: 0;
+      border-radius: var(--r-md, 12px);
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .nav-menu:hover .nav-menu__toggle { transform: none; }
+    .nav-menu.is-open .nav-menu__toggle { transform: rotate(180deg); }
     .nav-menu__panel {
-      position: static; width: 100%; margin-top: var(--sp-2);
+      grid-column: 1 / -1;
+      position: static; width: auto; margin: var(--sp-1) 0 var(--sp-2);
+      padding: var(--sp-2);
       display: none; opacity: 1; visibility: visible; transform: none; box-shadow: none;
+      background: rgba(255, 255, 255, 0.025);
+      border-radius: var(--r-md, 12px);
     }
     .nav-menu__panel::before { display: none; }
     .nav-menu:hover .nav-menu__panel, .nav-menu:focus-within .nav-menu__panel { display: none; }
     .nav-menu.is-open .nav-menu__panel { display: block; }
-    .nav-menu__grid { grid-template-columns: 1fr; max-height: 50vh; }
-    .docs-header__nav .nav-menu__item { text-align: left; font-size: 1rem; padding: 0.7rem; }
+    .nav-menu__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: none; overflow: visible; }
+    .docs-header__nav .nav-menu__item { min-height: 44px; padding: 0.35rem 0.5rem; font-size: 0.9rem; }
+    .nav-menu__count { display: none; }
+
+    /* Builder: a highlighted card */
+    .docs-header__nav .builder-link {
+      margin: var(--sp-3) 0 0;
+      padding: var(--sp-3) var(--sp-4);
+      gap: var(--sp-3);
+      border-radius: var(--r-md, 12px);
+      font-size: 1rem;
+    }
+    .builder-link__icon {
+      width: 36px; height: 36px; padding: 8px; box-sizing: border-box;
+      border-radius: 10px; background: rgba(250, 204, 21, 0.14); color: #facc15;
+    }
+    .builder-link__text { flex: 1; gap: 2px; }
+    .builder-link__name { color: #fff7e0; font-weight: 700; }
+    .builder-link__hint { display: block; color: var(--c-text-2); font-size: 0.8rem; font-weight: 500; }
+
+    /* Language, React and GitHub: one row at the bottom of the sheet */
+    .docs-header__tools {
+      display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2);
+      margin-top: auto; padding-top: var(--sp-5);
+    }
+    .docs-header__tools > :global(*) { flex: none; }
+    .docs-header__tools > :global(a) {
+      min-height: 44px; padding: 0 var(--sp-3) !important;
+      border: 1px solid var(--c-border); border-radius: var(--r-md, 12px);
+      font-size: 0.9rem;
+    }
+    .docs-header__tools .gh-link { margin-left: auto; color: var(--c-text-1); }
+    /* At the bottom of the sheet the language list opens upward */
+    .docs-header__tools :global(.lang-picker__menu) { top: auto; bottom: calc(100% + 6px); left: 0; right: auto; }
+    .docs-header__tools :global(.lang-picker__trigger) { min-height: 44px; }
+  }
+
+  @media (max-width: 1100px) and (prefers-reduced-motion: reduce) {
+    .docs-header__nav.is-open { animation: none; }
   }
 
   @media (max-width: 400px) {
