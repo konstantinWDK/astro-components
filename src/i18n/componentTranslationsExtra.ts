@@ -2376,4 +2376,261 @@ export const componentTranslationsExtra: Record<string, ComponentTranslation> = 
     es: "Un bloque de cristal líquido que arrastras sobre una imagen: amplía el centro, curva los bordes y separa el color en el canto. WebGL, así que refracta igual en todos los navegadores.",
     ru: "Блок жидкого стекла, который можно двигать по изображению: увеличивает центр, изгибает края и расщепляет цвет у кромки. WebGL, поэтому преломляет одинаково во всех браузерах.",
   },
+  // ── Builder sync: buttons, cards, loaders, menus, backgrounds, text effects and the Synth / Type / Vinyl / Topo / Roast sets ──
+  'jelly-button': {
+    es: "Botón brillante y blandito que se aplasta al pulsarlo y vuelve con un rebote elástico. Solo CSS.",
+    ru: "Глянцевая «мягкая» кнопка: сплющивается при нажатии и пружинисто возвращается с упругим перехлёстом. Чистый CSS.",
+  },
+  'fireworks-button': {
+    es: "Botón que estalla en un anillo de chispas de colores al hacer clic.",
+    ru: "Кнопка, которая при клике рассыпается кольцом цветных искр.",
+  },
+  'hold-to-confirm-button': {
+    es: "Protección para acciones destructivas: mantén pulsado (ratón, Espacio o Enter) hasta que se complete el relleno y se emite un evento de confirmación.",
+    ru: "Защита опасных действий: удерживайте кнопку (мышью, Пробелом или Enter), пока не заполнится шкала, — затем срабатывает событие подтверждения.",
+  },
+  'rain-glass-card': {
+    es: "Panel de cristal esmerilado cubierto de gotas de agua que se deslizan lentamente. Solo CSS.",
+    ru: "Панель из матового стекла с каплями воды, которые медленно стекают вниз. Чистый CSS.",
+  },
+  'aurora-border-card': {
+    es: "Tarjeta con un anillo de degradado aurora giratorio y un suave resplandor debajo.",
+    ru: "Карточка с вращающимся кольцом градиента «северное сияние» и мягким свечением снизу.",
+  },
+  'spotlight-card': {
+    es: "Tarjeta cuya superficie y borde se iluminan bajo el puntero. Se convierte en enlace si se indica href.",
+    ru: "Карточка, поверхность и рамка которой подсвечиваются под курсором. При заданном href становится ссылкой.",
+  },
+  'flip-card': {
+    es: "Tarjeta 3D de dos caras que se voltea, con botón accesible y giro opcional al pasar el cursor.",
+    ru: "Двусторонняя 3D-карточка с переворотом, доступной кнопкой и необязательным переворотом при наведении.",
+  },
+  'tide-loader': {
+    es: "Cargador circular con dos olas superpuestas que suben y bajan dentro de un anillo. Solo CSS.",
+    ru: "Круговой индикатор загрузки с двумя волнами, которые поднимаются и опускаются внутри кольца. Чистый CSS.",
+  },
+  'hourglass-loader': {
+    es: "Reloj de arena en SVG que vacía su arena, se da la vuelta y vuelve a empezar.",
+    ru: "SVG-песочные часы: песок пересыпается, часы переворачиваются, и всё повторяется.",
+  },
+  'chomp-loader': {
+    es: "Un comecocos redondo que va masticando una fila de puntos en movimiento.",
+    ru: "Круглый «пожиратель», жующий бегущую дорожку из точек.",
+  },
+  'segmented-ring-progress': {
+    es: "Progreso circular formado por segmentos de arco que se iluminan en secuencia. SVG en línea.",
+    ru: "Круговой прогресс из сегментов дуги, которые загораются по очереди. Встроенный SVG.",
+  },
+  'mega-menu-columns': {
+    es: "Mega menú clásico de SaaS: paneles anchos con columnas de enlaces con icono y una tarjeta destacada opcional.",
+    ru: "Классическое мега-меню SaaS: широкие панели с колонками ссылок с иконками и необязательной карточкой-акцентом.",
+  },
+  'mega-menu-tabs': {
+    es: "Mega menú con una lista vertical de categorías; al pasar por una categoría cambian los enlaces de la derecha.",
+    ru: "Мега-меню с вертикальным списком категорий: при наведении на категорию меняются ссылки справа.",
+  },
+  'mega-menu-showcase': {
+    es: "Mega menú de tienda con columnas de enlaces y grandes tarjetas con degradado para colecciones y ofertas.",
+    ru: "Мега-меню магазина с колонками ссылок и крупными градиентными плитками для коллекций и распродаж.",
+  },
+  'mega-menu-docs': {
+    es: "Mega menú de documentación con filtro en vivo, secciones de enlaces con insignias y un pie de accesos rápidos.",
+    ru: "Мега-меню документации с живым фильтром, разделами ссылок с бейджами и подвалом быстрых ссылок.",
+  },
+  'aurora-background': {
+    es: "Contenedor de sección con bandas de aurora de color difuminado que se mueven lentamente tras el contenido. Solo CSS.",
+    ru: "Обёртка секции с медленно плывущими размытыми полосами «северного сияния» за контентом. Чистый CSS.",
+  },
+  'grain-gradient-background': {
+    es: "Degradado suave de varios colores con textura de grano de película en SVG, para un aspecto táctil de impresión.",
+    ru: "Мягкий многоцветный градиент с SVG-текстурой плёночного зерна для тактильного, «печатного» вида.",
+  },
+  'dot-grid-spotlight-background': {
+    es: "Cuadrícula de puntos discreta que se ilumina en un círculo suave bajo el puntero.",
+    ru: "Спокойная сетка точек, которая мягко подсвечивается кругом под курсором.",
+  },
+  'beams-background': {
+    es: "Finos haces de luz verticales que aparecen, se desplazan y se desvanecen como focos entre la niebla.",
+    ru: "Тонкие вертикальные лучи света появляются, смещаются и гаснут, как прожекторы в дымке.",
+  },
+  'mesh-orbs-background': {
+    es: "Grandes orbes de color suave que flotan y se solapan, mezclados como un degradado mesh.",
+    ru: "Крупные мягкие цветные сферы плавают и перекрываются, смешиваясь как mesh-градиент.",
+  },
+  'ink-text': {
+    es: "Texto que aparece letra a letra como tinta que se extiende sobre el papel, al hacer scroll.",
+    ru: "Текст проявляется буква за буквой, как чернила, растекающиеся по бумаге, — при прокрутке.",
+  },
+  'bloom-text': {
+    es: "Las letras florecen una a una con un rebote elástico y un brillo que se desvanece.",
+    ru: "Буквы распускаются одна за другой с упругим перехлёстом и затухающим свечением.",
+  },
+  'aura-text': {
+    es: "Texto con degradado y un halo difuminado que respira lentamente detrás.",
+    ru: "Градиентный текст с размытым ореолом, который медленно «дышит» позади.",
+  },
+  'thermal-text': {
+    es: "Texto de mapa de calor: un degradado de frío a caliente sigue al puntero por las letras.",
+    ru: "Текст-тепловая карта: градиент от холодного к горячему следует за курсором по буквам.",
+  },
+  'synth-header': {
+    es: "Cabecera de hardware inspirada en Dieter Rams y Eurorack con número de serie del modelo, navegación con LEDs, cambio de chasis anodizado claro/oscuro y menú móvil.",
+    ru: "Шапка в духе Дитера Рамса и Eurorack: серийный номер модели, навигация с LED-индикаторами, переключатель светлого/тёмного анодированного корпуса и мобильное меню.",
+  },
+  'synth-hero': {
+    es: "Hero con la placa frontal de un módulo Eurorack insignia, osciloscopio SVG interactivo en vivo (seno/sierra/cuadrada/triangular), diales giratorios de frecuencia y wavefold y franja de telemetría.",
+    ru: "Главный экран с лицевой панелью флагманского модуля Eurorack: живой интерактивный SVG-осциллограф (синус/пила/меандр/треугольник), поворотные ручки частоты и wavefold и полоса телеметрии.",
+  },
+  'synth-sequencer': {
+    es: "Secuenciador de 16 pasos con Web Audio API sin dependencias, 4 pistas sintetizadas (bombo, charles, bajo y lead), control de BPM, 3 presets y silencio por pista.",
+    ru: "16-шаговый секвенсор на Web Audio API без зависимостей: 4 синтезированные дорожки (бочка, хай-хэт, бас, лид), ползунок BPM, 3 пресета и mute для каждой дорожки.",
+  },
+  'synth-module-grid': {
+    es: "Catálogo de módulos Eurorack filtrable por VCO/VCF/envolvente/secuenciador/utilidad, con placas frontales en SVG y calculadora en vivo de alimentación y ancho para un skiff de 84 HP.",
+    ru: "Каталог модулей Eurorack с фильтром по VCO/VCF/огибающим/секвенсорам/утилитам, SVG-панелями и живым калькулятором питания и ширины для кейса на 84 HP.",
+  },
+  'synth-patchbay': {
+    es: "Patchbay Eurorack interactivo en SVG con 5 módulos que dibuja cables bezier por colores (AUDIO/CV/GATE/CLOCK) en 4 recetas de patch seleccionables.",
+    ru: "Интерактивный SVG-патчбей Eurorack из 5 модулей: цветные кабели-кривые Безье (AUDIO/CV/GATE/CLOCK) для 4 выбираемых схем коммутации.",
+  },
+  'synth-spec-sheet': {
+    es: "Ficha técnica de hardware por módulo: ancho en HP/mm, profundidad, barras de consumo ±12V/+5V, impedancia de E/S e inventario de jacks.",
+    ru: "Техпаспорт с выбором модуля: ширина в HP/мм, глубина, шкалы потребления ±12V/+5V, импеданс входов/выходов и список гнёзд.",
+  },
+  'synth-firmware-log': {
+    es: "Registro de firmware filtrable por revisión de hardware (Rev A / Rev B) con hashes SHA-256 desplegables, botón de copiar y pasos de flasheo por USB-DFU.",
+    ru: "Журнал прошивок с фильтром по ревизии железа (Rev A / Rev B), раскрываемыми хешами SHA-256, кнопкой копирования и шагами прошивки через USB-DFU.",
+  },
+  'synth-footer': {
+    es: "Pie industrial con diagrama de bloques del flujo de señal en SVG, enlaces de directorio, suscripción a novedades técnicas y colofón DIN/CE.",
+    ru: "Индустриальный подвал со SVG-схемой прохождения сигнала, ссылками разделов, подпиской на инженерную рассылку и колофоном DIN/CE.",
+  },
+  'type-header': {
+    es: "Cabecera brutalista suiza en retícula con marca geométrica de la fundición, contador del catálogo, navegación activa, inversión claro/oscuro del espécimen y llamada a la prueba.",
+    ru: "Швейцарская бруталистская шапка на сетке: геометрический знак словолитни, счётчик каталога, активная навигация, инверсия образца светлый/тёмный и кнопка пробной версии.",
+  },
+  'type-hero': {
+    es: "Titular monumental editable en vivo: los visitantes escriben en el espécimen del hero, cambian de familia tipográfica y activan las líneas métricas.",
+    ru: "Монументальный редактируемый заголовок: посетители печатают прямо в образце, меняют гарнитуру и включают линии оптической метрики.",
+  },
+  'type-specimen-tester': {
+    es: "Probador interactivo de fuentes variables con selector de familia, controles de peso/tamaño/espaciado/interlineado, alineación, cursiva/mayúsculas/inversión y barra de CSS en vivo.",
+    ru: "Интерактивный тестер вариативных шрифтов: выбор гарнитуры, ползунки насыщенности/кегля/трекинга/интерлиньяжа, выравнивание, курсив/капс/инверсия и живая строка CSS.",
+  },
+  'type-glyph-inspector': {
+    es: "Matriz de glifos filtrable con escenario de inspección de 220 px, guías métricas en SVG (altura de mayúsculas, altura x, línea base, descendente) y valores Unicode/HTML/CSS copiables.",
+    ru: "Матрица глифов с фильтром, сценой просмотра 220 px, SVG-линиями метрик (высота прописных, x-высота, базовая линия, нижний выносной) и копируемыми значениями Unicode/HTML/CSS.",
+  },
+  'type-license-calculator': {
+    es: "Calculadora interactiva de licencias perpetuas de fuentes para escritorio, web, app y broadcast, con tamaño de la organización, descuentos por paquete y copia del presupuesto.",
+    ru: "Интерактивный калькулятор бессрочных лицензий шрифтов для Desktop, Web, App и Broadcast: размер организации, скидки за комплект и копирование расчёта.",
+  },
+  'type-family-catalog': {
+    es: "Índice editorial suizo de tipografías filtrable por sans/serif/display/mono, con cajones desplegables con línea de prueba editable y tira de pesos.",
+    ru: "Швейцарский редакционный указатель гарнитур с фильтром Sans/Serif/Display/Mono и раскрывающимися блоками с редактируемой строкой образца и шкалой начертаний.",
+  },
+  'type-in-use-gallery': {
+    es: "Archivo suizo asimétrico de trabajos editoriales, de identidad, carteles y digitales hechos con composiciones tipográficas en CSS/SVG puro.",
+    ru: "Асимметричный швейцарский архив работ — редакционных, айдентики, плакатов и цифровых — на чистых типографских композициях CSS/SVG.",
+  },
+  'type-footer': {
+    es: "Pie editorial de la fundición con coordenadas del estudio, nota del PDF de especímenes, enlaces a familias y formulario validado para pedir el pack de fuentes de prueba.",
+    ru: "Редакционный подвал словолитни: координаты студии, заметка о PDF с образцами, ссылки на гарнитуры и форма запроса пробного пакета шрифтов с проверкой.",
+  },
+  'vinyl-header': {
+    es: "Cabecera editorial de jazz kissa japonés con sello de catálogo, sello de archivo, cambio de tema día/noche y cajón de discos sincronizado en vivo.",
+    ru: "Редакционная шапка японского джаз-кисса: штамп каталога, архивная печать, переключатель дневной/вечерней темы и синхронизированный ящик с пластинками.",
+  },
+  'vinyl-hero': {
+    es: "Hero de un prensado destacado con franja obi japonesa vertical bermellón, portada geométrica en SVG y disco de 12 pulgadas con surcos que se desliza al interactuar.",
+    ru: "Главный экран с избранным тиражом: вертикальная киноварная японская полоса оби, геометрическая SVG-обложка и выдвигающаяся 12-дюймовая пластинка с бороздками.",
+  },
+  'vinyl-turntable-preview': {
+    es: "Vista previa de tocadiscos interactiva con disco SVG giratorio, brazo que pivota, sintetizador ambiental de acordes y crujidos con Web Audio, cambio de cara A/B y 33⅓/45 RPM.",
+    ru: "Интерактивный проигрыватель: вращающийся SVG-диск, поворотный тонарм, синтез эмбиент-аккордов и треска на Web Audio, смена сторон A/B и скорости 33⅓/45.",
+  },
+  'vinyl-crate-browser': {
+    es: "Catálogo de vinilos para rebuscar, filtrable por género, RPM, gramaje y disponibilidad, con fundas procedurales en SVG, franjas obi verticales y cajón sincronizado.",
+    ru: "Каталог винила для «раскопок» с фильтрами по жанру, скорости, весу и наличию, процедурными SVG-конвертами, вертикальными оби и синхронизацией ящика.",
+  },
+  'vinyl-pressing-calculator': {
+    es: "Presupuestador interactivo de prensado de vinilo: tirada, formato LP/gatefold/7 pulgadas, peso 140 g/180 g, color del vinilo y extras de obi japonés o test pressing.",
+    ru: "Интерактивный расчёт тиража винила: объём, формат LP/Gatefold/7\", вес 140/180 г, цвет винила и опции японской оби и тест-прессинга.",
+  },
+  'vinyl-listening-bar': {
+    es: "Ficha de la cadena Hi-Fi de referencia de un jazz kissa japonés (tocadiscos, amplificador de válvulas, altavoces de bocina) junto a un formulario de reserva de cabina de escucha.",
+    ru: "Эталонный Hi-Fi тракт японского джаз-кисса (проигрыватель, ламповый усилитель, рупорные колонки) и форма бронирования кабины для прослушивания.",
+  },
+  'vinyl-release-sheet': {
+    es: "Hoja de notas para coleccionistas con listados de las caras A/B, créditos de masterización y lacado, grabado de matriz, contador de copias numeradas y selector de cantidad.",
+    ru: "Коллекционный вкладыш: треклисты сторон A/B, кредиты мастеринга и лаковых дисков, гравировка матрицы, счётчик нумерованного тиража и выбор количества.",
+  },
+  'vinyl-footer': {
+    es: "Colofón de contraportada de LP con índice del catálogo, horarios del bar de escucha en Tokio y Madrid, notas técnicas de prensado y suscripción a envíos.",
+    ru: "Колофон в духе задника LP: указатель каталога, часы баров для прослушивания в Токио и Мадриде, технические заметки о прессинге и подписка на рассылку.",
+  },
+  'topo-header': {
+    es: "Cabecera cartográfica suiza con emblema de altitud, sello de datum WGS84, navegación activa, cambio de tema día/vivac y menú móvil.",
+    ru: "Швейцарская картографическая шапка: эмблема высот, штамп датума WGS84, активная навигация, переключатель темы день/бивак и мобильное меню.",
+  },
+  'topo-hero': {
+    es: "Hero de mapa topográfico con curvas de nivel, rosa de los vientos en SVG y selector de macizo (Pirineos, Picos, Dolomitas) que actualiza coordenadas UTM y datos de cumbre.",
+    ru: "Главный экран с топографической картой, SVG-розой ветров и выбором массива (Пиренеи, Пикос, Доломиты), обновляющим координаты UTM и телеметрию вершины.",
+  },
+  'topo-elevation-profile': {
+    es: "Perfil de cresta en SVG interactivo con 3 rutas, deslizador, puntos de paso clicables y lecturas en vivo de altitud, pendiente, agua y refugios.",
+    ru: "Интерактивный SVG-профиль хребта: 3 маршрута, ползунок, кликабельные точки и живые показания высоты, уклона, воды и хижин.",
+  },
+  'topo-route-index': {
+    es: "Directorio de rutas alpinas filtrable por grado SAC (T2–T5), desnivel y temporada, con minigráficas de cresta en SVG y datos de distancia y desnivel.",
+    ru: "Каталог альпийских маршрутов с фильтрами по шкале SAC (T2–T5), набору высоты и сезону, SVG-спарклайнами хребта и данными о расстоянии и наборе.",
+  },
+  'topo-refuge-board': {
+    es: "Panel de estado de refugios filtrable por guardado/libre/invernal, con barras de plazas libres, cota de nieve, viento, canal VHF y notas de aproximación.",
+    ru: "Табло горных хижин с фильтром «с персоналом/без персонала/зимняя комната»: шкалы свободных мест, снеговая линия, ветер, канал УКВ и заметки о подходе.",
+  },
+  'topo-pack-calculator': {
+    es: "Calculadora interactiva del peso base del equipo con pestañas por categoría, objetos propios, cambio kg/g/oz, barra de reparto proporcional y nivel ultraligero.",
+    ru: "Интерактивный калькулятор базового веса снаряжения: вкладки категорий, свои предметы, единицы кг/г/унции, пропорциональная шкала и оценка ультралайта.",
+  },
+  'topo-waypoint-table': {
+    es: "Tabla de itinerario alpino con selector de ritmo SAC/Munter (lento/normal/rápido) que recalcula la hora de llegada, el desnivel y la vía de escape de cada tramo.",
+    ru: "Таблица альпийского маршрута с выбором темпа SAC/Munter (медленно/стандарт/быстро), пересчитывающим время, набор высоты и точку схода на каждом участке.",
+  },
+  'topo-footer': {
+    es: "Pie con leyenda cartográfica: escala gráfica 1:25.000 en SVG, clave de la escala SAC, frecuencias VHF de rescate y suscripción a avisos de montaña.",
+    ru: "Подвал-легенда карты: SVG-масштабная линейка 1:25 000, ключ шкалы SAC, спасательные частоты УКВ и подписка на горные сводки.",
+  },
+  'roast-header': {
+    es: "Cabecera inspirada en el packaging nórdico con franja de fecha de tueste, enlaces, cambio de tema espresso/papel, contador de bolsas sincronizado y menú móvil.",
+    ru: "Шапка в стиле скандинавской упаковки: полоса с датой обжарки, ссылки, переключатель темы эспрессо/бумага, синхронизированный счётчик пачек и мобильное меню.",
+  },
+  'roast-hero': {
+    es: "Hero de café de especialidad nórdico que combina tipografía Fraunces con una ficha de bolsa de micro-lote, selector de molienda y botón de compra.",
+    ru: "Главный экран скандинавского спешелти-кофе: заголовки Fraunces, карточка пачки микролота, выбор помола и кнопка покупки.",
+  },
+  'roast-flavor-matrix': {
+    es: "Radar de sabor hexagonal en SVG de 6 ejes con chips de familias sensoriales (floral, cítrico, fruta de hueso, cacao, fermentado) y filtro de lotes por tueste.",
+    ru: "Интерактивный шестиосевой SVG-радар вкуса с чипами вкусовых групп (цветочные, цитрусовые, косточковые, какао, ферментированные) и фильтром лотов по обжарке.",
+  },
+  'roast-brew-timer': {
+    es: "Calculadora de ratio para métodos de goteo (V60, AeroPress, Chemex, espresso; dosis de 12–45 g) con temporizador de etapas en vivo (iniciar/pausa/reiniciar) para bloom y vertidos.",
+    ru: "Калькулятор пропорций для пуровера (V60, AeroPress, Chemex, эспрессо; доза 12–45 г) с живым таймером этапов (старт/пауза/сброс) для блума и проливов.",
+  },
+  'roast-lot-cards': {
+    es: "Tarjetas de bolsas de micro-lote con sello de origen, filtro por proceso (lavado/natural/honey/anaeróbico), puntuación SCA, precio 250 g/1 kg en vivo y sincronización de bolsas.",
+    ru: "Карточки пачек микролотов со штампом происхождения, фильтром по обработке (мытая/натуральная/хани/анаэробная), баллом SCA, ценой 250 г/1 кг и синхронизацией пачек.",
+  },
+  'roast-transparency-ledger': {
+    es: "Libro de precios de cosecha interactivo con el desglose en EUR/kg desde el precio en finca hasta el margen del tostador, comparado con el mínimo de Comercio Justo.",
+    ru: "Интерактивная ведомость цен урожая: разбивка EUR/кг от цены на ферме до маржи обжарщика в сравнении с минимумом Fair Trade.",
+  },
+  'roast-subscription-builder': {
+    es: "Configurador de suscripción de café de especialidad por perfil de sabor, peso de la bolsa, molienda y frecuencia de envío, con descuento en vivo y ticket de envío.",
+    ru: "Конструктор подписки на спешелти-кофе: вкусовой профиль, вес пачки, помол и частота доставки с живой скидкой и квитанцией отправки.",
+  },
+  'roast-footer': {
+    es: "Pie de tostador nórdico con calendario de cosecha de 12 meses por hemisferio, horarios de la sala de cata, enlaces y suscripción a la newsletter.",
+    ru: "Подвал скандинавской обжарочной: 12-месячный календарь урожая по полушариям, часы каппинг-рума, ссылки и подписка на рассылку.",
+  },
 };

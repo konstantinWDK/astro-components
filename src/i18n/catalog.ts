@@ -67,6 +67,11 @@ export const categoryTranslations: Record<string, Record<Locale, LocalizedMeta>>
     es: { name: 'Visualización de Datos', description: 'Líneas de tiempo, tarjetas de métricas, tablas, mapas de calor, acordeones y nubes de etiquetas.' },
     ru: { name: 'Отображение данных', description: 'Таймлайны, карточки статистики, таблицы, тепловые карты, аккордеоны и облака тегов.' },
   },
+  sliders: {
+    en: { name: 'Sliders', description: 'Carousels, galleries, coverflow, marquees and testimonial sliders with touch and keyboard support.' },
+    es: { name: 'Sliders', description: 'Carruseles, galerías, coverflow, marquesinas y sliders de testimonios con soporte táctil y de teclado.' },
+    ru: { name: 'Слайдеры', description: 'Карусели, галереи, coverflow, бегущие строки и слайдеры отзывов с поддержкой касаний и клавиатуры.' },
+  },
   typography: {
     en: { name: 'Typography', description: 'Gradient headings, glitch text, typewriter animations, and code highlights.' },
     es: { name: 'Tipografía', description: 'Títulos con degradados, texto con efecto glitch, animaciones de máquina de escribir y resaltado de código.' },
