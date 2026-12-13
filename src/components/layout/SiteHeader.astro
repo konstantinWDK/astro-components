@@ -57,13 +57,11 @@ const componentsActive = normalizedPath.startsWith('/docs') || normalizedPath.st
         <button type="button" class="nav-menu__toggle" aria-expanded="false" aria-controls="components-menu" aria-label={`${t('nav.components')}: ${t('sidebar.viewAll')}`}>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
         </button>
-        <!-- data-lg*: on desktop, hovering "Liquid Glass" turns this panel into liquid glass
-             (the engine is loaded on first hover, see the script below). -->
-        <div class="nav-menu__panel" id="components-menu" data-lg data-lg-refraction="38" data-lg-bevel="18" data-lg-dispersion="0.3">
+        <div class="nav-menu__panel" id="components-menu">
           <ul class="nav-menu__grid" role="list">
-            {menuCategories.map((c, i) => (
-              <li style={`--i:${i}`}>
-                <a class:list={['nav-menu__item', { 'nav-menu__item--lg': c.isNew }]} href={getLocalizedPath(`/components/${c.id}`, lang)}>
+            {menuCategories.map((c) => (
+              <li>
+                <a class="nav-menu__item" href={getLocalizedPath(`/components/${c.id}`, lang)}>
                   <span class="nav-menu__icon" aria-hidden="true" set:html={c.icon}></span>
                   <span class="nav-menu__name">{c.name}</span>
                   {c.isNew && <span class="nav-menu__new">{t('sidebar.new')}</span>}
@@ -128,20 +126,6 @@ const componentsActive = normalizedPath.startsWith('/docs') || normalizedPath.st
       });
     }
   })();
-</script>
-
-<script>
-  // Desktop only: load the liquid glass engine the first time the pointer reaches the
-  // Components menu, so the panel can refract the page when "Liquid Glass" is hovered.
-  const desktop = matchMedia('(hover: hover) and (min-width: 769px)');
-  document.querySelectorAll<HTMLElement>('[data-nav-menu]').forEach((menu) => {
-    const load = () => {
-      if (!desktop.matches) return;
-      menu.removeEventListener('pointerenter', load);
-      import('../lib/liquid-glass/glass-core').then(({ initLiquidGlass }) => initLiquidGlass(menu));
-    };
-    menu.addEventListener('pointerenter', load);
-  });
 </script>
 
 <style>
@@ -357,130 +341,6 @@ const componentsActive = normalizedPath.startsWith('/docs') || normalizedPath.st
     font-weight: 800;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-  }
-
-  /* Desktop: hovering "Liquid Glass" pours the panel into liquid glass. The tint, rim
-     and shadow ease over; the backdrop swaps only while the panel is opaque (instantly
-     on the way in, after the fade on the way out), so the change never jumps. */
-  @media (hover: hover) and (min-width: 769px) {
-    .nav-menu__panel,
-    .nav-menu:hover .nav-menu__panel,
-    .nav-menu:focus-within .nav-menu__panel,
-    .nav-menu.is-open .nav-menu__panel {
-      transition:
-        opacity 0.15s,
-        transform 0.15s,
-        visibility 0s 0.15s,
-        background-color 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
-        border-color 0.5s ease,
-        box-shadow 0.5s ease,
-        -webkit-backdrop-filter 0s linear 0.5s,
-        backdrop-filter 0s linear 0.5s;
-      transition-behavior: allow-discrete;
-      /* Own layer: the SVG filter then runs in CSS pixels, as the engine sizes it. */
-      will-change: transform;
-    }
-
-    .nav-menu:hover .nav-menu__panel,
-    .nav-menu:focus-within .nav-menu__panel,
-    .nav-menu.is-open .nav-menu__panel {
-      transition-property: opacity, transform, background-color, border-color, box-shadow, -webkit-backdrop-filter, backdrop-filter;
-      transition-duration: 0.15s, 0.15s, 0.5s, 0.5s, 0.5s, 0s, 0s;
-      transition-delay: 0s, 0s, 0s, 0s, 0s, 0.5s, 0.5s;
-    }
-
-    /* The glass itself: no opaque tint. The backdrop is darkened and saturated inside the
-       filter, so the bend stays visible while the links on top stay readable. */
-    .nav-menu .nav-menu__panel:has(.nav-menu__item--lg:hover) {
-      border-color: rgba(255, 255, 255, 0.3);
-      background-color: rgba(10, 13, 24, 0.12);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.45),
-        inset 1px 0 0 rgba(255, 255, 255, 0.12),
-        inset 0 -1px 1px rgba(255, 255, 255, 0.12),
-        inset 0 0 40px rgba(140, 180, 255, 0.1),
-        0 30px 70px -20px rgba(0, 0, 0, 0.75);
-      -webkit-backdrop-filter: blur(10px) saturate(1.9) brightness(0.5);
-      backdrop-filter: blur(10px) saturate(1.9) brightness(0.5);
-      transition-delay: 0s, 0s, 0s, 0s, 0s, 0s, 0s;
-    }
-
-    /* Chromium with the engine ready: real refraction instead of frost. */
-    .nav-menu .nav-menu__panel[data-lg-ready]:has(.nav-menu__item--lg:hover) {
-      -webkit-backdrop-filter: var(--lg-filter) blur(2px) saturate(1.9) brightness(0.48);
-      backdrop-filter: var(--lg-filter) blur(2px) saturate(1.9) brightness(0.48);
-    }
-
-    /* Links: a wave runs through the grid (--i staggers it) and turns each one into a
-       small glass chip with bright text, an iridescent icon and a glass counter. */
-    .docs-header__nav .nav-menu__item {
-      border-radius: var(--r-md, 12px);
-      transition:
-        background-color 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
-        box-shadow 0.45s ease,
-        color 0.45s ease,
-        transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1),
-        text-shadow 0.45s ease;
-      transition-delay: calc(var(--i, 0) * 14ms);
-    }
-
-    .nav-menu__icon,
-    .nav-menu__count,
-    .nav-menu__new {
-      transition:
-        color 0.45s ease,
-        background-color 0.45s ease,
-        box-shadow 0.45s ease,
-        filter 0.45s ease;
-      transition-delay: calc(var(--i, 0) * 14ms);
-    }
-
-    .nav-menu__panel:has(.nav-menu__item--lg:hover) .nav-menu__item {
-      color: #fff;
-      /* Dark glass tile: the panel stays clear around it, the label stays readable. */
-      background-color: rgba(8, 10, 22, 0.58);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.16),
-        inset 0 0 0 1px rgba(255, 255, 255, 0.06),
-        0 6px 16px -8px rgba(0, 0, 0, 0.6);
-      text-shadow: 0 1px 10px rgba(0, 0, 0, 0.75);
-      transform: translateY(-1px);
-    }
-
-    .nav-menu__panel:has(.nav-menu__item--lg:hover) .nav-menu__icon {
-      /* Iridescent sweep across the grid: cyan → violet → pink. */
-      color: hsl(calc(185 + var(--i, 0) * 11) 95% 72%);
-      filter: drop-shadow(0 0 6px hsl(calc(185 + var(--i, 0) * 11) 95% 60% / 0.6));
-    }
-
-    .nav-menu__panel:has(.nav-menu__item--lg:hover) .nav-menu__count {
-      color: #fff;
-      background-color: rgba(255, 255, 255, 0.16);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
-    }
-
-    .nav-menu__panel:has(.nav-menu__item--lg:hover) .nav-menu__new {
-      color: #062e22;
-      background-color: #34d399;
-      box-shadow: 0 0 14px rgba(52, 211, 153, 0.6);
-    }
-
-    /* The hovered "Liquid Glass" link: the brightest chip, with a lit rim. */
-    .nav-menu__panel:has(.nav-menu__item--lg:hover) .nav-menu__item--lg:hover {
-      background-color: rgba(36, 52, 110, 0.72);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.5),
-        inset 0 0 0 1px rgba(255, 255, 255, 0.18),
-        0 8px 24px -8px rgba(120, 160, 255, 0.55);
-      transform: translateY(-2px) scale(1.02);
-      transition-delay: 0s;
-    }
-
-    .nav-menu__panel:has(.nav-menu__item--lg:hover) .nav-menu__all {
-      color: #fde68a;
-      text-shadow: 0 0 14px rgba(250, 204, 21, 0.55);
-      border-top-color: rgba(255, 255, 255, 0.18);
-    }
   }
 
   @media (prefers-reduced-motion: reduce) {
