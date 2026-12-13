@@ -34,6 +34,7 @@ const menuCategories = categories
     icon: c.icon,
     name: getLocalizedCategory(c, lang).name,
     count: components.filter((comp) => comp.category === c.id).length,
+    isNew: c.id === 'liquid-glass',
   }))
   .filter((c) => c.count > 0);
 const componentsActive = normalizedPath.startsWith('/docs') || normalizedPath.startsWith('/components');
@@ -56,13 +57,16 @@ const componentsActive = normalizedPath.startsWith('/docs') || normalizedPath.st
         <button type="button" class="nav-menu__toggle" aria-expanded="false" aria-controls="components-menu" aria-label={`${t('nav.components')}: ${t('sidebar.viewAll')}`}>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
         </button>
-        <div class="nav-menu__panel" id="components-menu">
+        <!-- data-lg*: on desktop, hovering "Liquid Glass" turns this panel into liquid glass
+             (the engine is loaded on first hover, see the script below). -->
+        <div class="nav-menu__panel" id="components-menu" data-lg data-lg-refraction="38" data-lg-bevel="18" data-lg-dispersion="0.3">
           <ul class="nav-menu__grid" role="list">
             {menuCategories.map((c) => (
               <li>
-                <a class="nav-menu__item" href={getLocalizedPath(`/components/${c.id}`, lang)}>
+                <a class:list={['nav-menu__item', { 'nav-menu__item--lg': c.isNew }]} href={getLocalizedPath(`/components/${c.id}`, lang)}>
                   <span class="nav-menu__icon" aria-hidden="true" set:html={c.icon}></span>
                   <span class="nav-menu__name">{c.name}</span>
+                  {c.isNew && <span class="nav-menu__new">{t('sidebar.new')}</span>}
                   <span class="nav-menu__count">{c.count}</span>
                 </a>
               </li>
@@ -124,6 +128,20 @@ const componentsActive = normalizedPath.startsWith('/docs') || normalizedPath.st
       });
     }
   })();
+</script>
+
+<script>
+  // Desktop only: load the liquid glass engine the first time the pointer reaches the
+  // Components menu, so the panel can refract the page when "Liquid Glass" is hovered.
+  const desktop = matchMedia('(hover: hover) and (min-width: 769px)');
+  document.querySelectorAll<HTMLElement>('[data-nav-menu]').forEach((menu) => {
+    const load = () => {
+      if (!desktop.matches) return;
+      menu.removeEventListener('pointerenter', load);
+      import('../lib/liquid-glass/glass-core').then(({ initLiquidGlass }) => initLiquidGlass(menu));
+    };
+    menu.addEventListener('pointerenter', load);
+  });
 </script>
 
 <style>
@@ -327,6 +345,68 @@ const componentsActive = normalizedPath.startsWith('/docs') || normalizedPath.st
     color: #facc15;
     font-weight: 700;
     text-align: center;
+  }
+
+  .nav-menu__new {
+    flex: none;
+    padding: 0.05rem 0.4rem;
+    border-radius: var(--r-full, 999px);
+    background: rgba(52, 211, 153, 0.12);
+    color: #34d399;
+    font-size: 0.58rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  /* Desktop: hovering "Liquid Glass" pours the panel into liquid glass. The tint, rim
+     and shadow ease over; the backdrop swaps only while the panel is opaque (instantly
+     on the way in, after the fade on the way out), so the change never jumps. */
+  @media (hover: hover) and (min-width: 769px) {
+    .nav-menu__panel,
+    .nav-menu:hover .nav-menu__panel,
+    .nav-menu:focus-within .nav-menu__panel,
+    .nav-menu.is-open .nav-menu__panel {
+      transition:
+        opacity 0.15s,
+        transform 0.15s,
+        visibility 0s 0.15s,
+        background-color 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
+        border-color 0.5s ease,
+        box-shadow 0.5s ease,
+        -webkit-backdrop-filter 0s linear 0.5s,
+        backdrop-filter 0s linear 0.5s;
+      transition-behavior: allow-discrete;
+      /* Own layer: the SVG filter then runs in CSS pixels, as the engine sizes it. */
+      will-change: transform;
+    }
+
+    .nav-menu:hover .nav-menu__panel,
+    .nav-menu:focus-within .nav-menu__panel,
+    .nav-menu.is-open .nav-menu__panel {
+      transition-property: opacity, transform, background-color, border-color, box-shadow, -webkit-backdrop-filter, backdrop-filter;
+      transition-duration: 0.15s, 0.15s, 0.5s, 0.5s, 0.5s, 0s, 0s;
+      transition-delay: 0s, 0s, 0s, 0s, 0s, 0.5s, 0.5s;
+    }
+
+    .nav-menu .nav-menu__panel:has(.nav-menu__item--lg:hover) {
+      border-color: rgba(255, 255, 255, 0.24);
+      background-color: rgba(10, 13, 24, 0.5);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.36),
+        inset 0 -1px 1px rgba(255, 255, 255, 0.1),
+        inset 0 0 28px rgba(255, 255, 255, 0.06),
+        0 24px 60px -20px rgba(0, 0, 0, 0.7);
+      -webkit-backdrop-filter: blur(6px) saturate(1.7) brightness(0.7);
+      backdrop-filter: blur(6px) saturate(1.7) brightness(0.7);
+      transition-delay: 0s, 0s, 0s, 0s, 0s, 0s, 0s;
+    }
+
+    /* Chromium with the engine ready: real refraction instead of frost. */
+    .nav-menu .nav-menu__panel[data-lg-ready]:has(.nav-menu__item--lg:hover) {
+      -webkit-backdrop-filter: var(--lg-filter) blur(2.5px) saturate(1.7) brightness(0.7);
+      backdrop-filter: var(--lg-filter) blur(2.5px) saturate(1.7) brightness(0.7);
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
