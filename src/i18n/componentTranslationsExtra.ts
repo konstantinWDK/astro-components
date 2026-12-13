@@ -2372,4 +2372,8 @@ export const componentTranslationsExtra: Record<string, ComponentTranslation> = 
     es: "Barra de progreso lineal cuyo frente avanza como un líquido ondulante. Solo CSS.",
     ru: "Линейный индикатор прогресса с волнистым жидким фронтом. Только CSS.",
   },
+  'liquid-glass-lens': {
+    es: "Un bloque de cristal líquido que arrastras sobre una imagen: amplía el centro, curva los bordes y separa el color en el canto. WebGL, así que refracta igual en todos los navegadores.",
+    ru: "Блок жидкого стекла, который можно двигать по изображению: увеличивает центр, изгибает края и расщепляет цвет у кромки. WebGL, поэтому преломляет одинаково во всех браузерах.",
+  },
 };

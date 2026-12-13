@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.2] - 2026-12-13
+
+### Added
+- **`LiquidGlassLens`** (`astro-component-kit/liquid-glass`): a block of liquid glass you drag over a picture. Drawn in WebGL, so it refracts the same in Chrome, Firefox and Safari: the middle magnifies, the bevel bends the image towards the rim and pulls in what lies just outside it, red/green/blue split at the edge, with a light rim, highlight and soft shadow. Drag it (it stretches like gel and settles on springs), press to send it somewhere, or move it with the arrow keys. Props for position, size, corners, refraction, dispersion, highlight, blur, title, caption and title direction; `getLens()` drives it from code (options, or a new image/canvas source).
+- Docs site: a "Pour your own glass" playground on the Liquid Glass page (scenes, your own photo, live controls and copyable component code).
+
+### Changed
+- Docs site: Firefox and Safari now get real rim refraction on the liquid glass demo stages; the landing hero has giant falling glass letters; the home hero shows two liquid glass cards.
+
 ## [0.11.1] - 2026-12-12
 
 ### Fixed

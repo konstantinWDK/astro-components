@@ -8,4 +8,7 @@ export { default as LiquidGlassSwitch } from './LiquidGlassSwitch.astro';
 export { default as LiquidGlassCheckbox } from './LiquidGlassCheckbox.astro';
 export { default as LiquidOrb } from './LiquidOrb.astro';
 export { default as LiquidProgress } from './LiquidProgress.astro';
+export { default as LiquidGlassLens } from './LiquidGlassLens.astro';
 export { initLiquidGlass, refreshGlass, startLiquidGlass, supportsRefraction } from './glass-core';
+export { getLens, startLiquidLens } from './lens-core';
+export type { LensApi, LensOptions } from './lens-core';

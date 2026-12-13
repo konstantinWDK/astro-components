@@ -173,4 +173,18 @@ export const liquidPreview: Record<string, LiquidExample[]> = {
       maxWidth: '480px',
     },
   ],
+  'liquid-glass-lens': [
+    {
+      label: 'Drag the lens · arrow keys move it',
+      backdrop: 'none',
+      items: [{ props: { src: '/images/theater/hero.webp', alt: 'An opera house lit by a single spotlight', heading: 'Depth', caption: 'Gold balconies, bent through glass.', aspect: '16 / 10', x: 40, y: 50, refraction: 80, dispersion: 55 } }],
+      maxWidth: '720px',
+    },
+    {
+      label: 'Frost · vertical title',
+      backdrop: 'none',
+      items: [{ props: { src: '/images/festival/stage-luna.webp', alt: 'A concert stage in purple light', variant: 'frost', direction: 'vertical', heading: 'Night', size: 'sm', aspect: '16 / 10', x: 62 } }],
+      maxWidth: '720px',
+    },
+  ],
 };

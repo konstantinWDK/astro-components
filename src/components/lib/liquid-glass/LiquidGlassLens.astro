@@ -1,0 +1,220 @@
+---
+/**
+ * LiquidGlassLens — A block of liquid glass you move over a picture. The picture is
+ * drawn in WebGL and refracted through the lens: the middle magnifies, the bevel bends
+ * the image hard towards the rim and pulls in what lies just outside it, and red, green
+ * and blue split at the edge. Unlike the SVG backdrop glass, this refracts the same in
+ * Chrome, Firefox and Safari. Drag it (it stretches like gel and settles on springs),
+ * press anywhere to send it there, or focus it and use the arrow keys.
+ *
+ * @param {string} src - Picture URL. Cross-origin images need CORS headers to be refracted.
+ * @param {string} alt - Description of the picture (read by screen readers).
+ * @param {'clear'|'frost'} variant - Clear glass, or frosted (adds blur). Default 'clear'.
+ * @param {'sm'|'md'|'lg'} size - Preset lens size (overridden by width/height). Default 'md'.
+ * @param {number} x - Lens centre, % of the width. Default 50.
+ * @param {number} y - Lens centre, % of the height. Default 50.
+ * @param {number} width - Lens width in px.
+ * @param {number} height - Lens height in px.
+ * @param {number} radius - Corner radius in px. Default 32.
+ * @param {number} refraction - 0–100: magnification and edge bend. Default 70.
+ * @param {number} dispersion - 0–100: colour split at the rim. Default 40.
+ * @param {number} highlight - 0–100: light rim and highlight. Default 80.
+ * @param {number} blur - Blur inside the glass, px. Default 0 (6 for frost).
+ * @param {string} heading - Title written on the glass.
+ * @param {string} caption - Short text under the title.
+ * @param {'horizontal'|'vertical'} direction - Title direction. Default 'horizontal'.
+ * @param {string} color - Text colour on the glass. Default white.
+ * @param {string} aspect - CSS aspect-ratio of the frame. Default '4 / 5'.
+ * @param {string} label - Accessible name of the movable lens.
+ * @param {string} class - Extra classes merged onto the root element.
+ *
+ * Accessibility: the picture keeps its alt text; the lens is a focusable control that
+ * moves with the arrow keys (Shift for bigger steps); the WebGL canvas is decorative.
+ * Reduced motion turns the springs off. Without WebGL the picture shows with a
+ * frosted glass panel instead.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface OwnProps {
+  src: string;
+  alt?: string;
+  variant?: 'clear' | 'frost';
+  size?: 'sm' | 'md' | 'lg';
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  radius?: number;
+  refraction?: number;
+  dispersion?: number;
+  highlight?: number;
+  blur?: number;
+  heading?: string;
+  caption?: string;
+  direction?: 'horizontal' | 'vertical';
+  color?: string;
+  aspect?: string;
+  label?: string;
+}
+
+type Props = OwnProps & Omit<HTMLAttributes<'figure'>, keyof OwnProps | 'class'> & {
+  class?: string;
+};
+
+const sizes = { sm: [180, 220], md: [260, 340], lg: [340, 440] } as const;
+
+const {
+  src,
+  alt = '',
+  variant = 'clear',
+  size = 'md',
+  x = 50,
+  y = 50,
+  width = sizes[size][0],
+  height = sizes[size][1],
+  radius = 32,
+  refraction = 70,
+  dispersion = 40,
+  highlight = 80,
+  blur = variant === 'frost' ? 6 : 0,
+  heading,
+  caption,
+  direction = 'horizontal',
+  color = '#ffffff',
+  aspect = '4 / 5',
+  label = 'Glass lens — drag it, or use the arrow keys to move it',
+  class: classAttr,
+  style,
+  ...rest
+} = Astro.props;
+---
+
+<figure
+  {...rest}
+  class:list={['lg-lens', `lg-lens--${variant}`, `lg-lens--${direction}`, classAttr]}
+  style={`--lens-aspect: ${aspect}; --lens-color: ${color};${style ? ` ${style}` : ''}`}
+  data-lg-lens
+  data-x={x}
+  data-y={y}
+  data-w={width}
+  data-h={height}
+  data-r={radius}
+  data-refraction={refraction}
+  data-dispersion={dispersion}
+  data-highlight={highlight}
+  data-blur={blur}
+>
+  <img class="lg-lens__img" src={src} alt={alt} crossorigin="anonymous" decoding="async" draggable="false" />
+  <canvas class="lg-lens__gl" aria-hidden="true"></canvas>
+  <div
+    class="lg-lens__glass"
+    tabindex="0"
+    role="group"
+    aria-roledescription="movable lens"
+    aria-label={label}
+    aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+    style={`left: ${x}%; top: ${y}%; width: ${width}px; height: ${height}px; border-radius: ${radius}px;`}
+  >
+    {heading && <span class="lg-lens__heading">{heading}</span>}
+    {caption && <span class="lg-lens__caption">{caption}</span>}
+    <slot />
+  </div>
+</figure>
+
+<script>
+  import { startLiquidLens } from './lens-core';
+
+  startLiquidLens();
+</script>
+
+<style>
+  .lg-lens {
+    position: relative;
+    margin: 0;
+    width: 100%;
+    aspect-ratio: var(--lens-aspect);
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: var(--r-xl, 28px);
+    background: var(--c-bg-1);
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .lg-lens__img,
+  .lg-lens__gl {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .lg-lens__img {
+    object-fit: cover;
+  }
+
+  /* Once WebGL draws, the picture stays in the page only for its alt text. */
+  .lg-lens.is-gl .lg-lens__img {
+    opacity: 0;
+  }
+
+  .lg-lens__glass {
+    position: absolute;
+    z-index: 1;
+    translate: -50% -50%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--sp-3, 0.75rem);
+    box-sizing: border-box;
+    padding: var(--sp-5, 1.25rem);
+    color: var(--lens-color);
+    cursor: grab;
+    transform-origin: center;
+    /* Fallback glass (no WebGL): frosted panel over the picture. */
+    background: color-mix(in srgb, var(--c-text-1) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--c-text-1) 35%, transparent);
+    -webkit-backdrop-filter: blur(14px) saturate(1.5);
+    backdrop-filter: blur(14px) saturate(1.5);
+    box-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.6);
+  }
+
+  .lg-lens.is-gl .lg-lens__glass {
+    background: none;
+    border-color: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+
+  .lg-lens.is-dragging .lg-lens__glass {
+    cursor: grabbing;
+  }
+
+  .lg-lens__glass:focus-visible {
+    outline: 2px solid var(--c-primary-light, #818cf8);
+    outline-offset: 4px;
+  }
+
+  .lg-lens__heading {
+    font-size: clamp(1.6rem, 3.4vw, 2.6rem);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    text-shadow: 0 1px 14px rgb(0 0 0 / 0.45);
+  }
+
+  .lg-lens--vertical .lg-lens__heading {
+    writing-mode: vertical-rl;
+    align-self: flex-end;
+  }
+
+  .lg-lens__caption {
+    font-size: 0.875rem;
+    line-height: 1.4;
+    text-shadow: 0 1px 10px rgb(0 0 0 / 0.55);
+    white-space: pre-line;
+  }
+</style>

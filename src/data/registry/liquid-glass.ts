@@ -206,4 +206,46 @@ import { LiquidProgress } from 'astro-component-kit/liquid-glass';
 
 <LiquidProgress value={62} label="Upload" showValue />`,
   },
+  {
+    slug: 'liquid-glass-lens',
+    name: 'Liquid Glass Lens',
+    description: 'A block of liquid glass you drag over a picture: it magnifies the middle, bends the edges and splits colour at the rim. WebGL, so it refracts the same in every browser.',
+    category: 'liquid-glass',
+    tags: ['glass', 'lens', 'refraction', 'webgl', 'image', 'draggable'],
+    featured: true,
+    code: `${source('liquid-glass/LiquidGlassLens.astro')}
+
+// ─────────────────────────────────────────────────────────────
+// lens-core.ts (uses Spring/animate from glass-core.ts)
+// ─────────────────────────────────────────────────────────────
+${source('liquid-glass/lens-core.ts')}`,
+    usage: `---
+import { LiquidGlassLens } from 'astro-component-kit/liquid-glass';
+---
+
+<LiquidGlassLens
+  src="/images/theater.webp"
+  alt="An opera house lit by a single spotlight"
+  heading="Depth"
+  caption="Gold balconies, bent through glass."
+  refraction={80}
+  dispersion={50}
+/>
+
+<!-- Frosted, vertical title, a wider frame -->
+<LiquidGlassLens src="/images/stage.webp" alt="A concert stage in purple light"
+  variant="frost" direction="vertical" heading="Night" aspect="16 / 9" size="sm" />
+
+<!-- Drive it from code -->
+<script>
+  import { getLens } from 'astro-component-kit/liquid-glass';
+  const lens = getLens(document.querySelector('[data-lg-lens]'));
+  lens?.set({ refraction: 100, radius: 60 });
+</script>`,
+    installation: {
+      manual: `1. No npm dependencies — vanilla TypeScript + WebGL.
+2. Copy LiquidGlassLens.astro and lens-core.ts (shown below) into src/components/liquid-glass/, next to glass-core.ts (it reuses its springs).
+3. Use images from your own site, or images served with CORS headers, so WebGL can read them.`,
+    },
+  },
 ];

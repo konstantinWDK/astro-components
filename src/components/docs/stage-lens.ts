@@ -122,7 +122,7 @@ function context(): Ctx | null {
 
   // Glass drawn over by a lens keeps only its light blur, so the bend stays visible.
   const style = document.createElement('style');
-  style.textContent = `.lg-glass[data-lg-lens]{-webkit-backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-saturate)) brightness(1.04);backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-saturate)) brightness(1.04)}`;
+  style.textContent = `.lg-glass[data-lg-canvas-lens]{-webkit-backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-saturate)) brightness(1.04);backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-saturate)) brightness(1.04)}`;
   document.head.appendChild(style);
 
   shared = {
@@ -171,7 +171,7 @@ export function paintLens(stage: HTMLCanvasElement): void {
     if (n >= MAX) break;
     const r = el.getBoundingClientRect();
     if (!r.width || r.right < sr.left || r.left > sr.right || r.bottom < sr.top || r.top > sr.bottom) continue;
-    el.dataset.lgLens = '';
+    el.dataset.lgCanvasLens = '';
     const scale = el.offsetWidth ? r.width / el.offsetWidth : 1;
     const radius = (parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0) * scale;
     const w = r.width;
