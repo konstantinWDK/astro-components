@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Galaxy3D**: richer galaxy. The disc tilts toward the viewer so the spiral arms read, with a denser core and a bulge of warm stars. The flat sphere and ring at the centre are replaced by a soft glowing core. Faint coloured nebula clouds follow the arms, a few young violet, rose and cyan stars light the outer arms, and an occasional shooting star crosses the view. The props are unchanged.
+
 ## [0.11.2] - 2026-12-13
 
 ### Added

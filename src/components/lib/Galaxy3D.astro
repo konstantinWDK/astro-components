@@ -192,7 +192,11 @@ const { className = '' } = Astro.props;
     ];
 
     // ===== GALAXY PARTICLES =====
-    const GALAXY_COUNT = 20000;
+    const ARM_COUNT = 22000;
+    const BULGE_COUNT = 5000;
+    const GALAXY_COUNT = ARM_COUNT + BULGE_COUNT;
+    // A few hot young stars light up the outer arms.
+    const youngPalette = [new THREE.Color('#c4b5fd'), new THREE.Color('#f9a8d4'), new THREE.Color('#a5f3fc')];
     const galaxyParams = {
       radius: 3.5,
       branches: 5,
@@ -207,9 +211,28 @@ const { className = '' } = Astro.props;
     const galaxyColors = new Float32Array(GALAXY_COUNT * 3);
     const galaxyRandom = new Float32Array(GALAXY_COUNT);
 
+    const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
     for (let i = 0; i < GALAXY_COUNT; i++) {
       const i3 = i * 3;
-      const radius = Math.random() * galaxyParams.radius;
+      galaxyRandom[i] = Math.random();
+
+      // Bulge: a flattened ball of warm stars around the core.
+      if (i >= ARM_COUNT) {
+        const r = Math.abs(gauss()) * 0.75;
+        const th = Math.random() * Math.PI * 2;
+        const ph = Math.acos(Math.random() * 2 - 1);
+        galaxyPositions[i3] = Math.sin(ph) * Math.cos(th) * r;
+        galaxyPositions[i3 + 1] = Math.cos(ph) * r * 0.45;
+        galaxyPositions[i3 + 2] = Math.sin(ph) * Math.sin(th) * r;
+        const warm = palette[Math.random() < 0.5 ? 0 : 5].clone().lerp(palette[3], Math.random() * 0.5);
+        galaxyColors[i3] = warm.r;
+        galaxyColors[i3 + 1] = warm.g;
+        galaxyColors[i3 + 2] = warm.b;
+        continue;
+      }
+
+      // Arms: denser toward the centre.
+      const radius = Math.pow(Math.random(), 1.25) * galaxyParams.radius;
       const spinAngle = radius * galaxyParams.spin;
       const branchIndex = i % galaxyParams.branches;
       const branchAngle = (branchIndex / galaxyParams.branches) * Math.PI * 2;
@@ -229,23 +252,84 @@ const { className = '' } = Astro.props;
       const colorMix = radius / galaxyParams.radius;
       const baseColor = palette[Math.floor(Math.random() * 3)];
       const outerColor = palette[3 + Math.floor(Math.random() * 2)];
-      const finalColor = baseColor.clone().lerp(outerColor, colorMix);
+      const finalColor = colorMix > 0.45 && Math.random() < 0.09
+        ? youngPalette[Math.floor(Math.random() * youngPalette.length)].clone()
+        : baseColor.clone().lerp(outerColor, colorMix);
       galaxyColors[i3] = finalColor.r;
       galaxyColors[i3 + 1] = finalColor.g;
       galaxyColors[i3 + 2] = finalColor.b;
-
-      galaxyRandom[i] = Math.random();
     }
 
     galaxyGeometry.setAttribute('position', new THREE.BufferAttribute(galaxyPositions, 3));
     galaxyGeometry.setAttribute('color', new THREE.BufferAttribute(galaxyColors, 3));
     galaxyGeometry.setAttribute('aRandom', new THREE.BufferAttribute(galaxyRandom, 1));
 
-    const galaxyMaterial = particleMaterial({ size: 0.011, opacity: 0.95, radius: 0.19, push: 0.12 });
+    const galaxyMaterial = particleMaterial({ size: 0.012, opacity: 1, radius: 0.19, push: 0.12 });
     const galaxyPoints = new THREE.Points(galaxyGeometry, galaxyMaterial);
-    galaxyPoints.rotation.x = -0.15;
-    galaxyPoints.rotation.z = 0.05;
+    // Tilted toward the viewer (enough to read the spiral) and rolled a little.
+    const TILT_X = 0.36;
+    const ROLL_Z = 0.08;
+    galaxyPoints.rotation.x = TILT_X;
+    galaxyPoints.rotation.z = ROLL_Z;
     scene.add(galaxyPoints);
+
+    // Soft round texture for glows and nebula clouds.
+    function softTexture(stops) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const g = c.getContext('2d');
+      const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+      stops.forEach(([o, col]) => grad.addColorStop(o, col));
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 128, 128);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+    const cloudTex = softTexture([[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(255,255,255,0.45)'], [0.6, 'rgba(255,255,255,0.1)'], [1, 'rgba(255,255,255,0)']]);
+
+    // ===== NEBULA CLOUDS =====
+    // Large, faint coloured puffs that follow the arms and spin with the disc.
+    const CLOUD_COUNT = 140;
+    const cloudGeometry = new THREE.BufferGeometry();
+    const cloudPositions = new Float32Array(CLOUD_COUNT * 3);
+    const cloudColors = new Float32Array(CLOUD_COUNT * 3);
+    const cloudPalette = [
+      new THREE.Color('#f59e0b'), new THREE.Color('#d97706'), new THREE.Color('#fbbf24'),
+      new THREE.Color('#7c3aed'), new THREE.Color('#db2777'), new THREE.Color('#0d9488'),
+    ];
+    for (let i = 0; i < CLOUD_COUNT; i++) {
+      const i3 = i * 3;
+      const radius = 0.5 + Math.random() * galaxyParams.radius * 0.85;
+      const angle = ((i % galaxyParams.branches) / galaxyParams.branches) * Math.PI * 2 + radius * galaxyParams.spin + (Math.random() - 0.5) * 0.5;
+      cloudPositions[i3] = Math.cos(angle) * radius;
+      cloudPositions[i3 + 1] = (Math.random() - 0.5) * 0.12;
+      cloudPositions[i3 + 2] = Math.sin(angle) * radius;
+      // Warm near the centre, cooler hues further out.
+      const pick = radius < 1.6 ? Math.floor(Math.random() * 3) : Math.floor(Math.random() * cloudPalette.length);
+      const col = cloudPalette[pick];
+      cloudColors[i3] = col.r;
+      cloudColors[i3 + 1] = col.g;
+      cloudColors[i3 + 2] = col.b;
+    }
+    cloudGeometry.setAttribute('position', new THREE.BufferAttribute(cloudPositions, 3));
+    cloudGeometry.setAttribute('color', new THREE.BufferAttribute(cloudColors, 3));
+    const cloudMaterial = new THREE.PointsMaterial({
+      size: 1.1,
+      map: cloudTex,
+      sizeAttenuation: true,
+      depthWrite: false,
+      transparent: true,
+      opacity: 0.1,
+      vertexColors: true,
+      blending: THREE.AdditiveBlending,
+    });
+    const clouds = new THREE.Points(cloudGeometry, cloudMaterial);
+    const cloudTilt = new THREE.Group();
+    cloudTilt.rotation.x = TILT_X;
+    cloudTilt.rotation.z = ROLL_Z;
+    cloudTilt.add(clouds);
+    scene.add(cloudTilt);
 
     // ===== BACKGROUND STARS =====
     // Same shader with a much weaker push, so the deep field reacts subtly (parallax feel).
@@ -314,27 +398,58 @@ const { className = '' } = Astro.props;
     const dust = new THREE.Points(dustGeometry, dustMaterial);
     scene.add(dust);
 
-    // ===== CENTRAL GLOW =====
-    const glowGeo = new THREE.SphereGeometry(0.6, 16, 16);
-    const glowMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color('#fef3c7'),
-      transparent: true,
-      opacity: 0.18,
-    });
-    const glow = new THREE.Mesh(glowGeo, glowMat);
-    scene.add(glow);
+    // ===== CORE GLOW =====
+    // A soft additive halo (wider than tall, like the tilted disc) plus a hot white centre.
+    const haloTex = softTexture([[0, 'rgba(255,244,214,1)'], [0.12, 'rgba(253,214,120,0.75)'], [0.35, 'rgba(234,160,30,0.22)'], [0.7, 'rgba(180,110,10,0.05)'], [1, 'rgba(0,0,0,0)']]);
+    const haloMat = new THREE.SpriteMaterial({ map: haloTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.9 });
+    const halo = new THREE.Sprite(haloMat);
+    halo.scale.set(3.4, 1.7, 1);
+    scene.add(halo);
+    const coreMat = new THREE.SpriteMaterial({ map: cloudTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.85, color: new THREE.Color('#fff7e0') });
+    const core = new THREE.Sprite(coreMat);
+    core.scale.set(0.7, 0.42, 1);
+    scene.add(core);
 
-    // ===== GLOW RING =====
-    const ringGeo = new THREE.RingGeometry(0.8, 1.2, 32);
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color('#fbbf24'),
-      transparent: true,
-      opacity: 0.1,
-      side: THREE.DoubleSide,
-    });
-    const ring = new THREE.Mesh(ringGeo, ringMat);
-    ring.position.z = -0.3;
-    scene.add(ring);
+    // ===== SHOOTING STARS =====
+    // A short line whose tail fades to black: with additive blending black is invisible.
+    const shooters = [];
+    for (let i = 0; i < 2; i++) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array([1, 0.93, 0.75, 0, 0, 0]), 3));
+      const mat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+      const line = new THREE.Line(geo, mat);
+      scene.add(line);
+      shooters.push({ line, geo, mat, t: 0, life: 0, next: 2 + i * 4 + Math.random() * 4, x: 0, y: 0, dx: 0, dy: 0 });
+    }
+    function updateShooters(dt) {
+      for (const sh of shooters) {
+        if (sh.life <= 0) {
+          sh.next -= dt;
+          sh.mat.opacity = 0;
+          if (sh.next > 0) continue;
+          // Start somewhere in the upper part of the view, heading down and sideways.
+          const dir = Math.random() < 0.5 ? -1 : 1;
+          sh.x = (Math.random() - 0.5) * 7;
+          sh.y = 1.2 + Math.random() * 1.6;
+          sh.dx = dir * (2.6 + Math.random() * 1.6);
+          sh.dy = -(1.1 + Math.random() * 0.8);
+          sh.life = 0.9 + Math.random() * 0.5;
+          sh.t = 0;
+        }
+        sh.t += dt;
+        const k = sh.t / sh.life;
+        if (k >= 1) { sh.life = 0; sh.next = 5 + Math.random() * 9; continue; }
+        const hx = sh.x + sh.dx * sh.t;
+        const hy = sh.y + sh.dy * sh.t;
+        const tail = Math.min(sh.t, 0.22);
+        const pos = sh.geo.attributes.position.array;
+        pos[0] = hx; pos[1] = hy; pos[2] = 0.5;
+        pos[3] = hx - sh.dx * tail; pos[4] = hy - sh.dy * tail; pos[5] = 0.5;
+        sh.geo.attributes.position.needsUpdate = true;
+        sh.mat.opacity = Math.sin(k * Math.PI) * 0.9;
+      }
+    }
 
     requestAnimationFrame(() => resize());
     setTimeout(resize, 100);
@@ -429,15 +544,17 @@ const { className = '' } = Astro.props;
       }
       dustGeometry.attributes.position.needsUpdate = true;
 
-      // Central glow pulse.
-      const pulse = Math.sin(elapsed * 1.2);
-      const pulseScale = 1 + pulse * 0.04;
-      glow.scale.set(pulseScale, pulseScale, pulseScale);
-      glowMat.opacity = 0.12 + pulse * 0.02;
+      // Nebula clouds spin with the disc (the shader turns the stars by -rotation).
+      clouds.rotation.y = -galaxyMaterial.uniforms.uRotation.value;
 
-      // Ring rotation.
-      ring.rotation.z = elapsed * 0.08;
-      ringMat.opacity = 0.06 + Math.sin(elapsed * 1.5) * 0.015;
+      // Core glow breathes, and brightens a little while the pointer is over the scene.
+      const pulse = Math.sin(elapsed * 1.1);
+      const hover = pointerUniforms.uStrength.value;
+      halo.scale.set(3.4 * (1 + pulse * 0.035), 1.7 * (1 + pulse * 0.035), 1);
+      haloMat.opacity = 0.82 + pulse * 0.06 + hover * 0.08;
+      coreMat.opacity = 0.8 + pulse * 0.08;
+
+      updateShooters(dt);
 
       // Gentle camera parallax that follows the pointer only while it is over the scene.
       const s = pointerUniforms.uStrength.value;
