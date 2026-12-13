@@ -122,6 +122,70 @@ function texture(gl: WebGLRenderingContext) {
   return t;
 }
 
+/**
+ * Does `ctx.filter = 'blur()'` actually blur? Older Safari ignores it, so test the
+ * result (a blurred dot must spread) instead of trusting the property. Cached.
+ */
+let blurSupport: boolean | undefined;
+function canvasBlur(): boolean {
+  if (blurSupport !== undefined) return blurSupport;
+  const c = document.createElement('canvas');
+  c.width = c.height = 9;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  if (!x) return (blurSupport = false);
+  x.filter = 'blur(2px)';
+  x.fillStyle = '#fff';
+  x.fillRect(4, 4, 1, 1);
+  blurSupport = x.getImageData(1, 4, 1, 1).data[3] > 0;
+  return blurSupport;
+}
+
+/**
+ * Fallback for canvasBlur() === false. The glyph is drawn white; this turns it into the
+ * same sprite the filter path makes (red = blurred coverage, green = sharp coverage),
+ * blurring with three box passes per axis, which approximate a Gaussian of `sigma`.
+ * Runs once per letter on layout, never per frame. Pixels are opaque so the sprite
+ * still adds cleanly with 'lighter' (black adds nothing).
+ */
+function blurSprite(x: CanvasRenderingContext2D, w: number, h: number, sigma: number) {
+  const img = x.getImageData(0, 0, w, h);
+  const d = img.data;
+  const sharp = new Uint8ClampedArray(w * h);
+  for (let i = 0; i < w * h; i++) sharp[i] = d[i * 4 + 3];
+  const a = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) a[i] = sharp[i];
+  const b = new Float32Array(w * h);
+  const r = Math.max(1, Math.round(sigma));
+  const pass = (src: Float32Array, dst: Float32Array, horizontal: boolean) => {
+    const lines = horizontal ? h : w;
+    const len = horizontal ? w : h;
+    const step = horizontal ? 1 : w;
+    const norm = 1 / (2 * r + 1);
+    for (let line = 0; line < lines; line++) {
+      const base = horizontal ? line * w : line;
+      let acc = 0;
+      for (let k = -r; k <= r; k++) acc += src[base + Math.min(len - 1, Math.max(0, k)) * step];
+      for (let i = 0; i < len; i++) {
+        dst[base + i * step] = acc * norm;
+        const add = Math.min(len - 1, i + r + 1);
+        const sub = Math.max(0, i - r);
+        acc += src[base + add * step] - src[base + sub * step];
+      }
+    }
+  };
+  for (let n = 0; n < 3; n++) {
+    pass(a, b, true);
+    pass(b, a, false);
+  }
+  for (let i = 0; i < w * h; i++) {
+    d[i * 4] = a[i];
+    d[i * 4 + 1] = sharp[i];
+    d[i * 4 + 2] = 0;
+    d[i * 4 + 3] = 255;
+  }
+  x.putImageData(img, 0, 0);
+}
+
 function setup(hero: HTMLElement) {
   if (hero.dataset.glassTitleReady) return;
   hero.dataset.glassTitleReady = '';
@@ -223,13 +287,19 @@ function setup(hero: HTMLElement) {
       x.textBaseline = 'alphabetic';
       const ch0 = el.textContent || '';
       // Red: blurred coverage → height dome. Green: sharp coverage → the glyph.
-      x.filter = `blur(${blur}px)`;
-      x.fillStyle = '#f00';
-      x.fillText(ch0, pad, pad + baseline);
-      x.filter = 'none';
-      x.globalCompositeOperation = 'lighter';
-      x.fillStyle = '#0f0';
-      x.fillText(ch0, pad, pad + baseline);
+      if (canvasBlur()) {
+        x.filter = `blur(${blur}px)`;
+        x.fillStyle = '#f00';
+        x.fillText(ch0, pad, pad + baseline);
+        x.filter = 'none';
+        x.globalCompositeOperation = 'lighter';
+        x.fillStyle = '#0f0';
+        x.fillText(ch0, pad, pad + baseline);
+      } else {
+        x.fillStyle = '#fff';
+        x.fillText(ch0, pad, pad + baseline);
+        blurSprite(x, sprite.width, sprite.height, blur);
+      }
       const old = prev.get(el);
       return {
         el,
