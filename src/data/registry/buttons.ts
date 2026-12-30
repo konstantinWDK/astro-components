@@ -251,7 +251,7 @@ import { ShinyButton } from 'astro-component-kit';
     tags: ["button","neon","cyberpunk","glow","border"],
     featured: true,
     code: source('buttons/NeonBorderButton.astro'),
-    usage: `<NeonBorderButton variant="cyan" size="md">Neon Action</NeonBorderButton>`,
+    usage: `<NeonBorderButton color="#38bdf8" size="md">Neon Action</NeonBorderButton>`,
   },
   {
     slug: 'slide-reveal-button',
